@@ -1,0 +1,8 @@
+LIBSDVRPC {
+    global:
+        ASDVaddService;
+        ASDVgetService;
+        ASDVsetAutoThreadPool;
+    local:
+        *;
+};

@@ -1,0 +1,49 @@
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+cc_library {
+    name: "libsdvrpc",
+
+    defaults: ["sdv@defaults"],
+    export_include_dirs: ["include"],
+    srcs: [
+        "libsdvrpc.cpp",
+        "srvconfig.cpp",
+    ],
+    shared_libs: [
+        "libbase",
+        "libbinder_ndk",
+        "libbinder_rpc_unstable",
+        "libutils",
+    ],
+    target: {
+        android: {
+            static: {
+                enabled: false,
+            },
+        },
+    },
+
+// BOOM! Don't do this - it will make a copy of that library inside the apex
+//    apex_available: [
+//        "android.sdv.samples.rpc",
+//    ],
+
+//    version_script: "libsdvrpc.map.txt",
+//    vendor_available: true,
+//    installable: true,
+
+// TODO
+//    stubs: {
+//        symbol_file: "libsdvrpc.map.txt",
+//        versions: [
+//            "1",
+//        ],
+//    },
+
+//    header_abi_checker: {
+//        enabled: true,
+//        symbol_file: "libsdvrpc.map.txt",
+//    },
+}
