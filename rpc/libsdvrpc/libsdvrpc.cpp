@@ -12,22 +12,29 @@
 #include <binder_rpc_unstable.hpp>
 
 #include <linux/vm_sockets.h>
+#include <map>
 #include <vector>
 
 namespace android::sdv::rpc {
 
 static bool gAutoThreadPool = true;
 
-static std::mutex gRpcServersGuard;
-static std::vector<ARpcServer*> gRpcServers GUARDED_BY(gRpcServersGuard);
+static std::mutex gPendingServersGuard;
+static std::vector<ARpcServer*> gPendingServers GUARDED_BY(gPendingServersGuard);
 
-extern "C" void ASDV_addService(AIBinder* service, const char* fqin) {
+static std::mutex gRunningServersGuard;
+static std::map<std::string, ARpcServer*> gRunningServers GUARDED_BY(gRunningServersGuard);
+
+extern "C" bool ASDV_addService(AIBinder* service, const char* fqin) {
     CHECK_NE(fqin, nullptr) << "Service/instance name is null";
-    CHECK_NE(service, nullptr) << "Can't publish null service for " << fqin;
+    CHECK_NE(service, nullptr) << "Can't publish null Binder for " << fqin;
     LOG(VERBOSE) << "Publishing service " << fqin << "...";
 
     const auto configMaybe = srvconfig::getServiceConfig(fqin);
-    CHECK(configMaybe.has_value()) << "There's no config for " << fqin;
+    if (!configMaybe.has_value()) {
+        LOG(ERROR) << "There's no config for " << fqin;
+        return false;
+    }
     const auto config = &*configMaybe;
 
     // TODO: why isn't there SpARpcServer?
@@ -44,7 +51,10 @@ extern "C" void ASDV_addService(AIBinder* service, const char* fqin) {
     } else {
         LOG(FATAL) << "Unexpected config type";
     }
-    CHECK_NE(rpcServer, nullptr) << "Failed to start RPC server";
+    if (rpcServer == nullptr) {
+        LOG(ERROR) << "Failed to start RPC server";
+        return false;
+    }
 
     if (gAutoThreadPool && isBinderIpc) {
         ABinderProcess_startThreadPool();
@@ -53,24 +63,43 @@ extern "C" void ASDV_addService(AIBinder* service, const char* fqin) {
     // TODO: register with NASCAR
 
     {
-        std::lock_guard<std::mutex> lock(gRpcServersGuard);
-        gRpcServers.push_back(rpcServer);
+        std::lock_guard<std::mutex> lock(gPendingServersGuard);
+        gPendingServers.push_back(rpcServer);
     }
+    return true;
 }
 
 extern "C" void ASDV_joinServices() {
-    decltype(gRpcServers) servers;
+    decltype(gPendingServers) servers;
     {
-        std::lock_guard<std::mutex> lock(gRpcServersGuard);
-        gRpcServers.swap(servers);
+        std::lock_guard<std::mutex> lock(gPendingServersGuard);
+        gPendingServers.swap(servers);
     }
 
     for (auto& server : servers) {
+        // TODO: pass fqin
+        // TODO: handle potential existing server
+        {
+            std::lock_guard<std::mutex> lock(gRunningServersGuard);
+            gRunningServers.emplace("", server);
+        }
         ARpcServer_join(server);
     }
     for (auto& server : servers) {
         ARpcServer_free(server);
     }
+}
+
+extern "C" void ASDV_shutdownService(const char* fqin) {
+    std::lock_guard<std::mutex> lock(gRunningServersGuard);
+    // TODO: use fqin
+    auto it = gRunningServers.find("");
+    if (it == gRunningServers.end()) return;
+
+    if (!ARpcServer_shutdown(it->second)) {
+        LOG(ERROR) << "Can't shut down " << fqin;
+    }
+    gRunningServers.erase(it);
 }
 
 extern "C" AIBinder* ASDV_checkService(const char* fqin) {
@@ -84,7 +113,10 @@ extern "C" AIBinder* ASDV_checkService(const char* fqin) {
 
     // TODO: ask NASCAR instead
     const auto configMaybe = srvconfig::getServiceConfig(fqin);
-    CHECK(configMaybe.has_value()) << "There's no config for " << fqin;
+    if (!configMaybe.has_value()) {
+        LOG(ERROR) << "There's no config for " << fqin;
+        return nullptr;
+    }
     const auto config = &*configMaybe;
 
     if (auto* localCfg = std::get_if<srvconfig::LocalConfig>(config)) {

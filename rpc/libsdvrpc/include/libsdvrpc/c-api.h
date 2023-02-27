@@ -13,13 +13,8 @@ __BEGIN_DECLS
 /**
  * Publish an SDV service and block until it quits.
  *
- * The caller is responsible for eventually calling ASDV_joinServices (may be once for all
- * previously added services).
- *
- * This function may abort the process if:
- *  - a given service (and its instance name) is not declared in the deployment config.
- *  - service fails to get published with Service Manager
- *  - RPC Server fails to start
+ * The caller is responsible for eventually calling ASDV_joinServices (once for all services added
+ * since the last ASDV_joinServices call).
  *
  * Calling this function with the same fqin twice is not recommended, but expected to succeed.
  * Doing this will replace the old one in service registry, causing the old service to not accept
@@ -32,8 +27,14 @@ __BEGIN_DECLS
  * \param service Service to publish.
  * \param fqin Fully qualified instance name: service descriptor and instance name
  *        (e.g. "com.domain.IServiceName/default").
+ * \return true if succeeded, false if:
+ *         - a given service (and its instance name) is not declared in the deployment config
+ *           (a global configuration stating where and how services should be published; equivalent
+ *           of manifest.xml).
+ *         - service fails to get published with Service Manager
+ *         - RPC Server fails to start
  */
-void ASDV_addService(AIBinder* _Nonnull service, const char* _Nonnull fqin) __INTRODUCED_IN(35);
+bool ASDV_addService(AIBinder* _Nonnull service, const char* _Nonnull fqin) __INTRODUCED_IN(35);
 
 /**
  * Blocks until all SDV services published with ASDV_addService quit, then releases their resources.
@@ -45,10 +46,20 @@ void ASDV_addService(AIBinder* _Nonnull service, const char* _Nonnull fqin) __IN
 void ASDV_joinServices() __INTRODUCED_IN(35);
 
 /**
- * Retrieve an existing service, non-blocking.
+ * Shutdown SDV service.
  *
- * This function may abort the process if a given service (and its instance name) is not declared
- * in the deployment config.
+ * This is an optional call that may be made from a thread different than ASDV_joinServices to stop
+ * currently running SDV service.
+ *
+ * Calling it twice (or for a service that's not running) is safe and has no effect.
+ *
+ * \param fqin Fully qualified instance name: service descriptor and instance name
+ *        (e.g. "com.domain.IServiceName/default").
+ */
+void ASDV_shutdownService(const char* _Nonnull fqin) __INTRODUCED_IN(35);
+
+/**
+ * Retrieve an existing service, non-blocking.
  *
  * Introduced in API level 35.
  *
@@ -57,6 +68,9 @@ void ASDV_joinServices() __INTRODUCED_IN(35);
  * \param instance Service instance name (e.g. "default").
  * \return binder with one reference count of ownership given to the client. The caller is
  *         responsible for calling AIBinder_decStrong on it or wrapping into ndk::SpAIBinder.
+ *         null if:
+ *         - a given service (and its instance name) is not declared in the deployment config.
+ *         - the service is not present locally or not reachable remotely
  */
 AIBinder* _Nullable ASDV_checkService(const char* _Nonnull fqin) __INTRODUCED_IN(35);
 

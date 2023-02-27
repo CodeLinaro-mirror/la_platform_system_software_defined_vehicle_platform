@@ -25,12 +25,6 @@ cc_library {
         },
     },
 
-    // TODO(b/270972142): remove this - it will make a copy of that library inside the apex
-    apex_available: [
-        "//apex_available:platform",
-        "//apex_available:anyapex",
-    ],
-
     // TODO(b/270972142): remove this if it's proven not necessary
 //    vendor_available: true,  // can't do this because of libbinder_rpc_unstable
 //    installable: true,
@@ -38,18 +32,17 @@ cc_library {
 //        symbol_file: "libbinder_ndk.map.txt",
 //    },
 
-    // TODO(b/270972142): uncomment for ABI stability
-//    version_script: "libsdvrpc.map.txt",
-//
-//    stubs: {
-//        symbol_file: "libsdvrpc.map.txt",
-//        versions: [
-//            "1",
-//        ],
-//    },
-//
-//    header_abi_checker: {
-//        enabled: true,
-//        symbol_file: "libsdvrpc.map.txt",
-//    },
+    version_script: "libsdvrpc.map.txt",
+
+    stubs: {
+        symbol_file: "libsdvrpc.map.txt",
+        versions: [
+            "1",
+        ],
+    },
+
+    header_abi_checker: {
+        enabled: true,
+        symbol_file: "libsdvrpc.map.txt",
+    },
 }

@@ -27,12 +27,18 @@ constexpr std::string_view kDefaultServiceName = "default";
  *
  * \param service Service to publish.
  * \param instance Service instance name (e.g. "default").
+ * \return true if succeeded, false if:
+ *         - a given service (and its instance name) is not declared in the deployment config
+ *           (a global configuration stating where and how services should be published; equivalent
+ *           of manifest.xml).
+ *         - service fails to get published with Service Manager
+ *         - RPC Server fails to start
  */
 template <typename T>
-void addService(std::shared_ptr<T> service, std::string_view instance = kDefaultServiceName) {
+bool addService(std::shared_ptr<T> service, std::string_view instance = kDefaultServiceName) {
     const auto fqin = std::string(T::descriptor) + '/' + std::string(instance);
     CHECK_NE(service, nullptr) << "Can't publish null service for " << fqin;
-    ASDV_addService(service->asBinder().get(), fqin.c_str());
+    return ASDV_addService(service->asBinder().get(), fqin.c_str());
 }
 
 /**
@@ -42,13 +48,32 @@ void addService(std::shared_ptr<T> service, std::string_view instance = kDefault
  *
  * \param service Service to publish.
  * \param instance Service instance name (e.g. "default").
+ * \return true if succeeded, false if:
+ *         - a given service (and its instance name) is not declared in the deployment config
+ *           (a global configuration stating where and how services should be published; equivalent
+ *           of manifest.xml).
+ *         - service fails to get published with Service Manager
+ *         - RPC Server fails to start
  */
 template <typename T>
-void addServiceAndJoin(std::shared_ptr<T> service,
+bool addServiceAndJoin(std::shared_ptr<T> service,
         std::string_view instance = kDefaultServiceName) {
-    addService(service, instance);
+    if (!addService(service, instance)) return false;
     ASDV_joinServices();
+    return true;
 }
+
+/**
+ * Shudown SDV service.
+ *
+ * \param instance Service instance name (e.g. "default").
+ */
+template <typename T>
+void shutdownService(std::string_view instance = kDefaultServiceName) {
+    const auto fqin = std::string(T::descriptor) + '/' + std::string(instance);
+    ASDV_shutdownService(fqin.c_str());
+}
+
 
 /**
  * Retrieve an existing service, non-blocking.
