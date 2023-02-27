@@ -15,3 +15,15 @@ cc_binary {
     host_supported: true,
     vendor: true,
 }
+
+prebuilt_etc {
+    name: "deployment_configuration.json",
+    sub_dir: "sdv_service_config",
+    src: "deployment_configuration.json"
+}
+
+prebuilt_etc_host {
+    name: "host_deployment_configuration.json",
+    sub_dir: "sdv_service_config",
+    src: "deployment_configuration.json"
+}
