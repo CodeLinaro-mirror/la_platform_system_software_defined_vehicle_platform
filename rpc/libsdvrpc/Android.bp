@@ -25,10 +25,11 @@ cc_library {
         },
     },
 
-// BOOM! Don't do this - it will make a copy of that library inside the apex
-//    apex_available: [
-//        "android.sdv.samples.rpc",
-//    ],
+    // TODO(b/270972142): remove this - it will make a copy of that library inside the apex
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
 
 //    version_script: "libsdvrpc.map.txt",
 //    vendor_available: true,
