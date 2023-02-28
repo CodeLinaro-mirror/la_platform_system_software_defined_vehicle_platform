@@ -1,4 +1,5 @@
 #include <vector>
+#include <string>
 #include <json/json.h>
 
 struct Service {
@@ -11,6 +12,4 @@ struct VmConfig {
     std::vector<Service> services;
 };
 
-void readVmService(VmConfig* vmConfig, Json::Value service);
-
-std::vector<VmConfig> readConfig(char* configFile);
+std::vector<VmConfig> readConfig(std::string configFile);

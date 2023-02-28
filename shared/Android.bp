@@ -1,7 +1,7 @@
 cc_library_shared {
-    name: "sdv_deployment_config_reader",
+    name: "libsdvconfigreader",
     srcs: [
-        "deployment_config_reader.cpp",
+        "sdvconfigreader.cpp",
     ],
     shared_libs: [
     	"libjsoncpp",
