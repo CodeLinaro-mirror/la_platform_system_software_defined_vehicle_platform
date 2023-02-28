@@ -1,41 +1,39 @@
 #include <errno.h>
 #include <pthread.h>
-#include <stdio.h>
+#include <iostream>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/select.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#include <thread>
 
+#include <deployment_config_reader.h>
 #include "vm_sockets.h"
 
 #define MAX(x, y) (((x) > (y)) ? (x) : (y))
 #define BUFFER_SIZE 4096
 #define CLIENT_QUEUE_SIZE 100
 
-// CID and port to which all bytes are to be forwarded
-int fwd_cid;
-int fwd_port;
-
 int setupServerSocket(sockaddr_vm& addr) {
   int vsock_socket = socket(AF_VSOCK, SOCK_STREAM, 0);
 
   if (vsock_socket == -1) {
-    printf("Failed to create server VSOCK socket, ERROR = %s\n",
-           strerror(errno));
+    std::cerr << "Failed to create server VSOCK socket, ERROR = " <<
+           strerror(errno) << std::endl;
     return -1;
   }
 
   if (bind(vsock_socket, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) !=
       0) {
-    printf("Failed to bind to server VSOCK socket, ERROR = %s\n",
-           strerror(errno));
+    std::cerr << "Failed to bind to server VSOCK socket, ERROR = " <<
+           strerror(errno) << std::endl;
     return -1;
   }
 
   if (listen(vsock_socket, CLIENT_QUEUE_SIZE) != 0) {
-    printf("Failed to listen on server VSOCK socket, ERROR = %s\n",
-           strerror(errno));
+    std::cerr << "Failed to listen on server VSOCK socket, ERROR = " <<
+           strerror(errno) << std::endl;
     return -1;
   }
 
@@ -60,16 +58,14 @@ bool transferBytes(int src_fd, int dst_fd) {
 }
 
 // Handles a client requesting to connect with the forwarding address
-void* handleConnection(void* args) {
-  int client_sock = *((int*)args);
+void* handleConnection(int client_sock, int fwd_cid, int fwd_port) {
   int server_sock = socket(AF_VSOCK, SOCK_STREAM, 0);
 
   if (server_sock < 0) {
-    printf("Failed to create forwarding VSOCK socket, ERROR = %s\n",
-           strerror(errno));
+    std::cerr << "Failed to create forwarding VSOCK socket, ERROR = " <<
+           strerror(errno) << std::endl;
     closeFileDescriptor(server_sock);
     closeFileDescriptor(client_sock);
-    delete ((int*)args);
     return nullptr;
   }
 
@@ -80,11 +76,10 @@ void* handleConnection(void* args) {
 
   if (connect(server_sock, reinterpret_cast<sockaddr*>(&fwd_addr),
               sizeof(fwd_addr)) < 0) {
-    printf("Failed to connect to forwarding vsock socket, ERROR = %s\n",
-           strerror(errno));
+    std::cerr << "Failed to connect to forwarding vsock socket, ERROR = " <<
+           strerror(errno) << std::endl;
     closeFileDescriptor(server_sock);
     closeFileDescriptor(client_sock);
-    delete ((int*)args);
     return nullptr;
   }
 
@@ -99,7 +94,7 @@ void* handleConnection(void* args) {
     int rv = select(MAX(client_sock, server_sock) + 1, &file_descriptors, nullptr, nullptr,
                     nullptr);
     if (rv == -1) {
-      printf("ERROR in Select!. Error = %s\n", strerror(errno));
+      std::cerr << "ERROR in Select!. Error = " << strerror(errno) << std::endl;
       break;
     }
 
@@ -117,34 +112,25 @@ void* handleConnection(void* args) {
   closeFileDescriptor(client_sock);
   closeFileDescriptor(server_sock);
 
-  delete ((int*)args);
   return nullptr;
 }
 
-int main(int argc, char** argv) {
-  if (argc != 4) {
-    printf(
-        "Wrong usage of proxy. Please enter:\n 1) The port number to be used "
-        "for the proxy\n2) The CID of the service to which requests are "
-        "forwarded\n3) The port of the service to which requests are "
-        "forwarded\n");
-    return -1;
-  }
+void setupRoute(int cid, const Service& service) {
 
   sockaddr_vm addr{};
   addr.svm_family = AF_VSOCK;
   addr.svm_cid = 2;
-  addr.svm_port = atoi(argv[1]);
+  addr.svm_port = service.port;
 
-  fwd_cid = atoi(argv[2]);
-  fwd_port = atoi(argv[3]);
+  int fwd_cid = cid;
+  int fwd_port = service.port;
 
   int proxy_socket = setupServerSocket(addr);
 
   if (proxy_socket == -1) {
-    printf("Failed to set up proxy server VSOCK socket, ERROR = %s\n",
-           strerror(errno));
-    return -1;
+    std::cerr << "Failed to set up proxy server VSOCK socket, ERROR = " <<
+           strerror(errno) << std::endl;
+    return;
   }
 
   int client_sock;
@@ -153,20 +139,38 @@ int main(int argc, char** argv) {
   while (true) {
     if ((client_sock = accept(proxy_socket, reinterpret_cast<sockaddr*>(&addr),
                               reinterpret_cast<socklen_t*>(&len))) < 0) {
-      printf("Failed to accept VSOCK connection, ERROR = %s\n",
-             strerror(errno));
+      std::cerr << "Failed to accept VSOCK connection, ERROR = " <<
+             strerror(errno) << std::endl;
       closeFileDescriptor(client_sock);
       continue;
     }
 
-    pthread_t thread_id;
-    int* client_arg = new int(client_sock);
-
-    pthread_create(&thread_id, nullptr, handleConnection, (void*)client_arg);
-    pthread_detach(thread_id);
+    std::thread t(handleConnection, client_sock, fwd_cid, fwd_port);
+    t.detach();
   }
 
   closeFileDescriptor(proxy_socket);
+}
+
+int main(int argc, char** argv) {
+
+  if (argc != 2) {
+    std::cerr << "Please provide a path to the config file to be used by the proxy\n";
+    return -1;
+  }
+  auto vmConfigs = readConfig(argv[1]);
+
+  std::vector<std::thread> routeThreads;
+  for (const auto& vmConfig: vmConfigs) {
+    for (const auto& service: vmConfig.services) {
+      routeThreads.push_back(std::thread(setupRoute, vmConfig.cid, service));
+    }
+  }
+
+  for(auto& t: routeThreads) {
+    t.join();
+  }
+
   return 0;
 }
 

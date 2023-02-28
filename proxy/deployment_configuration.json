@@ -1,0 +1,11 @@
+[
+	{
+	"CID": 3,
+	"Services": [
+		{
+		"fqin": "com.minidroid.server",
+		"port": 5678,
+		}
+	]
+	}
+]

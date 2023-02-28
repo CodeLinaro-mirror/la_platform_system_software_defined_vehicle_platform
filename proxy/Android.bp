@@ -1,6 +1,9 @@
 cc_binary {
     name: "sdv_proxy",
     srcs: ["proxy.cpp"],
+    shared_libs: [
+    	"sdv_deployment_config_reader",
+    ],
     target: {
         host: {
             static_libs: [
@@ -11,4 +14,16 @@ cc_binary {
     defaults: ["cuttlefish_base"],
     host_supported: true,
     vendor: true,
+}
+
+prebuilt_etc {
+    name: "deployment_configuration.json",
+    sub_dir: "sdv_service_config",
+    src: "deployment_configuration.json"
+}
+
+prebuilt_etc_host {
+    name: "host_deployment_configuration.json",
+    sub_dir: "sdv_service_config",
+    src: "deployment_configuration.json"
 }
