@@ -8,7 +8,7 @@
 #include <unistd.h>
 #include <thread>
 
-#include <sdvconfigreader/sdvconfigreader.h>
+#include <libsdvdeploymentcfg/libsdvdeploymentcfg.h>
 #include "vm_sockets.h"
 
 #define MAX(x, y) (((x) > (y)) ? (x) : (y))
@@ -114,7 +114,7 @@ void* handleConnection(int client_sock, int fwd_cid, int fwd_port) {
     return nullptr;
 }
 
-void setupRoute(int cid, const Service& service) {
+void setupRoute(int cid, const android::sdv::deploymentcfg::Service& service) {
 
     sockaddr_vm addr{};
     addr.svm_family = AF_VSOCK;
@@ -157,7 +157,7 @@ int main(int argc, char** argv) {
         std::cerr << "Please provide a path to the config file to be used by the proxy\n";
         return -1;
     }
-    auto vmConfigs = readConfig(std::string(argv[1]));
+    auto vmConfigs = android::sdv::deploymentcfg::readConfig(std::string(argv[1]));
 
     std::vector<std::thread> routeThreads;
     for (const auto& vmConfig: vmConfigs) {

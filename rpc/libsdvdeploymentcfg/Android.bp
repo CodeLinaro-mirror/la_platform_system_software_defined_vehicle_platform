@@ -1,10 +1,10 @@
 cc_library_shared {
-    name: "libsdvconfigreader",
+    name: "libsdvdeploymentcfg",
     srcs: [
-        "sdvconfigreader.cpp",
+        "libsdvdeploymentcfg.cpp",
     ],
     shared_libs: [
-    	"libjsoncpp",
+        "libjsoncpp",
     ],
     apex_available: [
         "//apex_available:platform",

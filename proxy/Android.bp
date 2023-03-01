@@ -2,7 +2,7 @@ cc_binary {
     name: "sdv_proxy",
     srcs: ["proxy.cpp"],
     shared_libs: [
-        "libsdvconfigreader",
+        "libsdvdeploymentcfg",
     ],
     target: {
         host: {
