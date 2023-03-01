@@ -31,18 +31,23 @@ cc_library {
         "//apex_available:anyapex",
     ],
 
-//    version_script: "libsdvrpc.map.txt",
-//    vendor_available: true,
+    // TODO(b/270972142): remove this if it's proven not necessary
+//    vendor_available: true,  // can't do this because of libbinder_rpc_unstable
 //    installable: true,
+//    llndk: {
+//        symbol_file: "libbinder_ndk.map.txt",
+//    },
 
-// TODO
+    // TODO(b/270972142): uncomment for ABI stability
+//    version_script: "libsdvrpc.map.txt",
+//
 //    stubs: {
 //        symbol_file: "libsdvrpc.map.txt",
 //        versions: [
 //            "1",
 //        ],
 //    },
-
+//
 //    header_abi_checker: {
 //        enabled: true,
 //        symbol_file: "libsdvrpc.map.txt",
