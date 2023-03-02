@@ -19,16 +19,18 @@ static bool gAutoThreadPool = true;
 extern "C" void ASDVaddService(AIBinder* service, const char* fqin) {
     LOG(VERBOSE) << "Publishing service " << fqin << "...";
 
-    const auto config = srvconfig::getServiceConfig(fqin);
+    const auto configMaybe = srvconfig::getServiceConfig(fqin);
+    CHECK(configMaybe.has_value()) << "Unknown service: " << fqin;
+    const auto& config = &*configMaybe;
 
     // TODO: why isn't there SpARpcServer?
     ARpcServer *rpcServer = nullptr;
 
-    if (auto* localCfg = std::get_if<srvconfig::LocalConfig>(&config)) {
+    if (auto* localCfg = std::get_if<srvconfig::LocalConfig>(config)) {
         UNIMPLEMENTED(FATAL) << "LocalConfig";
-    } else if (auto* inetCfg = std::get_if<srvconfig::InetConfig>(&config)) {
+    } else if (auto* inetCfg = std::get_if<srvconfig::InetConfig>(config)) {
         rpcServer = ARpcServer_newInet(service, inetCfg->address.c_str(), inetCfg->port);
-    } else if (auto* vsockCfg = std::get_if<srvconfig::VsockConfig>(&config)) {
+    } else if (auto* vsockCfg = std::get_if<srvconfig::VsockConfig>(config)) {
         rpcServer = ARpcServer_newVsock(service, VMADDR_CID_ANY, vsockCfg->port);
     } else {
         LOG(FATAL) << "Unexpected config type";
@@ -54,16 +56,19 @@ extern "C" AIBinder* ASDVgetService(const char* fqin) {
     }
 
     // TODO: ask NASCAR instead
-    const auto config = srvconfig::getServiceConfig(fqin);
+    const auto configMaybe = srvconfig::getServiceConfig(fqin);
+    CHECK(configMaybe.has_value()) << "Unknown service: " << fqin;
+    const auto config = &*configMaybe;
 
-    if (auto* localCfg = std::get_if<srvconfig::LocalConfig>(&config)) {
+    if (auto* localCfg = std::get_if<srvconfig::LocalConfig>(config)) {
         UNIMPLEMENTED(FATAL) << "LocalConfig";
         return nullptr;
-    } else if (auto* inetCfg = std::get_if<srvconfig::InetConfig>(&config)) {
+    } else if (auto* inetCfg = std::get_if<srvconfig::InetConfig>(config)) {
         // TODO: why isn't this setupInetClient like ARpcSession_setupVsockClient and others?
         return ARpcSession_setupInet(session, inetCfg->address.c_str(), inetCfg->port);
-    } else if (auto* vsockCfg = std::get_if<srvconfig::VsockConfig>(&config)) {
-        return ARpcSession_setupVsockClient(session, vsockCfg->cid, vsockCfg->port);
+    } else if (auto* vsockCfg = std::get_if<srvconfig::VsockConfig>(config)) {
+        // TODO: support other hosts than VMADDR_CID_HOST once Cuttlefish does
+        return ARpcSession_setupVsockClient(session, VMADDR_CID_HOST, vsockCfg->port);
     } else {
         LOG(FATAL) << "Unexpected config type";
         return nullptr;
