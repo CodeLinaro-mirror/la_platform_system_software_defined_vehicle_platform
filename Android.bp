@@ -30,3 +30,11 @@ cc_defaults {
         keep_symbols_and_debug_frame: true,
     },
 }
+
+rust_defaults {
+    name: "sdv@rust_defaults",
+    edition: "2021",
+    // the strictest lint sets for lint and clippy
+    lints: "android",
+    clippy_lints: "android",
+}
