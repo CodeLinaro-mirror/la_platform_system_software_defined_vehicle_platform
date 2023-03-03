@@ -3,7 +3,7 @@
 	"CID": 3,
 	"Services": [
 		{
-		"fqin": "com.minidroid.server",
+		"fqin": "android.sdv.samples.rpc.IRpcPoc/vsock",
 		"port": 5678,
 		}
 	]

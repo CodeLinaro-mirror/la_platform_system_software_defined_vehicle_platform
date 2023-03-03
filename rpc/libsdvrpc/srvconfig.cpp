@@ -5,11 +5,17 @@
 #include "srvconfig.h"
 
 #include <android-base/logging.h>
+#include <libsdvdeploymentcfg/libsdvdeploymentcfg.h>
 
 namespace android::sdv::rpc::srvconfig {
 
 std::optional<Config> getServiceConfig(std::string_view fqin) {
-    // TODO: use non-hardcoded data source, e.g. manifest.xml file or equivalent
+
+    auto config = android::sdv::deploymentcfg::getServiceConfig(fqin);
+    if (config.has_value()) {
+        return VsockConfig{config->port};
+    }
+
     if (fqin == "android.sdv.samples.rpc.IRpcPoc/default") return LocalConfig{};
     if (fqin == "android.sdv.samples.rpc.IRpcPoc/ipc") return LocalConfig{};
     if (fqin == "android.sdv.samples.rpc.IRpcPoc/inet") return InetConfig{"127.0.0.1", 4321};

@@ -15,11 +15,8 @@ struct VmConfig {
     std::vector<Service> services;
 };
 
-// TODO(b/270471425): implement
+void setServiceConfigFile(std::string_view configFile);
 std::vector<VmConfig> getAllVmsConfig();
 std::optional<Service> getServiceConfig(std::string_view fqin);
-
-// TODO(b/270471425): move to the cpp file
-std::vector<VmConfig> readConfig(std::string_view configFile);
 
 }  // namespace android::sdv::deploymentcfg

@@ -151,13 +151,12 @@ void setupRoute(int cid, const android::sdv::deploymentcfg::Service& service) {
     closeFileDescriptor(proxy_socket);
 }
 
-int main(int argc, char** argv) {
+static constexpr std::string_view kSdvConfigFile =
+    "../etc/sdv_service_config/host_deployment_configuration.json";
 
-    if (argc != 2) {
-        std::cerr << "Please provide a path to the config file to be used by the proxy\n";
-        return -1;
-    }
-    auto vmConfigs = android::sdv::deploymentcfg::readConfig(std::string(argv[1]));
+int main() {
+    android::sdv::deploymentcfg::setServiceConfigFile(kSdvConfigFile);
+    auto vmConfigs = android::sdv::deploymentcfg::getAllVmsConfig();
 
     std::vector<std::thread> routeThreads;
     for (const auto& vmConfig: vmConfigs) {
