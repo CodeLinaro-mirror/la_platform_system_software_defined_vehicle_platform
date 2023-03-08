@@ -1,8 +1,9 @@
 LIBSDVRPC {
     global:
-        ASDVaddService;
-        ASDVgetService;
-        ASDVsetAutoThreadPool;
+        ASDV_addService; # systemapi # introduced=35
+        ASDV_joinServices; # systemapi # introduced=35
+        ASDV_checkService; # systemapi # introduced=35
+        ASDV_setAutoThreadPool; # systemapi # introduced=35
     local:
         *;
 };

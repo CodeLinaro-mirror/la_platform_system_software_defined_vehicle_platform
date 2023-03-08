@@ -1,0 +1,42 @@
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+cc_defaults {
+    name: "libsdvrpc@test_defaults",
+    defaults: ["sdv@cc_defaults"],
+    shared_libs: [
+        "libbase",
+        "libbinder_ndk",
+        "libsdvrpc",
+        "libutils",
+    ],
+    static_libs: [
+        "libsdvrpc_test-aidl-ndk",
+    ],
+}
+
+aidl_interface {
+    name: "libsdvrpc_test-aidl",
+    host_supported: true,
+    unstable: true,
+    srcs: [
+        "IRpcTest.aidl",
+    ],
+}
+
+cc_test {
+    name: "libsdvrpc_test_c",
+    defaults: ["libsdvrpc@test_defaults"],
+    srcs: [
+        "c_api.c",
+    ],
+}
+
+cc_test {
+    name: "libsdvrpc_test_cpp",
+    defaults: ["libsdvrpc@test_defaults"],
+    srcs: [
+        "cpp_api.cpp",
+    ],
+}
