@@ -7,26 +7,35 @@
 #include "srvconfig.h"
 
 #include <android-base/logging.h>
+#include <android-base/thread_annotations.h>
 #include <android/binder_process.h>
 #include <binder_rpc_unstable.hpp>
 
 #include <linux/vm_sockets.h>
+#include <vector>
 
 namespace android::sdv::rpc {
 
 static bool gAutoThreadPool = true;
 
-extern "C" void ASDVaddService(AIBinder* service, const char* fqin) {
+static std::mutex gRpcServersGuard;
+static std::vector<ARpcServer*> gRpcServers GUARDED_BY(gRpcServersGuard);
+
+extern "C" void ASDV_addService(AIBinder* service, const char* fqin) {
+    CHECK_NE(fqin, nullptr) << "Service/instance name is null";
+    CHECK_NE(service, nullptr) << "Can't publish null service for " << fqin;
     LOG(VERBOSE) << "Publishing service " << fqin << "...";
 
     const auto configMaybe = srvconfig::getServiceConfig(fqin);
-    CHECK(configMaybe.has_value()) << "Unknown service: " << fqin;
-    const auto& config = &*configMaybe;
+    CHECK(configMaybe.has_value()) << "There's no config for " << fqin;
+    const auto config = &*configMaybe;
 
     // TODO: why isn't there SpARpcServer?
     ARpcServer *rpcServer = nullptr;
+    bool isBinderIpc = false;
 
     if (auto* localCfg = std::get_if<srvconfig::LocalConfig>(config)) {
+        isBinderIpc = true;
         UNIMPLEMENTED(FATAL) << "LocalConfig";
     } else if (auto* inetCfg = std::get_if<srvconfig::InetConfig>(config)) {
         rpcServer = ARpcServer_newInet(service, inetCfg->address.c_str(), inetCfg->port);
@@ -34,20 +43,38 @@ extern "C" void ASDVaddService(AIBinder* service, const char* fqin) {
         rpcServer = ARpcServer_newVsock(service, VMADDR_CID_ANY, vsockCfg->port);
     } else {
         LOG(FATAL) << "Unexpected config type";
-        return;
     }
-    CHECK(rpcServer) << "Failed to start RPC server";
+    CHECK_NE(rpcServer, nullptr) << "Failed to start RPC server";
 
-    if (gAutoThreadPool) {
+    if (gAutoThreadPool && isBinderIpc) {
         ABinderProcess_startThreadPool();
     }
 
     // TODO: register with NASCAR
 
-    ARpcServer_join(rpcServer);
+    {
+        std::lock_guard<std::mutex> lock(gRpcServersGuard);
+        gRpcServers.push_back(rpcServer);
+    }
 }
 
-extern "C" AIBinder* ASDVgetService(const char* fqin) {
+extern "C" void ASDV_joinServices() {
+    decltype(gRpcServers) servers;
+    {
+        std::lock_guard<std::mutex> lock(gRpcServersGuard);
+        gRpcServers.swap(servers);
+    }
+
+    for (auto& server : servers) {
+        ARpcServer_join(server);
+    }
+    for (auto& server : servers) {
+        ARpcServer_free(server);
+    }
+}
+
+extern "C" AIBinder* ASDV_checkService(const char* fqin) {
+    CHECK_NE(fqin, nullptr) << "Service/instance name is null";
     LOG(VERBOSE) << "Looking up service " << fqin << "...";
     auto session = ARpcSession_new();
     if (gAutoThreadPool) {
@@ -57,7 +84,7 @@ extern "C" AIBinder* ASDVgetService(const char* fqin) {
 
     // TODO: ask NASCAR instead
     const auto configMaybe = srvconfig::getServiceConfig(fqin);
-    CHECK(configMaybe.has_value()) << "Unknown service: " << fqin;
+    CHECK(configMaybe.has_value()) << "There's no config for " << fqin;
     const auto config = &*configMaybe;
 
     if (auto* localCfg = std::get_if<srvconfig::LocalConfig>(config)) {
@@ -75,7 +102,8 @@ extern "C" AIBinder* ASDVgetService(const char* fqin) {
     }
 }
 
-extern "C" void ASDVsetAutoThreadPool(bool enabled) {
+extern "C" void ASDV_setAutoThreadPool(bool enabled) {
+    CHECK(!ABinderProcess_isThreadPoolStarted()) << "Thread pool is already started";
     gAutoThreadPool = enabled;
 }
 
