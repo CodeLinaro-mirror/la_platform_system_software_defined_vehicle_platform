@@ -1,3 +1,5 @@
+// Copyright 2023 Google LLC
+
 #include <libsdvdeploymentcfg/libsdvdeploymentcfg.h>
 
 #include <json/json.h>

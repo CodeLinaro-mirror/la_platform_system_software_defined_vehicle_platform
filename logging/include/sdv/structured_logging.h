@@ -1,3 +1,7 @@
+/*
+ * Copyright 2023 Google LLC
+ */
+
 #pragma once
 
 #include <android-base/logging.h>

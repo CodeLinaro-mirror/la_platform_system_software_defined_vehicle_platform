@@ -1,3 +1,5 @@
+// Copyright 2023 Google LLC
+
 #include <errno.h>
 #include <pthread.h>
 #include <iostream>
