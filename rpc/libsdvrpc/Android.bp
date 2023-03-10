@@ -15,6 +15,7 @@ cc_library {
         "libbase",
         "libbinder_ndk",
         "libbinder_rpc_unstable",
+        "libsdvdeploymentcfg",
         "libutils",
     ],
     target: {
