@@ -5,8 +5,15 @@ package {
 cc_library {
     name: "libsdv_log",
     export_include_dirs: ["include"],
+    srcs: [
+        "src/logging.cpp",
+    ],
+    defaults: [
+        "sdv@cc_defaults",
+    ],
 
     shared_libs: [
+        "libsdv_log_ffi_rs",
         "libbase",
         "liblog",
     ],
@@ -21,4 +28,65 @@ cc_library {
         "//apex_available:anyapex",
         "//apex_available:platform",
     ],
+}
+
+cc_test {
+    name: "libsdv_log_test",
+    srcs: [
+        "src/logging_test.cpp",
+    ],
+    shared_libs: [
+        "libsdv_log",
+        "libbase",
+    ],
+}
+
+cc_test {
+    name: "libsdv_log_init_tag_argv_test",
+    srcs: [
+        "src/logging_init_tag_argv_test.cpp",
+    ],
+    shared_libs: [
+        "libsdv_log",
+        "libbase",
+    ],
+}
+
+cc_test {
+    name: "libsdv_log_init_tag_twice_test",
+    srcs: [
+        "src/logging_init_tag_twice_test.cpp",
+    ],
+    shared_libs: [
+        "libsdv_log",
+        "libbase",
+    ],
+}
+
+rust_ffi {
+    name: "libsdv_log_ffi_rs",
+    crate_name: "sdv_log_ffi",
+    srcs: [
+        "src/logging_ffi.rs",
+    ],
+    rustlibs: [
+        "libandroid_logger",
+        "liblog_rust",
+    ],
+    defaults: [
+        "sdv@rust_defaults",
+    ],
+
+    vendor_available: true,
+    product_available: true,
+    apex_available: [
+        "//apex_available:anyapex",
+        "//apex_available:platform",
+    ],
+
+    // TODO(b/250854486): remove this workaround for failing presubmit builds
+    // when the issue is fixed
+    sanitize: {
+        hwaddress: false,
+    },
 }
