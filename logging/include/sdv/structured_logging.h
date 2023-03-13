@@ -33,13 +33,13 @@ public:
 #endif
 
 /// Write a structured log at INFO level. Can be disabled at compile time with
-/// SDV_LOG_MINIMUM_SEVERITY.
+/// SDV_LOG_MINIMUM_COMPILE_TIME_SEVERITY.
 ///
 /// Example usage:
 ///
 ///    constexpr int kTag = 1000000;
 ///    STRUCTURED_LOG(kTag) << 1 << "foo";
 #define STRUCTURED_LOG(tag)                                                    \
-  if (SEVERITY_LAMBDA(SDV_LOG_MINIMUM_COMPILE_TIME_SEVERITY) >=                \
-      ::android::base::INFO)                                                   \
+  if constexpr (SEVERITY_LAMBDA(SDV_LOG_MINIMUM_COMPILE_TIME_SEVERITY) <=      \
+                ::android::base::INFO)                                         \
   ::android::sdv::StructuredLog(tag)
