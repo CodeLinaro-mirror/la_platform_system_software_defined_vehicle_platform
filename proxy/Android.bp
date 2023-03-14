@@ -1,0 +1,33 @@
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+cc_binary {
+    name: "sdv_proxy",
+    srcs: ["proxy.cpp"],
+    shared_libs: [
+        "libsdvdeploymentcfg",
+    ],
+    target: {
+        host: {
+            static_libs: [
+                "libcuttlefish_host_config",
+            ],
+        },
+    },
+    defaults: ["cuttlefish_base"],
+    host_supported: true,
+    vendor: true,
+}
+
+prebuilt_etc {
+    name: "deployment_configuration.json",
+    sub_dir: "sdv_service_config",
+    src: "deployment_configuration.json"
+}
+
+prebuilt_etc_host {
+    name: "host_deployment_configuration.json",
+    sub_dir: "sdv_service_config",
+    src: "deployment_configuration.json"
+}

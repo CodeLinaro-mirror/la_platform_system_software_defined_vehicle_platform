@@ -1,0 +1,49 @@
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+cc_library {
+    name: "libsdvrpc",
+
+    defaults: ["sdv@cc_defaults"],
+    export_include_dirs: ["include"],
+    srcs: [
+        "libsdvrpc.cpp",
+        "srvconfig.cpp",
+    ],
+    shared_libs: [
+        "libbase",
+        "libbinder_ndk",
+        "libbinder_rpc_unstable",
+        "libsdvdeploymentcfg",
+        "libutils",
+    ],
+    target: {
+        android: {
+            static: {
+                enabled: false,
+            },
+        },
+    },
+
+    // TODO(b/270972142): remove this if it's proven not necessary
+//    vendor_available: true,  // can't do this because of libbinder_rpc_unstable
+//    installable: true,
+//    llndk: {
+//        symbol_file: "libbinder_ndk.map.txt",
+//    },
+
+    version_script: "libsdvrpc.map.txt",
+
+    stubs: {
+        symbol_file: "libsdvrpc.map.txt",
+        versions: [
+            "1",
+        ],
+    },
+
+    header_abi_checker: {
+        enabled: true,
+        symbol_file: "libsdvrpc.map.txt",
+    },
+}
