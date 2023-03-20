@@ -1,11 +1,15 @@
 [
-	{
-	"CID": 3,
-	"Services": [
-		{
-		"fqin": "android.sdv.samples.rpc.IRpcPoc/vsock",
-		"port": 2345,
-		}
-	]
-	}
+    {
+        "CID": 3,
+        "Services": [
+            {
+                "fqin": "android.sdv.samples.rpc.IRpcPoc/vsock",
+                "port": 2345
+            },
+            {
+                "fqin": "android.sdv.samples.poc.IPocSampleRpc/vsock",
+                "port": 5678
+            }
+        ]
+    }
 ]
