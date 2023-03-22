@@ -1,0 +1,57 @@
+#!/bin/bash
+# Pre commit hook to auto format rust code, aidl and android build files
+
+
+GIT_ROOT=$(git rev-parse --show-toplevel)
+
+REPO_CHECKOUT_ROOT=$(echo ${GIT_ROOT%/*/*/*})
+
+get_git_staged_files() {
+    git diff --name-only --cached
+}
+
+format_rust_code() {
+  for file in $@; do
+    FILE_ABSOLUT_PATH="$GIT_ROOT/$file"
+    rustfmt --config-path=${REPO_CHECKOUT_ROOT}/build/soong/scripts/rustfmt.toml ${FILE_ABSOLUT_PATH}
+    git add ${FILE_ABSOLUT_PATH}
+    echo "[rustfmt] ${file} has been formatted"
+  done
+}
+
+format_aidl_files() {
+  for file in $@; do
+    FILE_ABSOLUT_PATH="$GIT_ROOT/$file"
+    ${REPO_CHECKOUT_ROOT}/system/tools/aidl/aidl-format.sh -w ${FILE_ABSOLUT_PATH}
+    git add ${FILE_ABSOLUT_PATH}
+    echo "[aidl-format] ${file} has been formatted"
+  done
+}
+
+format_bp_files() {
+  for file in $@; do
+    FILE_ABSOLUT_PATH="$GIT_ROOT/$file"
+    ${REPO_CHECKOUT_ROOT}/prebuilts/build-tools/linux-x86/bin/bpfmt -w ${FILE_ABSOLUT_PATH}
+    git add ${FILE_ABSOLUT_PATH}
+    echo "[bpfmt] ${file} has been formatted"
+  done
+}
+
+format() {
+    echo "Running formatting hook..."
+    FILES=$(get_git_staged_files)
+
+    echo "Formatting rust files..."
+    RUST_FILES=$(echo "$FILES" | grep .rs)
+    format_rust_code $RUST_FILES
+
+    echo "Formatting aidl files..."
+    AIDL_FILES=$(echo "$FILES" | grep .aidl)
+    format_aidl_files $AIDL_FILES
+
+    echo "Formatting bp files..."
+    BP_FILES=$(echo "$FILES" | grep .bp)
+    format_bp_files $BP_FILES
+}
+
+format
