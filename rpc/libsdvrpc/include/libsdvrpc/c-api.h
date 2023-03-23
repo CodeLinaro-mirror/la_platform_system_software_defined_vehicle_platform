@@ -16,9 +16,7 @@ __BEGIN_DECLS
  * The caller is responsible for eventually calling ASDV_joinServices (once for all services added
  * since the last ASDV_joinServices call).
  *
- * Calling this function with the same fqin twice is not recommended, but expected to succeed.
- * Doing this will replace the old one in service registry, causing the old service to not accept
- * new clients.
+ * Calling this function with the same fqin twice will likely fail (though it's not guaranteed to).
  *
  * Introduced in API level 35.
  *

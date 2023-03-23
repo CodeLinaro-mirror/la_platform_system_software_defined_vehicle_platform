@@ -13,22 +13,31 @@
 
 #include <linux/vm_sockets.h>
 #include <map>
-#include <vector>
 
 namespace android::sdv::rpc {
 
 static bool gAutoThreadPool = true;
 
-static std::mutex gPendingServersGuard;
-static std::vector<ARpcServer*> gPendingServers GUARDED_BY(gPendingServersGuard);
+struct Server {
+    ARpcServer *rpcServer;
+    bool isJoined = false;
+};
 
-static std::mutex gRunningServersGuard;
-static std::map<std::string, ARpcServer*> gRunningServers GUARDED_BY(gRunningServersGuard);
+static std::mutex gServersGuard;
+static std::condition_variable gServersCv;
+static std::map<std::string, Server> gServers GUARDED_BY(gServersGuard);
 
-extern "C" bool ASDV_addService(AIBinder* service, const char* fqin) {
-    CHECK_NE(fqin, nullptr) << "Service/instance name is null";
+extern "C" bool ASDV_addService(AIBinder* service, const char* fqin_cstr) {
+    CHECK_NE(fqin_cstr, nullptr) << "Service/instance name is null";
+    const std::string fqin(fqin_cstr);
     CHECK_NE(service, nullptr) << "Can't publish null Binder for " << fqin;
     LOG(VERBOSE) << "Publishing service " << fqin << "...";
+    std::lock_guard<std::mutex> lock(gServersGuard);
+
+    if (gServers.count(fqin) > 0) {
+        LOG(ERROR) << "Server " << fqin << " is already published";
+        return false;
+    }
 
     const auto configMaybe = srvconfig::getServiceConfig(fqin);
     if (!configMaybe.has_value()) {
@@ -62,44 +71,83 @@ extern "C" bool ASDV_addService(AIBinder* service, const char* fqin) {
 
     // TODO: register with NASCAR
 
-    {
-        std::lock_guard<std::mutex> lock(gPendingServersGuard);
-        gPendingServers.push_back(rpcServer);
-    }
+    gServers[fqin] = {rpcServer};
     return true;
 }
 
 extern "C" void ASDV_joinServices() {
-    decltype(gPendingServers) servers;
-    {
-        std::lock_guard<std::mutex> lock(gPendingServersGuard);
-        gPendingServers.swap(servers);
-    }
+    while (true) {
+        ARpcServer *rpcServerToJoin = nullptr;
+        std::string fqinToJoin;
 
-    for (auto& server : servers) {
-        // TODO: pass fqin
-        // TODO: handle potential existing server
         {
-            std::lock_guard<std::mutex> lock(gRunningServersGuard);
-            gRunningServers.emplace("", server);
+            std::lock_guard<std::mutex> lock(gServersGuard);
+            for (auto& [fqin, server] : gServers) {
+                if (server.isJoined) continue;
+                rpcServerToJoin = server.rpcServer;
+                fqinToJoin = fqin;
+                server.isJoined = true;
+                break;
+            }
         }
-        ARpcServer_join(server);
-    }
-    for (auto& server : servers) {
-        ARpcServer_free(server);
+
+        // there is no more servers to join
+        if (rpcServerToJoin == nullptr) break;
+
+        LOG(VERBOSE) << "Joining " << fqinToJoin;
+        ARpcServer_join(rpcServerToJoin);
+
+        {
+            std::lock_guard<std::mutex> lock(gServersGuard);
+            auto it = gServers.find(fqinToJoin);
+            if (it == gServers.end()) {
+                LOG(DEBUG) << fqinToJoin << " was already free'd in other thread";
+                continue;
+            }
+            if (it->second.rpcServer != rpcServerToJoin) {
+                LOG(DEBUG) << fqinToJoin << " was already free'd in other thread "
+                    << "and replaced by a new service";
+                continue;
+            }
+            gServers.erase(it);
+        }
+        gServersCv.notify_all();
+
+        ARpcServer_free(rpcServerToJoin);
     }
 }
 
-extern "C" void ASDV_shutdownService(const char* fqin) {
-    std::lock_guard<std::mutex> lock(gRunningServersGuard);
-    // TODO: use fqin
-    auto it = gRunningServers.find("");
-    if (it == gRunningServers.end()) return;
+extern "C" void ASDV_shutdownService(const char* fqin_cstr) {
+    CHECK_NE(fqin_cstr, nullptr) << "Service/instance name is null";
+    const std::string fqin(fqin_cstr);
+    LOG(VERBOSE) << "Shutting down " << fqin;
 
-    if (!ARpcServer_shutdown(it->second)) {
-        LOG(ERROR) << "Can't shut down " << fqin;
+    ARpcServer *rpcServer;
+    {
+        std::lock_guard<std::mutex> lock(gServersGuard);
+        if (gServers.count(fqin) == 0) {
+            LOG(WARNING) << "Service " << fqin << " is already shut down or was never brought up";
+            return;
+        }
+        auto& server = gServers[fqin];
+        rpcServer = server.rpcServer;
+        if (!server.isJoined) {
+            LOG(WARNING) << "Can't shut down service " << fqin << " - it's not joined";
+            return;
+        }
+
+        if (!ARpcServer_shutdown(rpcServer)) {
+            LOG(ERROR) << "Can't shut down " << fqin;
+            return;
+        }
     }
-    gRunningServers.erase(it);
+
+    std::unique_lock<std::mutex> lock(gServersGuard);
+    gServersCv.wait(lock, [rpcServer, fqin]{
+        auto it = gServers.find(fqin);
+        return it == gServers.end()
+            || it->second.rpcServer != rpcServer;
+    });
 }
 
 extern "C" AIBinder* ASDV_checkService(const char* fqin) {
