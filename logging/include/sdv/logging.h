@@ -6,14 +6,33 @@
 
 #include <android-base/logging.h>
 
-namespace android {
-namespace sdv {
+namespace android::sdv {
+
+/// Initializes the logging framework.
+///
+/// Applications should call this soon after starting up. Only the first call
+/// sets the default log tag, additional calls will only update the logger and
+/// aborter.
+///
+/// Note: if a C++ application does not call this, logs from Rust libraries used
+/// internally may be dropped.
+///
+/// @param argv A NULL-terminated array of application's command-line arguments.
+///             If not NULL, the application name from argv[0] is used as the
+///             default log tag.
+/// @param logger A function used as a log sink. The default value forwards log
+///               messages to system logd daemon.
+/// @param aborter A function called when a FATAL log gets logged. Should
+///                terminate the application. The default value calls abort().
+void InitLogging(
+    char* argv[],
+    ::android::base::LogFunction&& logger = ::android::base::LogdLogger(),
+    ::android::base::AbortFunction&& aborter = ::android::base::DefaultAborter);
 
 using ::android::base::SetDefaultTag;
 using ::android::base::SetMinimumLogSeverity;
 
-}  // namespace sdv
-}  // namespace android
+}  // namespace android::sdv
 
 /// Compile-time minimum log level selector.
 ///
