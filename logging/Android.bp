@@ -2,6 +2,7 @@ package {
     default_applicable_licenses: ["sdv_license"],
 }
 
+// The library that should be used for logging from SDV C++ code.
 cc_library {
     name: "libsdv_log",
     export_include_dirs: ["include"],
@@ -28,6 +29,43 @@ cc_library {
         "//apex_available:anyapex",
         "//apex_available:platform",
     ],
+}
+
+// An FFI proxy that exposes Rust logger initialization to libsdv_log. This is
+// used to ensure logs from Rust libraries use the log level configured by C++
+// code.
+//
+// Do not depend on this directly. Instead use:
+// * libsdv_log for C++ code,
+// * libsdv_shared for Rust code.
+// TODO(b/274742924): ensure the Rust library name above is correct after moving
+// the Rust logging init to platform/.
+rust_ffi {
+    name: "libsdv_log_ffi_rs",
+    crate_name: "sdv_log_ffi",
+    srcs: [
+        "src/logging_ffi.rs",
+    ],
+    rustlibs: [
+        "libandroid_logger",
+        "liblog_rust",
+    ],
+    defaults: [
+        "sdv@rust_defaults",
+    ],
+
+    vendor_available: true,
+    product_available: true,
+    apex_available: [
+        "//apex_available:anyapex",
+        "//apex_available:platform",
+    ],
+
+    // TODO(b/250854486): remove this workaround for failing presubmit builds
+    // when the issue is fixed
+    sanitize: {
+        hwaddress: false,
+    },
 }
 
 cc_test {
@@ -61,32 +99,4 @@ cc_test {
         "libsdv_log",
         "libbase",
     ],
-}
-
-rust_ffi {
-    name: "libsdv_log_ffi_rs",
-    crate_name: "sdv_log_ffi",
-    srcs: [
-        "src/logging_ffi.rs",
-    ],
-    rustlibs: [
-        "libandroid_logger",
-        "liblog_rust",
-    ],
-    defaults: [
-        "sdv@rust_defaults",
-    ],
-
-    vendor_available: true,
-    product_available: true,
-    apex_available: [
-        "//apex_available:anyapex",
-        "//apex_available:platform",
-    ],
-
-    // TODO(b/250854486): remove this workaround for failing presubmit builds
-    // when the issue is fixed
-    sanitize: {
-        hwaddress: false,
-    },
 }
