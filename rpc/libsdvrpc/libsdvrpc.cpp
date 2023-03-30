@@ -8,8 +8,9 @@
 
 #include <android-base/logging.h>
 #include <android-base/thread_annotations.h>
-#include <android/binder_process.h>
-#include <binder_rpc_unstable.hpp>
+#include <android/binder_libbinder.h>
+#include <binder/IPCThreadState.h>
+#include <binder/RpcServer.h>
 
 #include <linux/vm_sockets.h>
 #include <map>
@@ -19,7 +20,7 @@ namespace android::sdv::rpc {
 static bool gAutoThreadPool = true;
 
 struct Server {
-    ARpcServer *rpcServer;
+    sp<RpcServer> rpcServer;
     bool isJoined = false;
 };
 
@@ -46,17 +47,32 @@ extern "C" bool ASDV_addService(AIBinder* service, const char* fqin_cstr) {
     }
     const auto config = &*configMaybe;
 
-    // TODO: why isn't there SpARpcServer?
-    ARpcServer *rpcServer = nullptr;
+    sp<RpcServer> rpcServer;
     bool isBinderIpc = false;
 
     if (auto* localCfg = std::get_if<srvconfig::LocalConfig>(config)) {
         isBinderIpc = true;
         UNIMPLEMENTED(FATAL) << "LocalConfig";
     } else if (auto* inetCfg = std::get_if<srvconfig::InetConfig>(config)) {
-        rpcServer = ARpcServer_newInet(service, inetCfg->address.c_str(), inetCfg->port);
+        rpcServer = RpcServer::make();
+
+        const auto status = rpcServer->setupInetServer(inetCfg->address.c_str(), inetCfg->port);
+        if (status != OK) {
+            LOG(ERROR) << "Failed to set up inet RPC: " << statusToString(status);
+            return false;
+        }
+
+        rpcServer->setRootObject(AIBinder_toPlatformBinder(service));
     } else if (auto* vsockCfg = std::get_if<srvconfig::VsockConfig>(config)) {
-        rpcServer = ARpcServer_newVsock(service, VMADDR_CID_ANY, vsockCfg->port);
+        rpcServer = RpcServer::make();
+
+        const auto status = rpcServer->setupVsockServer(VMADDR_CID_ANY, vsockCfg->port);
+        if (status != OK) {
+            LOG(ERROR) << "Failed to set up vsock RPC: " << statusToString(status);
+            return false;
+        }
+
+        rpcServer->setRootObject(AIBinder_toPlatformBinder(service));
     } else {
         LOG(FATAL) << "Unexpected config type";
     }
@@ -66,7 +82,7 @@ extern "C" bool ASDV_addService(AIBinder* service, const char* fqin_cstr) {
     }
 
     if (gAutoThreadPool && isBinderIpc) {
-        ABinderProcess_startThreadPool();
+        ProcessState::self()->startThreadPool();
     }
 
     // TODO: register with NASCAR
@@ -77,7 +93,7 @@ extern "C" bool ASDV_addService(AIBinder* service, const char* fqin_cstr) {
 
 extern "C" void ASDV_joinServices() {
     while (true) {
-        ARpcServer *rpcServerToJoin = nullptr;
+        sp<RpcServer> rpcServerToJoin;
         std::string fqinToJoin;
 
         {
@@ -95,7 +111,7 @@ extern "C" void ASDV_joinServices() {
         if (rpcServerToJoin == nullptr) break;
 
         LOG(VERBOSE) << "Joining " << fqinToJoin;
-        ARpcServer_join(rpcServerToJoin);
+        rpcServerToJoin->join();
 
         {
             std::lock_guard<std::mutex> lock(gServersGuard);
@@ -113,7 +129,8 @@ extern "C" void ASDV_joinServices() {
         }
         gServersCv.notify_all();
 
-        ARpcServer_free(rpcServerToJoin);
+        (void)rpcServerToJoin->shutdown();  // this might have been called already
+        CHECK_EQ(rpcServerToJoin->getStrongCount(), 1) << "RPC server was supposed to go away here";
     }
 }
 
@@ -122,7 +139,7 @@ extern "C" void ASDV_shutdownService(const char* fqin_cstr) {
     const std::string fqin(fqin_cstr);
     LOG(VERBOSE) << "Shutting down " << fqin;
 
-    ARpcServer *rpcServer;
+    wp<RpcServer> rpcServer;
     {
         std::lock_guard<std::mutex> lock(gServersGuard);
         if (gServers.count(fqin) == 0) {
@@ -136,7 +153,7 @@ extern "C" void ASDV_shutdownService(const char* fqin_cstr) {
             return;
         }
 
-        if (!ARpcServer_shutdown(rpcServer)) {
+        if (!server.rpcServer->shutdown()) {
             LOG(ERROR) << "Can't shut down " << fqin;
             return;
         }
@@ -153,10 +170,10 @@ extern "C" void ASDV_shutdownService(const char* fqin_cstr) {
 extern "C" AIBinder* ASDV_checkService(const char* fqin) {
     CHECK_NE(fqin, nullptr) << "Service/instance name is null";
     LOG(VERBOSE) << "Looking up service " << fqin << "...";
-    auto session = ARpcSession_new();
+    auto session = RpcSession::make();
     if (gAutoThreadPool) {
-        ARpcSession_setMaxIncomingThreads(session, 5);
-        ABinderProcess_startThreadPool();
+        session->setMaxIncomingThreads(5);
+        ProcessState::self()->startThreadPool();
     }
 
     // TODO: ask NASCAR instead
@@ -172,10 +189,20 @@ extern "C" AIBinder* ASDV_checkService(const char* fqin) {
         return nullptr;
     } else if (auto* inetCfg = std::get_if<srvconfig::InetConfig>(config)) {
         // TODO: why isn't this setupInetClient like ARpcSession_setupVsockClient and others?
-        return ARpcSession_setupInet(session, inetCfg->address.c_str(), inetCfg->port);
+        const auto status = session->setupInetClient(inetCfg->address.c_str(), inetCfg->port);
+        if (status != OK) {
+            LOG(ERROR) << "Failed to set up inet RPC client: " << statusToString(status);
+            return nullptr;
+        }
+        return AIBinder_fromPlatformBinder(session->getRootObject());
     } else if (auto* vsockCfg = std::get_if<srvconfig::VsockConfig>(config)) {
         // TODO: support other hosts than VMADDR_CID_HOST once Cuttlefish does
-        return ARpcSession_setupVsockClient(session, VMADDR_CID_HOST, vsockCfg->port);
+        const auto status = session->setupVsockClient(VMADDR_CID_HOST, vsockCfg->port);
+        if (status != OK) {
+            LOG(ERROR) << "Failed to set up vsock client: " << statusToString(status);
+            return nullptr;
+        }
+        return AIBinder_fromPlatformBinder(session->getRootObject());
     } else {
         LOG(FATAL) << "Unexpected config type";
         return nullptr;
@@ -183,7 +210,7 @@ extern "C" AIBinder* ASDV_checkService(const char* fqin) {
 }
 
 extern "C" void ASDV_setAutoThreadPool(bool enabled) {
-    CHECK(!ABinderProcess_isThreadPoolStarted()) << "Thread pool is already started";
+    CHECK(ProcessState::selfOrNull() == nullptr) << "Thread pool is already started";
     gAutoThreadPool = enabled;
 }
 
