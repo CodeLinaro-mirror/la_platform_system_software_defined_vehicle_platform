@@ -13,8 +13,8 @@ cc_library {
     ],
     shared_libs: [
         "libbase",
+        "libbinder",
         "libbinder_ndk",
-        "libbinder_rpc_unstable",
         "libsdvdeploymentcfg",
         "libutils",
     ],
@@ -27,11 +27,11 @@ cc_library {
     },
 
     // TODO(b/270972142): remove this if it's proven not necessary
-//    vendor_available: true,  // can't do this because of libbinder_rpc_unstable
-//    installable: true,
-//    llndk: {
-//        symbol_file: "libbinder_ndk.map.txt",
-//    },
+    //    vendor_available: true,  // can't do this because of libbinder_rpc_unstable
+    //    installable: true,
+    //    llndk: {
+    //        symbol_file: "libbinder_ndk.map.txt",
+    //    },
 
     version_script: "libsdvrpc.map.txt",
 
