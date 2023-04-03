@@ -63,6 +63,7 @@ rust_ffi {
     // when the issue is fixed
     sanitize: {
         hwaddress: false,
+        never: true,
     },
 }
 
