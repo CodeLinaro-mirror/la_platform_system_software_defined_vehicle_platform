@@ -1,3 +1,5 @@
+// Copyright 2023 Google LLC
+
 #include "sdv/logging.h"
 
 #include <mutex>
