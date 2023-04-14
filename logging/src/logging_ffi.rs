@@ -1,3 +1,5 @@
+// Copyright 2023 Google LLC
+
 //! C++/Rust interop helpers for the SDV logging library.
 
 use log::trace;
