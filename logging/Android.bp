@@ -37,9 +37,7 @@ cc_library {
 //
 // Do not depend on this directly. Instead use:
 // * libsdv_log for C++ code,
-// * libsdv_shared for Rust code.
-// TODO(b/274742924): ensure the Rust library name above is correct after moving
-// the Rust logging init to platform/.
+// * libsdv_log_rust for Rust code.
 rust_ffi {
     name: "libsdv_log_ffi_rs",
     crate_name: "sdv_log_ffi",
@@ -99,4 +97,41 @@ cc_test {
         "libsdv_log",
         "libbase",
     ],
+}
+
+rust_defaults {
+    name: "sdv_log_rust_defaults",
+    defaults: ["sdv@rust_defaults"],
+    crate_name: "sdv_log",
+    srcs: [
+        "rust/logger.rs",
+    ],
+    rustlibs: [
+        "liblogger",
+        "liblog_rust",
+        "libthiserror",
+    ],
+    shared_libs: [
+        "liblog",
+    ],
+
+    vendor_available: true,
+    product_available: true,
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+    host_supported: true,
+}
+
+// The library that should be used for logging from SDV Rust code.
+rust_library {
+    name: "libsdv_log_rust",
+    defaults: ["sdv_log_rust_defaults"],
+}
+
+rust_test_host {
+    name: "sdv_log_rust_tests",
+    defaults: ["sdv_log_rust_defaults"],
+    auto_gen_config: true,
 }
