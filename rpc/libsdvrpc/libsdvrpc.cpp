@@ -28,6 +28,18 @@ static std::mutex gServersGuard;
 static std::condition_variable gServersCv;
 static std::map<std::string, Server> gServers GUARDED_BY(gServersGuard);
 
+static void serverSocketModifier(base::borrowed_fd fd) {
+    int opt = 1;
+
+    if (0 != setsockopt(fd.get(), SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt))) {
+        PLOG(WARNING) << "Could not set SO_REUSEADDR option";
+    }
+
+    if (0 != setsockopt(fd.get(), SOL_SOCKET, SO_REUSEPORT, &opt, sizeof(opt))) {
+        PLOG(WARNING) << "Could not set SO_REUSEPORT option";
+    }
+}
+
 extern "C" bool ASDV_addService(AIBinder* service, const char* fqin_cstr) {
     CHECK_NE(fqin_cstr, nullptr) << "Service/instance name is null";
     const std::string fqin(fqin_cstr);
@@ -55,6 +67,7 @@ extern "C" bool ASDV_addService(AIBinder* service, const char* fqin_cstr) {
         UNIMPLEMENTED(FATAL) << "LocalConfig";
     } else if (auto* inetCfg = std::get_if<srvconfig::InetConfig>(config)) {
         rpcServer = RpcServer::make();
+        rpcServer->setServerSocketModifier(serverSocketModifier);
 
         const auto status = rpcServer->setupInetServer(inetCfg->address.c_str(), inetCfg->port);
         if (status != OK) {
@@ -65,6 +78,7 @@ extern "C" bool ASDV_addService(AIBinder* service, const char* fqin_cstr) {
         rpcServer->setRootObject(AIBinder_toPlatformBinder(service));
     } else if (auto* vsockCfg = std::get_if<srvconfig::VsockConfig>(config)) {
         rpcServer = RpcServer::make();
+        rpcServer->setServerSocketModifier(serverSocketModifier);
 
         const auto status = rpcServer->setupVsockServer(VMADDR_CID_ANY, vsockCfg->port);
         if (status != OK) {
