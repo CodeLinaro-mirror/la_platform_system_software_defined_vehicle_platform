@@ -84,11 +84,6 @@ class TestBase : public testing::Test {
 class CApi : public TestBase {};
 class CppApi : public TestBase {};
 
-TEST_F(CApi, JoinEmpty) {
-    ASDV_joinServices();
-    ASDV_joinServices();
-}
-
 TEST_F(CApi, Call) {
     auto service = createTestService();
     auto success = ASDV_addService(service->asBinder().get(), "IRpcTest/inet-loopback");
@@ -131,6 +126,26 @@ TEST_F(CppApi, Call) {
     ASSERT_EQ(service->clientNames, (std::vector<std::string>{"myname", "othername"}));
 
     shutdownService<IRpcTest>("inet-loopback");
+}
+
+TEST_F(CppApi, CallIpc) {
+    auto service = createTestService();
+    auto success = addService(service, "ipc-loopback");
+    ASSERT_TRUE(success);
+
+    joinInSeparateThread();
+
+    auto stub = checkService<IRpcTest>("ipc-loopback");
+    ASSERT_NE(stub, nullptr);
+
+    std::string aidlReturn;
+    auto status = stub->sayHello("myname", &aidlReturn);
+    ASSERT_TRUE(status.isOk());
+    ASSERT_EQ(aidlReturn, "myname");
+    status = stub->sayHello("othername", &aidlReturn);
+    ASSERT_TRUE(status.isOk());
+    ASSERT_EQ(aidlReturn, "othername");
+    ASSERT_EQ(service->clientNames, (std::vector<std::string>{"myname", "othername"}));
 }
 
 TEST_F(CApi, AddTwice) {

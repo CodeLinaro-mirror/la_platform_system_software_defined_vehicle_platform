@@ -10,6 +10,7 @@
 #include <android-base/thread_annotations.h>
 #include <android/binder_libbinder.h>
 #include <binder/IPCThreadState.h>
+#include <binder/IServiceManager.h>
 #include <binder/RpcServer.h>
 
 #include <linux/vm_sockets.h>
@@ -64,7 +65,13 @@ extern "C" bool ASDV_addService(AIBinder* service, const char* fqin_cstr) {
 
     if (auto* localCfg = std::get_if<srvconfig::LocalConfig>(config)) {
         isBinderIpc = true;
-        UNIMPLEMENTED(FATAL) << "LocalConfig";
+
+        auto sm = defaultServiceManager();
+        auto status = sm->addService(String16(fqin_cstr), AIBinder_toPlatformBinder(service));
+        if (status != OK) {
+            LOG(ERROR) << "Failed to add IPC service: " << statusToString(status);
+            return false;
+        }
     } else if (auto* inetCfg = std::get_if<srvconfig::InetConfig>(config)) {
         rpcServer = RpcServer::make();
         rpcServer->setServerSocketModifier(serverSocketModifier);
@@ -90,7 +97,7 @@ extern "C" bool ASDV_addService(AIBinder* service, const char* fqin_cstr) {
     } else {
         LOG(FATAL) << "Unexpected config type";
     }
-    if (rpcServer == nullptr) {
+    if (!isBinderIpc && rpcServer == nullptr) {
         LOG(ERROR) << "Failed to start RPC server";
         return false;
     }
@@ -101,7 +108,9 @@ extern "C" bool ASDV_addService(AIBinder* service, const char* fqin_cstr) {
 
     // TODO: register with NASCAR
 
-    gServers[fqin] = {rpcServer};
+    if (!isBinderIpc) {
+        gServers[fqin] = {rpcServer};
+    }
     return true;
 }
 
@@ -145,6 +154,12 @@ extern "C" void ASDV_joinServices() {
 
         (void)rpcServerToJoin->shutdown();  // this might have been called already
         CHECK_EQ(rpcServerToJoin->getStrongCount(), 1) << "RPC server was supposed to go away here";
+    }
+
+    static bool joinedIpcOnce = false;
+    if (!joinedIpcOnce) {
+        joinedIpcOnce = true;
+        IPCThreadState::self()->joinThreadPool();
     }
 }
 
@@ -199,8 +214,9 @@ extern "C" AIBinder* ASDV_checkService(const char* fqin) {
     const auto config = &*configMaybe;
 
     if (auto* localCfg = std::get_if<srvconfig::LocalConfig>(config)) {
-        UNIMPLEMENTED(FATAL) << "LocalConfig";
-        return nullptr;
+        auto sm = defaultServiceManager();
+        auto service = sm->checkService(String16(fqin));
+        return AIBinder_fromPlatformBinder(service);
     } else if (auto* inetCfg = std::get_if<srvconfig::InetConfig>(config)) {
         // TODO: why isn't this setupInetClient like ARpcSession_setupVsockClient and others?
         const auto status = session->setupInetClient(inetCfg->address.c_str(), inetCfg->port);

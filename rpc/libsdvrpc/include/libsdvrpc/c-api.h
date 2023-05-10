@@ -35,9 +35,7 @@ __BEGIN_DECLS
 bool ASDV_addService(AIBinder* _Nonnull service, const char* _Nonnull fqin) __INTRODUCED_IN(35);
 
 /**
- * Blocks until all SDV services published with ASDV_addService quit, then releases their resources.
- *
- * This function is thread safe and may be called multiple times.
+ * Joins all SDV services.
  *
  * Introduced in API level 35.
  */
