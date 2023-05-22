@@ -22,6 +22,7 @@ std::optional<Config> getServiceConfig(std::string_view fqin) {
     if (fqin == "android.sdv.samples.rpc.IRpcPoc/inetext") return InetConfig{"192.168.98.2", 5432};
 
     // TODO: figure out a way how to inject test interfaces config
+    if (fqin == "IRpcTest/ipc-loopback") return LocalConfig{};
     if (fqin == "IRpcTest/inet-loopback") return InetConfig{"127.0.0.1", 10123};
     if (fqin == "IRpcTest/vsock-notavailable") return VsockConfig{10124};
     return std::nullopt;
