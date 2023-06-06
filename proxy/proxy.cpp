@@ -1,40 +1,39 @@
 // Copyright 2023 Google LLC
 
 #include <errno.h>
-#include <pthread.h>
 #include <iostream>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/select.h>
 #include <sys/socket.h>
-#include <unistd.h>
 #include <thread>
+#include <unistd.h>
 
 #include <libsdvdeploymentcfg/libsdvdeploymentcfg.h>
 #include "vm_sockets.h"
 
 #define MAX(x, y) (((x) > (y)) ? (x) : (y))
-#define BUFFER_SIZE 4096
-#define CLIENT_QUEUE_SIZE 100
+#define BUFFER_SIZE 16384
+#define CLIENT_QUEUE_SIZE 128
 
 int setupServerSocket(sockaddr_vm& addr) {
     int vsock_socket = socket(AF_VSOCK, SOCK_STREAM, 0);
 
     if (vsock_socket == -1) {
-        std::cerr << "Failed to create server VSOCK socket, ERROR = " <<
-           strerror(errno) << std::endl;
+        std::cerr << "Failed to create server VSOCK socket, ERROR = "
+                  << strerror(errno) << std::endl;
         return -1;
     }
 
     if (bind(vsock_socket, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
-        std::cerr << "Failed to bind to server VSOCK socket, ERROR = " <<
-           strerror(errno) << std::endl;
+        std::cerr << "Failed to bind to server VSOCK socket, ERROR = "
+                  << strerror(errno) << std::endl;
         return -1;
     }
 
     if (listen(vsock_socket, CLIENT_QUEUE_SIZE) != 0) {
-        std::cerr << "Failed to listen on server VSOCK socket, ERROR = " <<
-           strerror(errno) << std::endl;
+        std::cerr << "Failed to listen on server VSOCK socket, ERROR = "
+                  << strerror(errno) << std::endl;
         return -1;
     }
 
@@ -63,8 +62,8 @@ void* handleConnection(int client_sock, int fwd_cid, int fwd_port) {
     int server_sock = socket(AF_VSOCK, SOCK_STREAM, 0);
 
     if (server_sock < 0) {
-        std::cerr << "Failed to create forwarding VSOCK socket, ERROR = " <<
-           strerror(errno) << std::endl;
+        std::cerr << "Failed to create forwarding VSOCK socket, ERROR = "
+                  <<  strerror(errno) << std::endl;
         closeFileDescriptor(server_sock);
         closeFileDescriptor(client_sock);
         return nullptr;
@@ -77,15 +76,14 @@ void* handleConnection(int client_sock, int fwd_cid, int fwd_port) {
 
     if (connect(server_sock, reinterpret_cast<sockaddr*>(&fwd_addr),
               sizeof(fwd_addr)) < 0) {
-        std::cerr << "Failed to connect to forwarding vsock socket, ERROR = " <<
-           strerror(errno) << std::endl;
+        std::cerr << "Failed to connect to forwarding vsock socket, ERROR = "
+                  <<  strerror(errno) << std::endl;
         closeFileDescriptor(server_sock);
         closeFileDescriptor(client_sock);
         return nullptr;
     }
 
     bool connected = true;
-
     while (connected) {
       fd_set file_descriptors;
       FD_ZERO(&file_descriptors);
@@ -100,12 +98,12 @@ void* handleConnection(int client_sock, int fwd_cid, int fwd_port) {
       }
 
       if (FD_ISSET(client_sock, &file_descriptors)) {
-      // transfer bytes from client to forward address
+          // transfer bytes from client to forward address
           connected = transferBytes(client_sock, server_sock);
       }
 
       if (FD_ISSET(server_sock, &file_descriptors)) {
-      // transfer bytes from forward address to client
+          // transfer bytes from forward address to client
           connected = transferBytes(server_sock, client_sock);
       }
     }
@@ -153,11 +151,14 @@ void setupRoute(int cid, const android::sdv::deploymentcfg::Service& service) {
     closeFileDescriptor(proxy_socket);
 }
 
-static constexpr std::string_view kSdvConfigFile =
+
+static constexpr const char *kSdvConfigFile =
     "../etc/sdv_service_config/host_deployment_configuration.json";
 
-int main() {
-    android::sdv::deploymentcfg::setServiceConfigFile(kSdvConfigFile);
+int main(int argc, char **argv ) {
+    android::sdv::deploymentcfg::setServiceConfigFile(
+        (argc >= 2)?argv[1]:kSdvConfigFile);
+
     auto vmConfigs = android::sdv::deploymentcfg::getAllVmsConfig();
 
     std::vector<std::thread> routeThreads;
