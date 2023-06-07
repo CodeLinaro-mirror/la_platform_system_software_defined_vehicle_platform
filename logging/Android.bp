@@ -71,6 +71,7 @@ cc_test {
     srcs: [
         "src/logging_test.cpp",
     ],
+    test_suites: ["automotive-sdv-tests"],
     shared_libs: [
         "libsdv_log",
         "libbase",
@@ -82,6 +83,7 @@ cc_test {
     srcs: [
         "src/logging_init_tag_argv_test.cpp",
     ],
+    test_suites: ["automotive-sdv-tests"],
     shared_libs: [
         "libsdv_log",
         "libbase",
@@ -93,6 +95,7 @@ cc_test {
     srcs: [
         "src/logging_init_tag_twice_test.cpp",
     ],
+    test_suites: ["automotive-sdv-tests"],
     shared_libs: [
         "libsdv_log",
         "libbase",
@@ -133,5 +136,6 @@ rust_library {
 rust_test_host {
     name: "sdv_log_rust_tests",
     defaults: ["sdv_log_rust_defaults"],
+    test_suites: ["automotive-sdv-tests"],
     auto_gen_config: true,
 }
