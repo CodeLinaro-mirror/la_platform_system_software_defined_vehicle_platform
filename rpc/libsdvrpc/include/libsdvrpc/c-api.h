@@ -76,7 +76,7 @@ AIBinder* _Nullable ASDV_checkService(const char* _Nonnull fqin) __INTRODUCED_IN
  * Automatic thread pools are enabled by default.
  *
  * Use this in order to set custom thread pool settings (e.g. max incoming threads). This will
- * require starting the thread pool manually.
+ * require starting the thread pool manually. This setting uses Binder thread pools.
  *
  * This function has to be called before the thread pool is started, ideally early in the main
  * function. Calling it after the thread pool is started will result with process abort.
