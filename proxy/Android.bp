@@ -23,11 +23,65 @@ cc_binary {
 prebuilt_etc {
     name: "deployment_configuration.json",
     sub_dir: "sdv_service_config",
-    src: "deployment_configuration.json"
+    src: "deployment_configuration.json",
 }
 
 prebuilt_etc_host {
     name: "host_deployment_configuration.json",
     sub_dir: "sdv_service_config",
-    src: "deployment_configuration.json"
+    src: "deployment_configuration.json",
+    // Otherwise there's no linux_glibc_x86_64 variant generated, which is required by
+    // :sdv_proxy_zip_gen.
+    compile_multilib: "64",
+}
+
+cc_genrule {
+    name: "sdv_proxy_zip_gen",
+    host_supported: true,
+    device_supported: false,
+    target: {
+        host_linux: {
+            srcs: [
+                ":sdv_proxy",
+                ":libsdvdeploymentcfg",
+                ":host_deployment_configuration.json",
+                ":libjsoncpp",
+                ":libc++",
+            ],
+        },
+    },
+    out: ["sdv_proxy_zip_gen.zip"],
+    tools: [
+        "soong_zip",
+    ],
+    // Compile 64 bit only, because sdv_proxy is only available in 64 bit.
+    compile_multilib: "64",
+    // Create a zip file which contains:
+    // - sdv_proxy/
+    //   - bin/sdv_proxy
+    //   - etc/sdv_service_config/host_deployment_configuration.json
+    //   - lib64/
+    //     - libc++.so
+    //     - libjsoncpp.so
+    //     - libsdvdeploymentcfg.so
+    cmd: "mkdir $(genDir)/sdv_proxy && " +
+        "mkdir $(genDir)/sdv_proxy/bin && " +
+        "mkdir $(genDir)/sdv_proxy/lib64 && " +
+        "mkdir -p $(genDir)/sdv_proxy/etc/sdv_service_config && " +
+        "cp $(location :sdv_proxy) $(genDir)/sdv_proxy/bin && " +
+        "cp $(location :libsdvdeploymentcfg) $(genDir)/sdv_proxy/lib64 && " +
+        "cp $(location :libjsoncpp) $(genDir)/sdv_proxy/lib64 && " +
+        "cp $(location :libc++) $(genDir)/sdv_proxy/lib64 && " +
+        "cp $(location :host_deployment_configuration.json) " +
+        "   $(genDir)/sdv_proxy/etc/sdv_service_config && " +
+        "$(location soong_zip) -o $(out) -C $(genDir) -D $(genDir)/sdv_proxy",
+}
+
+// cc_genrule modules cannot be added directly to the PRODUCT_HOST_PACKAGES, so this module is used
+// as a proxy. This module copies sdv_proxy_zip_gen.zip to out/host/linux-x86/sdv_proxy.zip.
+prebuilt_root_host {
+    name: "sdv_proxy.zip",
+    src: ":sdv_proxy_zip_gen",
+    // Compile 64 bit only, because sdv_proxy is only available in 64 bit.
+    compile_multilib: "64",
 }
