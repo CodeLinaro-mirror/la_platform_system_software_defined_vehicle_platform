@@ -4,7 +4,10 @@ package {
 
 license {
     name: "sdv_license",
-    visibility: ["//system/software_defined_vehicle:__subpackages__"],
+    visibility: [
+        "//system/software_defined_vehicle:__subpackages__",
+        "//device/google/sdv:__subpackages__",
+    ],
     license_kinds: [
         "legacy_proprietary",
     ],
