@@ -139,4 +139,12 @@ rust_test_host {
     defaults: ["sdv_log_rust_defaults"],
     test_suites: ["automotive-sdv-tests"],
     auto_gen_config: true,
+    target: {
+        host: {
+            data_libs: [
+                "liblog",
+                "libc++",
+            ],
+        },
+    },
 }
