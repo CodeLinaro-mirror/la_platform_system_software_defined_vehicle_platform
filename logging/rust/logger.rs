@@ -65,6 +65,7 @@ pub fn init_logger(component_name: &str) -> Result<(), LoggerError> {
     }
     // TODO(b/274755164): this would fit better in android_logger crate, so that
     // setting log level through Config also applies to C++ logs
+    // SAFETY: This call is safe for all argument values.
     unsafe {
         __android_log_set_minimum_priority(android_log_priority_from_level(min_level));
     }
