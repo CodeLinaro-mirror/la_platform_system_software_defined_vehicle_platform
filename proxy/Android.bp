@@ -49,6 +49,9 @@ cc_genrule {
                 ":libc++",
             ],
         },
+        darwin: {
+            enabled: false,
+        },
     },
     out: ["sdv_proxy_zip_gen.zip"],
     tools: [
