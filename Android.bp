@@ -6,6 +6,7 @@ license {
     name: "sdv_license",
     visibility: [
         "//system/software_defined_vehicle:__subpackages__",
+        "//system/software_defined_vehicle_prebuilt:__subpackages__",
         "//device/google/sdv:__subpackages__",
     ],
     license_kinds: [
@@ -15,23 +16,23 @@ license {
 
 cc_defaults {
     name: "sdv@cc_defaults",
-    cpp_std: "c++2b",  // TODO: change to c++23 once it becomes a standard
+    cpp_std: "c++2b", // TODO: change to c++23 once it becomes a standard
     cflags: [
         "-Wall",
         "-Wextra",
         "-Werror",
     ],
     sanitize: {
-        address: false,  // TODO: crashing randomly on minidroid
-        thread: false,  // missing dependency
-        hwaddress: false,  // crashes on start
-        undefined: false,  // TODO: doesn't work inside APEX
-        all_undefined: false,  // TODO: doesn't work inside APEX
-        fuzzer: false,  // TODO: try out later
-        safestack: false,  // not allowed with -fsanitize=address
-        cfi: false,  // TODO: try out later
-        integer_overflow: false,  // TODO: try out later
-        scs: false,  // TODO: try out later
+        address: false, // TODO: crashing randomly on minidroid
+        thread: false, // missing dependency
+        hwaddress: false, // crashes on start
+        undefined: false, // TODO: doesn't work inside APEX
+        all_undefined: false, // TODO: doesn't work inside APEX
+        fuzzer: false, // TODO: try out later
+        safestack: false, // not allowed with -fsanitize=address
+        cfi: false, // TODO: try out later
+        integer_overflow: false, // TODO: try out later
+        scs: false, // TODO: try out later
     },
     strip: {
         keep_symbols_and_debug_frame: true,
