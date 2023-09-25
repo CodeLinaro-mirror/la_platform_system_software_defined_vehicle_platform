@@ -1,0 +1,23 @@
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+cc_defaults {
+    name: "sdv_tracing@cc_defaults",
+    static_libs: [
+        "libperfetto_client_experimental",
+        "perfetto_trace_protos",
+    ],
+    shared_libs: [
+        "liblog",
+    ],
+}
+
+rust_defaults {
+    name: "sdv_tracing@rust_defaults",
+    rustlibs: [
+        "libatrace_tracing_subscriber",
+        "libtracing_subscriber",
+        "libtracing",
+    ],
+}
