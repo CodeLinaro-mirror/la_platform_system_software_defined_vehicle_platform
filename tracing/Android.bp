@@ -17,6 +17,7 @@ rust_defaults {
     name: "sdv_tracing@rust_defaults",
     rustlibs: [
         "libatrace_tracing_subscriber",
+        "libsdv_tracing_rust",
         "libtracing_subscriber",
         "libtracing",
     ],
