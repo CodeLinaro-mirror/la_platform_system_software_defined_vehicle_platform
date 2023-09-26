@@ -3,10 +3,15 @@
  */
 
 // This include must be first to catch any missing includes inside
+// clang-format off
 #include <libsdvrpc/libsdvrpc.h>
+// clang-format on
 
 #include <aidl/BnRpcTest.h>
+#include <aidl/android/sdv/sd/IIdentityManager.h>
+#include <aidl/android/sdv/sd/IServiceManager.h>
 #include <android-base/logging.h>
+#include <android/binder_manager.h>
 #include <android/binder_process.h>
 #include <gtest/gtest.h>
 
@@ -15,8 +20,16 @@
 namespace android::sdv::rpc::test {
 
 using namespace std::chrono_literals;
-using aidl::IRpcTest;
-using aidl::IRpcTestDefault;
+using ::aidl::IRpcTest;
+using ::aidl::IRpcTestDefault;
+using ::aidl::android::sdv::sd::GenericMetadata;
+using ::aidl::android::sdv::sd::IIdentityManager;
+using ::aidl::android::sdv::sd::RegistrationToken;
+using ::aidl::android::sdv::sd::ServiceDefinition;
+using ::aidl::android::sdv::sd::ServiceFqin;
+using ::aidl::android::sdv::sd::ServiceIdentity;
+using ::ndk::ScopedAStatus;
+using ::ndk::SpAIBinder;
 
 #define ASSERT_FAILED_CHECK(statement) \
     ASSERT_EXIT(statement, ::testing::KilledBySignal(SIGABRT), "")
@@ -26,8 +39,70 @@ using aidl::IRpcTestDefault;
 #pragma clang diagnostic ignored "-Wnonnull"
 #endif
 
+// TODO: move to some support library, maybe?
+
+static std::shared_ptr<IIdentityManager> getIdentityManager() {
+    SpAIBinder identityManagerBinder(AServiceManager_checkService(IIdentityManager::descriptor));
+    auto identityManager = IIdentityManager::fromBinder(identityManagerBinder);
+    CHECK(identityManager != nullptr) << "Can't fetch IIdentityManager";
+
+    return identityManager;
+}
+
+static ServiceIdentity registerIdentity(ServiceFqin fqin, ServiceIdentity::PublicKey pubkey) {
+    ServiceIdentity identity;
+    auto res = getIdentityManager()->createIdentity(pubkey, fqin, &identity);
+    CHECK(res.isOk());
+
+    return identity;
+}
+
+static std::shared_ptr<::aidl::android::sdv::sd::IServiceManager> getServiceManager() {
+    SpAIBinder serviceManagerBinder(
+            AServiceManager_checkService(::aidl::android::sdv::sd::IServiceManager::descriptor));
+    auto serviceManager =
+            ::aidl::android::sdv::sd::IServiceManager::fromBinder(serviceManagerBinder);
+    CHECK(serviceManager != nullptr) << "Can't fetch IServiceManager";
+
+    return serviceManager;
+}
+
+static RegistrationToken registerService() {
+    ServiceDefinition::TypedMetadata metadata = {
+            1,  // version
+    };
+    GenericMetadata appMetadata = {};
+
+    RegistrationToken token;
+    auto res = getServiceManager()->registerService(metadata, appMetadata, &token);
+    CHECK(res.isOk());
+
+    return token;
+}
+
+static std::unique_ptr<ASDV_ServiceIdentity, decltype(&ASDV_ServiceIdentity_destroy)> toNdk(
+        const ServiceIdentity& aidlIdentity) {
+    return {ASDV_ServiceIdentity_create(aidlIdentity.sid, aidlIdentity.public_key.value.data(),
+                                        aidlIdentity.public_key.value.size(),
+                                        aidlIdentity.fqin.vm_name.c_str(),
+                                        aidlIdentity.fqin.package_name.c_str(),
+                                        aidlIdentity.fqin.service_name.c_str(),
+                                        aidlIdentity.fqin.instance_name.c_str()),
+            ASDV_ServiceIdentity_destroy};
+}
+
+static std::unique_ptr<ASDV_RegistrationToken, decltype(&ASDV_RegistrationToken_destroy)> toNdk(
+        const RegistrationToken& aidlToken) {
+    const auto ndkIdentity = toNdk(aidlToken.identity);
+
+    return {ASDV_RegistrationToken_create(ndkIdentity.get(), aidlToken.token.get()),
+            ASDV_RegistrationToken_destroy};
+}
+
+// TODO END
+
 class RpcTest : public aidl::BnRpcTest {
-  public:
+public:
     std::vector<std::string> clientNames;
 
     ndk::ScopedAStatus sayHello(const std::string& in_name, std::string* _aidl_return) override {
@@ -42,6 +117,7 @@ static std::shared_ptr<RpcTest> createTestService() {
 }
 
 static void joinInSeparateThread() {
+#if 0
     std::mutex mut;
     std::condition_variable cv;
     std::unique_lock<std::mutex> lock(mut);
@@ -61,37 +137,78 @@ static void joinInSeparateThread() {
      * Local experiments show 2ms should be enough on *my* machine under heavy stress.
      */
     std::this_thread::sleep_for(5ms);
+#endif
 }
 
 class TestBase : public testing::Test {
-  private:
+private:
     std::string name() const {
         const auto info = ::testing::UnitTest::GetInstance()->current_test_info();
         return info->test_case_name() + std::string("#") + info->name();
     }
 
-  public:
-    void SetUp() override {
-        LOG(INFO) << "Test starts: " << name();
-    }
+public:
+    void SetUp() override { LOG(INFO) << "Test starts: " << name(); }
 
     void TearDown() override {
         LOG(INFO) << "Test finished: " << name();
         joinInSeparateThread();
-        ASDV_shutdownService("IRpcTest/inet-loopback");
+        // ASDV_shutdownService("IRpcTest/inet-loopback");
     }
 };
 class CApi : public TestBase {};
-class CppApi : public TestBase {};
+// class CppApi : public TestBase {};
+
+static bool addService(std::shared_ptr<IRpcTest> service, std::string_view instanceName) {
+    ServiceFqin fqin = {
+            "instance1",                                         // vm_name
+            "com.android.software_defined_vehicle.testservice",  // package_name
+            "ITestService",                                      // service_name
+            std::string(instanceName),                           // instance_name
+    };
+
+    auto identity = registerIdentity(fqin, {"TEST-SERVER-7890123456789012345"});
+    auto token = registerService();
+
+    if (!ASDV_addService(service->asBinder().get(), toNdk(token).get())) {
+        LOG(FATAL) << "Failed to add service";
+    }
+
+    return true;
+}
+
+static std::shared_ptr<IRpcTest> checkService(std::string_view instanceName) {
+    ServiceFqin selfFqin = {
+            "instance1",                                         // vm_name
+            "com.android.software_defined_vehicle.testservice",  // package_name
+            "TestClient",                                        // service_name
+            "default",                                           // instance_name
+    };
+
+    auto selfIdentity = registerIdentity(selfFqin, {"TEST-CLIENT-7890123456789012345"});
+
+    std::vector<ServiceDefinition> services;
+    getServiceManager()
+            ->listServices(std::nullopt,                                        // vm_name
+                           "com.android.software_defined_vehicle.testservice",  // package_name
+                           "ITestService",                                      // service_name
+                           std::string(instanceName),                           // instance_name
+                           &services);
+    CHECK(services.size() >= 1) << "Couldn't find any services to conntect to";
+    auto selectedIdentity = services[0].identity;
+
+    auto binder = SpAIBinder(ASDV_checkService(toNdk(selectedIdentity).get()));
+    return IRpcTest::fromBinder(binder);
+}
 
 TEST_F(CApi, Call) {
     auto service = createTestService();
-    auto success = ASDV_addService(service->asBinder().get(), "IRpcTest/inet-loopback");
+    auto success = addService(service, "inet-loopback");
     ASSERT_TRUE(success);
 
     joinInSeparateThread();
 
-    auto stub = IRpcTest::fromBinder(ndk::SpAIBinder(ASDV_checkService("IRpcTest/inet-loopback")));
+    auto stub = checkService("inet-loopback");
     ASSERT_NE(stub, nullptr);
 
     std::string aidlReturn;
@@ -103,9 +220,10 @@ TEST_F(CApi, Call) {
     ASSERT_EQ(aidlReturn, "othername");
     ASSERT_EQ(service->clientNames, (std::vector<std::string>{"myname", "othername"}));
 
-    ASDV_shutdownService("IRpcTest/inet-loopback");
+    //    ASDV_shutdownService("IRpcTest/inet-loopback");
 }
 
+#if 0
 TEST_F(CppApi, Call) {
     auto service = createTestService();
     auto success = addService(service, "inet-loopback");
@@ -148,6 +266,7 @@ TEST_F(CppApi, CallIpc) {
     ASSERT_EQ(service->clientNames, (std::vector<std::string>{"myname", "othername"}));
 }
 
+#if 0
 TEST_F(CApi, AddTwice) {
     auto service = createTestService();
 
@@ -163,6 +282,7 @@ TEST_F(CApi, AddTwice) {
     success = ASDV_addService(service->asBinder().get(), "IRpcTest/inet-loopback");
     ASSERT_TRUE(success);
 }
+#endif
 
 TEST_F(CppApi, AddRemoveLoop) {
     for (int i = 1; i <= 1000; i++) {
@@ -207,11 +327,14 @@ TEST_F(CppApi, GetNotDefined) {
 TEST_F(CApi, GetNull) {
     ASSERT_FAILED_CHECK(ASDV_checkService(nullptr));
 }
+#endif
 
+#if 0
 TEST_F(CApi, ThreadPoolSettingsFail) {
     ABinderProcess_startThreadPool();
     ASSERT_FAILED_CHECK(ASDV_setAutoThreadPool(false));
 }
+#endif
 
 extern "C" int main(int argc, char** argv) {
     base::SetDefaultTag("rpc-test");

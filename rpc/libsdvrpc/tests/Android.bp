@@ -8,11 +8,8 @@ cc_defaults {
     shared_libs: [
         "libbase",
         "libbinder_ndk",
-        "libsdvrpc",
+        "libsdvrpc_unstable",
         "libutils",
-    ],
-    static_libs: [
-        "libsdvrpc_test-aidl-ndk",
     ],
 }
 
@@ -29,14 +26,19 @@ cc_test {
     name: "libsdvrpc_test_c",
     defaults: ["libsdvrpc@test_defaults"],
     srcs: [
-        "c_api.c",
+        "c_build.c",
     ],
 }
 
 cc_test {
-    name: "libsdvrpc_test_cpp",
+    name: "libsdvrpc_test",
     defaults: ["libsdvrpc@test_defaults"],
     srcs: [
-        "cpp_api.cpp",
+        "libsdvrpc_test.cpp",
+    ],
+    static_libs: [
+        "android.sdv.sd-aidl-ndk",
+        "android.sdv.rpc-aidl-ndk",
+        "libsdvrpc_test-aidl-ndk",
     ],
 }
