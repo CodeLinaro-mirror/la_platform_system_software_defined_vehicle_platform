@@ -1,0 +1,12 @@
+genrule_defaults {
+    name: "sdv@binary_pdk_dist",
+    tools: ["soong_zip"],
+    cmd: "echo $(in) > $(genDir)/list && " +
+        "$(location soong_zip) -sha256 -o $(out) -l $(genDir)/list",
+    dists: [
+        {
+            targets: ["sdv-binary-pdk"],
+            dir: "sdv-binary-pdk/",
+        },
+    ],
+}

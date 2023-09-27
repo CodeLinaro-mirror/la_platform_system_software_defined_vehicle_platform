@@ -46,3 +46,7 @@ rust_defaults {
     lints: "android",
     clippy_lints: "android",
 }
+
+build = [
+    "sdv-binary-pdk.bp",
+]
