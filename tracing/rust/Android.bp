@@ -1,0 +1,26 @@
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+// Tracing components reusable across SDV.
+rust_library {
+    name: "libsdv_tracing_rust",
+    crate_name: "sdv_tracing",
+    srcs: [
+        "src/tracing_init.rs",
+    ],
+    defaults: [
+        "sdv@rust_defaults",
+    ],
+    rustlibs: [
+        "libatrace_tracing_subscriber",
+        "libtracing_subscriber",
+        "libtracing",
+    ],
+    vendor_available: true,
+    product_available: true,
+    apex_available: [
+        "//apex_available:anyapex",
+        "//apex_available:platform",
+    ],
+}
