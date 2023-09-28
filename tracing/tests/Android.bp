@@ -1,0 +1,36 @@
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+cc_binary {
+    name: "sdv_cpp_traceable_for_tests",
+    srcs: ["traceable.cpp"],
+    defaults: [
+        "sdv@cc_defaults",
+        "sdv_tracing@cc_defaults",
+    ],
+}
+
+rust_test {
+    name: "sdv_tracing_integration_tests",
+    srcs: [
+        "tracing_integration_test.rs",
+    ],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    data: [
+        "perfetto_test_cfg.pbtx",
+    ],
+    data_bins: [
+        "sdv_cpp_traceable_for_tests",
+        "trace_processor_shell",
+    ],
+    compile_multilib: "first",
+    rustlibs: [
+        "librand",
+        "libnix",
+        "libanyhow",
+    ],
+}
