@@ -106,7 +106,7 @@ extern "C" bool ASDV_addService(AIBinder* service, const char* fqin_cstr) {
         ProcessState::self()->startThreadPool();
     }
 
-    // TODO: register with NASCAR
+    // TODO: register with Service Discovery
 
     if (!isBinderIpc) {
         gServers[fqin] = {rpcServer};
@@ -205,7 +205,7 @@ extern "C" AIBinder* ASDV_checkService(const char* fqin) {
         ProcessState::self()->startThreadPool();
     }
 
-    // TODO: ask NASCAR instead
+    // TODO: ask Service Discovery instead
     const auto configMaybe = srvconfig::getServiceConfig(fqin);
     if (!configMaybe.has_value()) {
         LOG(ERROR) << "There's no config for " << fqin;
