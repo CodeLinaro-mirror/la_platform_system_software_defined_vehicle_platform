@@ -1,0 +1,76 @@
+# Copyright 2023 Google LLC
+
+import json
+
+class AndroidBPGenerator:
+  PRIORITY_KEYS = [
+    "name",
+    "srcs",
+    "vendor",
+    "system_ext_specific"
+  ]
+
+  def __init__(self):
+    self.write_level = -1
+
+  def sorted_dict_items(self, data: dict):
+    """
+    Equivalent to dict.items() but return items sorted by a certain priority
+    and the remaining items sorted alphabetically.
+    """
+    visited = []
+    for key in AndroidBPGenerator.PRIORITY_KEYS:
+      if key in data:
+        visited.append(key)
+        yield (key, data[key])
+    for key, value in sorted(data.items(), key=lambda i: i[0]):
+      if key not in visited:
+        yield (key, value)
+
+  def render(self, obj, stream):
+      """
+      Given an object (dict or list), render a valid Soong version of such
+      an object into a text `stream`.
+      """
+      self.write_level += 1
+      if isinstance(obj, dict):
+        for key, value in self.sorted_dict_items(obj):
+          stream.write(" " * self.write_level + f"{key}")
+          if self.write_level > 1:
+            stream.write(": ")
+          if isinstance(value, dict):
+            self.write_level += 1
+            stream.write(" {\n")
+            self.render(value, stream)
+            self.write_level -= 1
+            stream.write(" " * self.write_level + "}")
+            if self.write_level > 1:
+              stream.write(",")
+            stream.write("\n")
+          elif isinstance(value, (str, bool, int, float)):
+            stream.write(json.dumps(value) + ",\n")
+          elif isinstance(value, list):
+            self.render(value, stream)
+          else:
+            raise ValueError("Unsupported type in dict", key, value, type(value))
+      elif isinstance(obj, list):
+        rendered = json.dumps(obj, indent=self.write_level + 1).splitlines()
+        rendered[-2] += ","
+        rendered[-1] = " " * (self.write_level - 1) + rendered[-1] + ",\n"
+        stream.write("\n".join(rendered))
+      else:
+        raise ValueError("Unsupported type", obj, type(obj))
+      self.write_level -= 1
+      if self.write_level == -1:
+        stream.write("\n")
+
+  def get_android_bp(self, module, stream):
+      try:
+        for key, value in self.sorted_dict_items(module):
+          if isinstance(value, list):
+            for i in value:
+              self.render({key: i}, stream)
+          else:
+            self.render({key: value}, stream)
+      except Exception:
+        raise
