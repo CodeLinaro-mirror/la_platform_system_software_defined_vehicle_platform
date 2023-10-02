@@ -30,6 +30,8 @@ SDV_BIN_DIR = Path("system/software_defined_vehicle_prebuilt")
 
 MODULES = [
   # automotive_services
+  "diag_manager_sample",
+  "diag_service_sample",
   "sdv_vpm_agent",
 
   # core_services
@@ -38,10 +40,10 @@ MODULES = [
   "libsdv_dt",
   "libsdv_dt_rust",
   "libsdv_lifecycle_client",
+  "libsdv_sd",
   "libsdv_sd_rs",
   "libsdvmiddleware_pubsub",
   "libsomeip_runtime",
-  "orch_config.textproto",
   "orch_config.textproto",
   "rpcagent",
   "sdv_lifecycle_agent",
@@ -55,6 +57,7 @@ MODULES = [
   "sdv_someip_stack_agent",
   "someip_deployment.json",
   "someip_stack_deployment.json",
+  "vsomeip_config.json",
   "vvm_config.textproto",
 
   # platform
@@ -70,6 +73,11 @@ IGNORED_MODULES = [
 ]
 
 SAMPLES = [
+  # automotive services
+  "diag_manager_sample",
+  "diag_service_sample",
+
+  # core_services
   "client_rpc_sdv_sample",
   "client_rust_tokio_sdv_sample",
   "client_sdv_benchmark_sample",
@@ -79,8 +87,6 @@ SAMPLES = [
   "com.android.sdv.samples.rochambeau",
   "com.android.sdv.samples.rpc",
   "compile_time_log_filtering_sdv_sample",
-  "diag_manager_sample",
-  "diag_service_sample",
   "dt_sample_client_cpp",
   "dt_sample_publisher_rust",
   "dt_sample_subscriber_rust",
@@ -113,7 +119,9 @@ SAMPLES = [
   "tracing_sdv_rust_sample",
   "vpm_client_sample",
   "vpm_system_agent_sample",
+  # platform
 
+  # telemetry
   "telemetry_cpp_client",
   "telemetry_rust_client",
   "telemetry_rust_c_client",
