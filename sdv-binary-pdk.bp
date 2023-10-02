@@ -10,3 +10,13 @@ genrule_defaults {
         },
     ],
 }
+
+genrule {
+    name: "platform-dist",
+    defaults: ["sdv@binary_pdk_dist"],
+    srcs: [
+        "Android.bp",
+        "sdv-binary-pdk.bp"
+    ],
+    out: ["platform.zip"],
+}
