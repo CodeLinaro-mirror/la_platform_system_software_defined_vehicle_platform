@@ -20,3 +20,12 @@ genrule {
     ],
     out: ["platform.zip"],
 }
+
+genrule {
+    name: "platform_logging-dist",
+    defaults: ["sdv@binary_pdk_dist"],
+    srcs: [
+        "logging/**/*",
+    ],
+    out: ["platform_logging.zip"],
+}
