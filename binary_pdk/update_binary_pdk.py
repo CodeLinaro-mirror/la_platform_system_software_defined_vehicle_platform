@@ -10,6 +10,7 @@ from target_files import TargetFiles
 from soong import AndroidBPGenerator
 
 import json
+import re
 import shutil
 import sys
 import log
@@ -68,8 +69,18 @@ MODULES = [
   "sdv_telemetry_service"
 ]
 
+# List of ignored modules. These are regexes consumed by `is_ignored`.
 IGNORED_MODULES = [
-  "libbinary_layout"
+  # core_services/service_authn
+  r"libbinary_layout", # open source
+
+  # core_service/some_ip
+  r"android\.system\.someip.*", # SOME/IP AIDLs are available
+  r"sdv_someip_stack_agent", # build from sources
+  r"vsomeip_config\.json", # build from sources
+
+  # platform/logging
+  r"libsdv_log.*" # build from sources
 ]
 
 SAMPLES = [
@@ -126,6 +137,13 @@ SAMPLES = [
   "telemetry_rust_client",
   "telemetry_rust_c_client",
 ]
+
+def is_ignored(module_name):
+  for pattern in IGNORED_MODULES:
+    if re.search(pattern, module_name):
+      return True
+
+  return False
 
 def parse_args():
   parser = ArgumentParser()
@@ -210,6 +228,8 @@ def main():
 
   truncated = []
 
+  log.debug("Required modules are: %s", "\n".join(required_modules.keys()))
+
   for module in required_modules:
     module = module_info.get_module(module)
     base_dir = args.binary_dir / SDV_BIN_DIR / module.repo / module.sdv_module
@@ -221,7 +241,7 @@ def main():
       log.debug("NOT Updating module %s: class=%s", module.name, module.class_)
       continue
 
-    if module.name in IGNORED_MODULES:
+    if is_ignored(module.name):
       log.debug("NOT Updating module %s: ignored", module.name)
       continue
 
