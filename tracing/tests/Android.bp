@@ -11,6 +11,15 @@ cc_binary {
     ],
 }
 
+rust_binary {
+    name: "sdv_rust_traceable_for_tests",
+    srcs: ["traceable.rs"],
+    defaults: [
+        "sdv@rust_defaults",
+        "sdv_tracing@rust_defaults",
+    ],
+}
+
 rust_test {
     name: "sdv_tracing_integration_tests",
     srcs: [
@@ -25,6 +34,7 @@ rust_test {
     ],
     data_bins: [
         "sdv_cpp_traceable_for_tests",
+        "sdv_rust_traceable_for_tests",
         "trace_processor_shell",
     ],
     compile_multilib: "first",
