@@ -29,44 +29,12 @@ SDV_LICENSE_RULE = {
 SDV_SRC_DIR = Path("system/software_defined_vehicle")
 SDV_BIN_DIR = Path("system/software_defined_vehicle_prebuilt")
 
-MODULES = [
-  # automotive_services
-  "diag_manager_sample",
-  "diag_service_sample",
-  "sdv_vpm_agent",
-
-  # core_services
-  "dt_agent",
-  "libsdv_authn",
-  "libsdv_dt",
-  "libsdv_dt_rust",
-  "libsdv_lifecycle_client",
-  "libsdv_sd",
-  "libsdv_sd_rs",
-  "libsdvmiddleware_pubsub",
-  "libsomeip_runtime",
-  "orch_config.textproto",
-  "rpcagent",
-  "sdv_lifecycle_agent",
-  "sdv_mesh_agent",
-  "sdv_orchestration_agent",
-  "sdv_package_registry_agent",
-  "sdv_sd_agent",
-  "sdv_sd_cli",
-  "sdv_someip_broker_agent",
-  "sdv_someip_discovery_agent",
-  "sdv_someip_stack_agent",
-  "someip_deployment.json",
-  "someip_stack_deployment.json",
-  "vsomeip_config.json",
-  "vvm_config.textproto",
-
-  # platform
-  "deployment_configuration.json",
-  "libsdvrpc",
-
-  # telemetry
-  "sdv_telemetry_service"
+# List of files describing modules.
+MODULES_FILES = [
+  "SDV_AUTOMOTIVE_SERVICES_PACKAGES.txt",
+  "SDV_CORE_SERVICES_PACKAGES.txt",
+  "SDV_PLATFORM_PACKAGES.txt",
+  "SDV_TELEMETRY_PACKAGES.txt",
 ]
 
 # List of ignored modules. These are regexes consumed by `is_ignored`.
@@ -83,60 +51,19 @@ IGNORED_MODULES = [
   r"libsdv_log.*" # build from sources
 ]
 
-SAMPLES = [
-  # automotive services
-  "diag_manager_sample",
-  "diag_service_sample",
-
-  # core_services
-  "client_rpc_sdv_sample",
-  "client_rust_tokio_sdv_sample",
-  "client_sdv_benchmark_sample",
-  "client_sdv_sample",
-  "client_some_ip_sdv_sample",
-  "com.android.sdv.hello.apex",
-  "com.android.sdv.samples.rochambeau",
-  "com.android.sdv.samples.rpc",
-  "compile_time_log_filtering_sdv_sample",
-  "dt_sample_client_cpp",
-  "dt_sample_publisher_rust",
-  "dt_sample_subscriber_rust",
-  "lifecycle_sample",
-  "log_filtering_sdv_sample",
-  "logging_sdv_rust_sample",
-  "logging_sdv_sample",
-  "sdv_client_cpp_tracing_sample",
-  "sdv_client_rust_tracing_sample",
-  "sdv_poc",
-  "sdv_poc_client",
-  "sdv_sample_property_service",
-  "sdv_sample_rpc_server",
-  "sdv_server_cpp_tracing_sample",
-  "sdv_server_rust_tracing_sample",
-  "sdv_vsomeip_conf_counter_tester_target",
-  "sdv_vsomeip_conf_hello_tester_target",
-  "sdv_vsomeip_conf_virtual_ecu_target",
-  "sdv_vsomeip_counter_tester",
-  "sdv_vsomeip_hello_tester",
-  "sdv_vsomeip_virtual_ecu",
-  "server_rpc_sdv_sample",
-  "server_rust_tokio_sdv_sample",
-  "server_sdv_sample",
-  "service_authn_sample_bench",
-  "service_authn_sample_rs",
-  "some_ip_dt_sample",
-  "some_ip_dt_sample",
-  "structured_logging_sdv_sample",
-  "tracing_sdv_rust_sample",
-  "vpm_client_sample",
-  "vpm_system_agent_sample",
-  # platform
-
-  # telemetry
-  "telemetry_cpp_client",
-  "telemetry_rust_client",
-  "telemetry_rust_c_client",
+# List of files describing samples.
+SAMPLES_FILES = [
+  "SDV_AUTOMOTIVE_SERVICES_SAMPLES_PACKAGES.txt",
+  "SDV_CORE_SERVICES_SAMPLE_PACKAGES.txt",
+  "SDV_CORE_SERVICES_HOST_PACKAGES.txt",
+  "SDV_PLATFORM_SAMPLE_PACKAGES.txt",
+  "SDV_TELEMETRY_SAMPLE_PACKAGES.txt",
+  "SDV_TELEMETRY_HOST_PACKAGES.txt",
+  "SDV_PLATFORM_SAMPLE_PACKAGES.txt",
 ]
+
+# Skip files with host packages:
+# SDV_PLATFORM_HOST_PACKAGES.txt
 
 def is_ignored(module_name):
   for pattern in IGNORED_MODULES:
@@ -200,6 +127,14 @@ def truncate_android_bp(android_bp):
     bp_generator = AndroidBPGenerator()
     bp_generator.render(SDV_LICENSE_RULE, fd)
 
+def extract_modules(module_file):
+  modules = []
+  with open(module_file, "r") as fd:
+    lines = fd.readlines()
+    for line in lines:
+      modules.extend(filter(None, line.split(' ')))
+  return modules
+
 def main():
   args = parse_args()
 
@@ -214,9 +149,18 @@ def main():
   for zip_file in args.dist_dir.glob("sdv-binary-pdk/*.zip"):
     inject_zip_archive(zip_file, args.binary_dir)
 
-  log.info("Starting to find dependencies")
+  modules = []
+  for module_file in MODULES_FILES:
+    modules.extend(extract_modules(args.dist_dir / module_file))
+  log.debug("Modules list %s", modules)
 
-  for module in MODULES + SAMPLES:
+  samples = []
+  for sample in SAMPLES_FILES:
+    samples.extend(extract_modules(args.dist_dir / sample))
+  log.debug("Samples list %s", samples)
+
+  log.info("Starting to find dependencies")
+  for module in modules + samples:
     log.debug("Finding dependencies for %s", module)
     required_modules[module] = module_info.get_installed_files(module)
     for dep in module_info.get_sdv_dependencies(module):
