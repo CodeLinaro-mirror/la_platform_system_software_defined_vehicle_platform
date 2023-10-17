@@ -16,7 +16,16 @@ rust_binary {
     srcs: ["traceable.rs"],
     defaults: [
         "sdv@rust_defaults",
-        "sdv_tracing@rust_defaults",
+        "sdv_tracing@enabled_rust_defaults",
+    ],
+}
+
+rust_binary {
+    name: "sdv_rust_traceable_for_tests_tracing_off",
+    srcs: ["traceable.rs"],
+    defaults: [
+        "sdv@rust_defaults",
+        "sdv_tracing@disabled_rust_defaults",
     ],
 }
 
@@ -35,6 +44,7 @@ rust_test {
     data_bins: [
         "sdv_cpp_traceable_for_tests",
         "sdv_rust_traceable_for_tests",
+        "sdv_rust_traceable_for_tests_tracing_off",
         "trace_processor_shell",
     ],
     compile_multilib: "first",
@@ -42,5 +52,6 @@ rust_test {
         "librand",
         "libnix",
         "libanyhow",
+        "libnamed_lock",
     ],
 }

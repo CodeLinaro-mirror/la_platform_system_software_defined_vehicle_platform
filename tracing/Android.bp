@@ -14,11 +14,42 @@ cc_defaults {
 }
 
 rust_defaults {
-    name: "sdv_tracing@rust_defaults",
+    name: "sdv_tracing_rust_defaults_base",
     rustlibs: [
         "libatrace_tracing_subscriber",
         "libsdv_tracing_rust",
         "libtracing_subscriber",
+    ],
+    defaults_visibility: ["//visibility:private"],
+}
+
+rust_defaults {
+    name: "sdv_tracing@enabled_rust_defaults",
+    defaults: [
+        "sdv_tracing_rust_defaults_base",
+    ],
+    rustlibs: [
         "libtracing",
+    ],
+}
+
+rust_defaults {
+    name: "sdv_tracing@disabled_rust_defaults",
+    defaults: [
+        "sdv_tracing_rust_defaults_base",
+    ],
+    rustlibs: [
+        "libtracing_max_level_off",
+    ],
+}
+
+rust_defaults {
+    name: "sdv_tracing@rust_defaults",
+    defaults: [
+        // By default we leave the tracing macros enabled. We will probably want to
+        // replace this in the future to change the behavior based on conditioons such
+        // as release vs debug builds.
+        // Can be changed manually to enable or disable tracing across SDV projects.
+        "sdv_tracing@enabled_rust_defaults",
     ],
 }

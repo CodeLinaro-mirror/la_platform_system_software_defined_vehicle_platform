@@ -35,8 +35,8 @@ fn spawn_perfetto_trace(config_txt_fname: &str, trace_fname: &str) -> Result<Chi
         .context("Failed to spawn Perfetto trace collector")
 }
 
-/// Checks that the trace under `trace_fname` has at least one slice called `slice_name`.
-fn check_that_trace_has_slice(trace_fname: &str, slice_name: &str) -> Result<()> {
+/// Get the count of slices called `slice_name` in `trace_fname` by running a trace processor query.
+fn get_slice_count(trace_fname: &str, slice_name: &str) -> Result<u32> {
     let query = format!("SELECT COUNT(*) AS count FROM slice WHERE name = \"{}\"", slice_name);
 
     // We write the query into the test folder, it will be cleaned up by the test runner.
@@ -61,16 +61,15 @@ fn check_that_trace_has_slice(trace_fname: &str, slice_name: &str) -> Result<()>
 
     ensure!(out_lines.next() == Some("\"count\""));
 
-    let event_count: i32 = out_lines
+    let event_count: u32 = out_lines
         .next()
         .ok_or(anyhow!("Expected a line with event count"))?
         .parse()
         .context("Failed to parse the event count")?;
-    ensure!(event_count > 0);
 
     ensure!(out_lines.next() == None);
 
-    Ok(())
+    Ok(event_count)
 }
 
 /// Prints the output of a process and checks that its' return status was a success.
@@ -156,74 +155,63 @@ fn make_trace_file_path(test_suffix: &str) -> String {
     )
 }
 
-// Do not use `assert` or `expect` in the test because on Android panic aborts and we need
-// destructors to run to clean up temp files.
-#[test]
-fn trace_collected_from_cpp_instrumentation() -> Result<()> {
+fn run_process_and_collect_trace(proc_name: &str, trace_fname: &str) -> Result<FileDeleterGuard> {
     // First we prepare the config for Pefetto.
     let config_txt_fname = copy_tracing_cfg_into_perfetto_dir()?;
     let _config_guard = make_file_deleter(&config_txt_fname);
 
+    // Tests run in parallel in different processes, so we need to serialize tracing.
+    let lock = named_lock::NamedLock::create("sdv_tracing_integration_test_trace_process")?;
+    let _guard = lock.lock()?;
+
     // Now we start the trace.
-    let trace_fname = make_trace_file_path("cpp");
     println!("Recording a Perfetto trace into {}", trace_fname);
-    let perfetto_child = spawn_perfetto_trace(&config_txt_fname, &trace_fname)?;
+    let perfetto_child = spawn_perfetto_trace(&config_txt_fname, trace_fname)?;
 
     // Clean up the trace file after we're done.
     // The file is not guaranteed to be created if tracing fails but it's okay - the guard will not
     // panic.
-    let _trace_guard = make_file_deleter(&trace_fname);
+    let trace_guard = make_file_deleter(trace_fname);
 
     // Run a sample that contains tracing events.
-    let traceable_child = Command::new("./sdv_cpp_traceable_for_tests")
+    let traceable_child = Command::new(format!("./{}", proc_name))
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .context("Failed to spawn sdv_cpp_traceable_for_tests")?;
+        .context(format!("Failed to spawn {}", proc_name))?;
 
     // Wait+check the traceable and Perfetto.
     let output = traceable_child.wait_with_output()?;
-    print_and_check_output("sdv_cpp_traceable_for_tests", &output)?;
+    print_and_check_output(proc_name, &output)?;
 
     stop_and_check_perfetto(perfetto_child)?;
 
-    // Finally, we check that the resulting trace has an expected slice.
-    check_that_trace_has_slice(&trace_fname, "SDV tracing integration test: C++ traceable")?;
+    Ok(trace_guard)
+}
 
+// Do not use `assert` or `expect` in the test because on Android panic aborts and we need
+// destructors to run to clean up temp files.
+#[test]
+fn trace_collected_from_cpp_instrumentation() -> Result<()> {
+    let trace_fname = make_trace_file_path("cpp");
+    let _trace_guard = run_process_and_collect_trace("sdv_cpp_traceable_for_tests", &trace_fname)?;
+    ensure!(get_slice_count(&trace_fname, "SDV tracing integration test: C++ traceable")? > 0);
     Ok(())
 }
 
 #[test]
 fn trace_collected_from_rust_instrumentation() -> Result<()> {
-    // First we prepare the config for Pefetto.
-    let config_txt_fname = copy_tracing_cfg_into_perfetto_dir()?;
-    let _config_guard = make_file_deleter(&config_txt_fname);
-
-    // Now we start the trace.
     let trace_fname = make_trace_file_path("rust");
-    println!("Recording a Perfetto trace into {}", trace_fname);
-    let perfetto_child = spawn_perfetto_trace(&config_txt_fname, &trace_fname)?;
+    let _trace_guard = run_process_and_collect_trace("sdv_rust_traceable_for_tests", &trace_fname)?;
+    ensure!(get_slice_count(&trace_fname, "SDV tracing integration test: Rust traceable")? > 0);
+    Ok(())
+}
 
-    // Clean up the trace file after we're done.
-    // The file is not guaranteed to be created if tracing fails but it's okay - the guard will not
-    // panic.
-    let _trace_guard = make_file_deleter(&trace_fname);
-
-    // Run a sample that contains tracing events.
-    let traceable_child = Command::new("./sdv_rust_traceable_for_tests")
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .context("Failed to spawn sdv_rust_traceable_for_tests")?;
-
-    // Wait+check the traceable and Perfetto.
-    let output = traceable_child.wait_with_output()?;
-    print_and_check_output("sdv_rust_traceable_for_tests", &output)?;
-
-    stop_and_check_perfetto(perfetto_child)?;
-
-    // Finally, we check that the resulting trace has an expected slice.
-    check_that_trace_has_slice(&trace_fname, "SDV tracing integration test: Rust traceable")?;
-
+#[test]
+fn trace_not_collected_from_disabled_rust_instrumentation() -> Result<()> {
+    let trace_fname = make_trace_file_path("rust-tracing-off");
+    let _trace_guard =
+        run_process_and_collect_trace("sdv_rust_traceable_for_tests_tracing_off", &trace_fname)?;
+    ensure!(get_slice_count(&trace_fname, "SDV tracing integration test: Rust traceable")? == 0);
     Ok(())
 }
