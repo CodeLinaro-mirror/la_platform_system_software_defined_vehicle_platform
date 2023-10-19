@@ -6,6 +6,7 @@ cc_defaults {
     name: "sdv_tracing@cc_defaults",
     static_libs: [
         "libperfetto_client_experimental",
+        "libsdv_tracing_cpp",
     ],
     shared_libs: [
         "liblog",
