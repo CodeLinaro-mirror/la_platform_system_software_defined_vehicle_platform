@@ -5,6 +5,8 @@
 #include "perfetto/tracing/tracing.h"
 #include "perfetto/tracing/track_event.h"
 
+#include <sdv/tracing_init.h>
+
 #include <chrono>
 #include <cstdlib>
 #include <iostream>
@@ -14,15 +16,8 @@ PERFETTO_DEFINE_CATEGORIES(perfetto::Category("traceable"));
 
 PERFETTO_TRACK_EVENT_STATIC_STORAGE();
 
-void InitializePerfetto() {
-    perfetto::TracingInitArgs args;
-    args.backends = perfetto::kSystemBackend;
-    perfetto::Tracing::Initialize(args);
-    perfetto::TrackEvent::Register();
-}
-
 int main() {
-    InitializePerfetto();
+    android::sdv::InitPerfettoWithTrackEvents<perfetto::TrackEvent>();
 
     std::chrono::seconds run_duration(2);
     std::cout << "Running for " << run_duration.count() << " sec" << std::endl;
