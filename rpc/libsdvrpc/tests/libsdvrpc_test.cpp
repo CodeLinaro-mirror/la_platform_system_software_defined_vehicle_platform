@@ -14,6 +14,8 @@
 #include <android/binder_manager.h>
 #include <android/binder_process.h>
 #include <gtest/gtest.h>
+#include <libsdvrpc/libsdvrpc_cpp.h>
+#include <libsdvsd/libsdvsd.h>
 
 #include <thread>
 
@@ -38,68 +40,6 @@ using ::ndk::SpAIBinder;
 // We want to make sure library doesn't misbehave on null input
 #pragma clang diagnostic ignored "-Wnonnull"
 #endif
-
-// TODO: move to some support library, maybe?
-
-static std::shared_ptr<IIdentityManager> getIdentityManager() {
-    SpAIBinder identityManagerBinder(AServiceManager_checkService(IIdentityManager::descriptor));
-    auto identityManager = IIdentityManager::fromBinder(identityManagerBinder);
-    CHECK(identityManager != nullptr) << "Can't fetch IIdentityManager";
-
-    return identityManager;
-}
-
-static ServiceIdentity registerIdentity(ServiceFqin fqin, ServiceIdentity::PublicKey pubkey) {
-    ServiceIdentity identity;
-    auto res = getIdentityManager()->createIdentity(pubkey, fqin, &identity);
-    CHECK(res.isOk());
-
-    return identity;
-}
-
-static std::shared_ptr<::aidl::android::sdv::sd::IServiceManager> getServiceManager() {
-    SpAIBinder serviceManagerBinder(
-            AServiceManager_checkService(::aidl::android::sdv::sd::IServiceManager::descriptor));
-    auto serviceManager =
-            ::aidl::android::sdv::sd::IServiceManager::fromBinder(serviceManagerBinder);
-    CHECK(serviceManager != nullptr) << "Can't fetch IServiceManager";
-
-    return serviceManager;
-}
-
-static RegistrationToken registerService() {
-    ServiceDefinition::TypedMetadata metadata = {
-            1,  // version
-    };
-    GenericMetadata appMetadata = {};
-
-    RegistrationToken token;
-    auto res = getServiceManager()->registerService(metadata, appMetadata, &token);
-    CHECK(res.isOk());
-
-    return token;
-}
-
-static std::unique_ptr<ASDV_ServiceIdentity, decltype(&ASDV_ServiceIdentity_destroy)> toNdk(
-        const ServiceIdentity& aidlIdentity) {
-    return {ASDV_ServiceIdentity_create(aidlIdentity.sid, aidlIdentity.public_key.value.data(),
-                                        aidlIdentity.public_key.value.size(),
-                                        aidlIdentity.fqin.vm_name.c_str(),
-                                        aidlIdentity.fqin.package_name.c_str(),
-                                        aidlIdentity.fqin.service_name.c_str(),
-                                        aidlIdentity.fqin.instance_name.c_str()),
-            ASDV_ServiceIdentity_destroy};
-}
-
-static std::unique_ptr<ASDV_RegistrationToken, decltype(&ASDV_RegistrationToken_destroy)> toNdk(
-        const RegistrationToken& aidlToken) {
-    const auto ndkIdentity = toNdk(aidlToken.identity);
-
-    return {ASDV_RegistrationToken_create(ndkIdentity.get(), aidlToken.token.get()),
-            ASDV_RegistrationToken_destroy};
-}
-
-// TODO END
 
 class RpcTest : public aidl::BnRpcTest {
 public:
@@ -160,42 +100,38 @@ class CApi : public TestBase {};
 // class CppApi : public TestBase {};
 
 static bool addService(std::shared_ptr<IRpcTest> service, std::string_view instanceName) {
-    ServiceFqin fqin = {
+    sdv::sd::setPublicKey({"TEST-SERVER-7890123456789012345"});
+    auto token = sdv::sd::registerService({
             "instance1",                                         // vm_name
             "com.android.software_defined_vehicle.testservice",  // package_name
             "ITestService",                                      // service_name
             std::string(instanceName),                           // instance_name
-    };
+    });
 
-    auto identity = registerIdentity(fqin, {"TEST-SERVER-7890123456789012345"});
-    auto token = registerService();
-
-    if (!ASDV_addService(service->asBinder().get(), toNdk(token).get())) {
+    auto server = ASDV_addService(service->asBinder().get(), toNdk(token).get());
+    if (server == nullptr) {
         LOG(FATAL) << "Failed to add service";
     }
+    ASDV_Server_destroy(server);  // destroy handle only, not server
 
     return true;
 }
 
 static std::shared_ptr<IRpcTest> checkService(std::string_view instanceName) {
-    ServiceFqin selfFqin = {
+    sdv::sd::setPublicKey({"TEST-CLIENT-7890123456789012345"});
+    sdv::sd::registerIdentity({
             "instance1",                                         // vm_name
             "com.android.software_defined_vehicle.testservice",  // package_name
             "TestClient",                                        // service_name
             "default",                                           // instance_name
-    };
+    });
 
-    auto selfIdentity = registerIdentity(selfFqin, {"TEST-CLIENT-7890123456789012345"});
-
-    std::vector<ServiceDefinition> services;
-    getServiceManager()
-            ->listServices(std::nullopt,                                        // vm_name
-                           "com.android.software_defined_vehicle.testservice",  // package_name
-                           "ITestService",                                      // service_name
-                           std::string(instanceName),                           // instance_name
-                           &services);
-    CHECK(services.size() >= 1) << "Couldn't find any services to conntect to";
-    auto selectedIdentity = services[0].identity;
+    auto selectedIdentity = sd::findService({
+            "",                                                  // vm_name
+            "com.android.software_defined_vehicle.testservice",  // package_name
+            "ITestService",                                      // service_name
+            std::string(instanceName),                           // instance_name
+    });
 
     auto binder = SpAIBinder(ASDV_checkService(toNdk(selectedIdentity).get()));
     return IRpcTest::fromBinder(binder);

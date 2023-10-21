@@ -40,5 +40,7 @@ cc_test {
         "android.sdv.sd-aidl-ndk",
         "android.sdv.rpc-aidl-ndk",
         "libsdvrpc_test-aidl-ndk",
+        "libsdvrpc_cpp",
+        "libsdvsd",
     ],
 }
