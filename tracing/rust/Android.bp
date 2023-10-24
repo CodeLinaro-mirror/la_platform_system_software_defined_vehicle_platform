@@ -17,6 +17,7 @@ rust_library {
         "libtracing_subscriber",
         "libtracing",
     ],
+    host_supported: true,
     vendor_available: true,
     product_available: true,
     apex_available: [
