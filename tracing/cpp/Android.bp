@@ -12,6 +12,7 @@ cc_library_static {
     static_libs: [
         "libperfetto_client_experimental",
     ],
+    host_supported: true,
     shared_libs: [
         "liblog",
     ],
