@@ -2,22 +2,34 @@ package {
     default_applicable_licenses: ["sdv_license"],
 }
 
-cc_library {
-    name: "libsdvrpc",
+cc_defaults {
+    name: "libsdvrpc_impl_defaults",
 
     defaults: ["sdv@cc_defaults"],
     export_include_dirs: ["include"],
     srcs: [
         "libsdvrpc.cpp",
-        "srvconfig.cpp",
+        "sd.cpp",
     ],
     shared_libs: [
+        "android.sdv.rpc-aidl-cpp",
+        "android.sdv.sd-aidl-cpp",
         "libbase",
         "libbinder",
         "libbinder_ndk",
-        "libsdvdeploymentcfg",
         "libutils",
     ],
+}
+
+cc_library {
+    name: "libsdvrpc_unstable",
+    defaults: ["libsdvrpc_impl_defaults"],
+}
+
+cc_library {
+    name: "libsdvrpc",
+    defaults: ["libsdvrpc_impl_defaults"],
+
     target: {
         android: {
             static: {
