@@ -129,11 +129,9 @@ def truncate_android_bp(android_bp):
 
 def extract_modules(module_file):
   modules = []
-  with open(module_file, "r") as fd:
-    lines = fd.readlines()
-    for line in lines:
-      modules.extend(filter(None, line.split(' ')))
-  return modules
+  raw = module_file.read_text()
+
+  return raw.split()
 
 def main():
   args = parse_args()
@@ -151,12 +149,12 @@ def main():
 
   modules = []
   for module_file in MODULES_FILES:
-    modules.extend(extract_modules(args.dist_dir / module_file))
+    modules.extend(extract_modules(args.dist_dir / "sdv-binary-pdk" / module_file))
   log.debug("Modules list %s", modules)
 
   samples = []
   for sample in SAMPLES_FILES:
-    samples.extend(extract_modules(args.dist_dir / sample))
+    samples.extend(extract_modules(args.dist_dir / "sdv-binary-pdk" / sample))
   log.debug("Samples list %s", samples)
 
   log.info("Starting to find dependencies")
