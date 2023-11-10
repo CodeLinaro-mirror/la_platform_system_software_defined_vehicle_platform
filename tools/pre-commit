@@ -4,7 +4,14 @@
 
 GIT_ROOT=$(git rev-parse --show-toplevel)
 
-REPO_CHECKOUT_ROOT=$(echo ${GIT_ROOT%/*/*/*})
+if [ -z "$ANDROID_BUILD_TOP" ]
+then
+  echo "[ERROR] ANDROID_BUILD_TOP is missing. Please, lunch the Android target."
+  return -1
+fi
+
+# The possible values are "linux" and "darwin".
+OS=$(uname | tr '[:upper:]' '[:lower:]')
 
 get_git_staged_files() {
     git diff --name-only --cached
@@ -13,7 +20,8 @@ get_git_staged_files() {
 format_rust_code() {
   for file in $@; do
     FILE_ABSOLUT_PATH="$GIT_ROOT/$file"
-    rustfmt --config-path=${REPO_CHECKOUT_ROOT}/build/soong/scripts/rustfmt.toml ${FILE_ABSOLUT_PATH}
+    RUST_FMT_PATH="${ANDROID_BUILD_TOP}/prebuilts/rust/${OS}-x86/stable/rustfmt"
+    ${RUST_FMT_PATH} --config-path=${ANDROID_BUILD_TOP}/build/soong/scripts/rustfmt.toml ${FILE_ABSOLUT_PATH}
     git add ${FILE_ABSOLUT_PATH}
     echo "[rustfmt] ${file} has been formatted"
   done
@@ -22,7 +30,7 @@ format_rust_code() {
 format_aidl_files() {
   for file in $@; do
     FILE_ABSOLUT_PATH="$GIT_ROOT/$file"
-    ${REPO_CHECKOUT_ROOT}/system/tools/aidl/aidl-format.sh -w ${FILE_ABSOLUT_PATH}
+    ${ANDROID_BUILD_TOP}/system/tools/aidl/aidl-format.sh -w ${FILE_ABSOLUT_PATH}
     git add ${FILE_ABSOLUT_PATH}
     echo "[aidl-format] ${file} has been formatted"
   done
@@ -31,7 +39,7 @@ format_aidl_files() {
 format_bp_files() {
   for file in $@; do
     FILE_ABSOLUT_PATH="$GIT_ROOT/$file"
-    ${REPO_CHECKOUT_ROOT}/prebuilts/build-tools/linux-x86/bin/bpfmt -w ${FILE_ABSOLUT_PATH}
+    ${ANDROID_BUILD_TOP}/prebuilts/build-tools/linux-x86/bin/bpfmt -w ${FILE_ABSOLUT_PATH}
     git add ${FILE_ABSOLUT_PATH}
     echo "[bpfmt] ${file} has been formatted"
   done
