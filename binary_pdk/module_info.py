@@ -186,10 +186,12 @@ class Module:
       module["filename"] = installed_file.name
 
     # Partition to install the module
-    if self.partition == "vendor":
-      module["vendor"] = True
+    if self.partition == "product":
+      module["product_specific"] = True
     elif self.partition == "system_ext":
       module["system_ext_specific"] = True
+    elif self.partition == "vendor":
+      module["vendor"] = True
 
     # Soong will install the .so files named after the module name. That isn't
     # necessarily correct, for example:

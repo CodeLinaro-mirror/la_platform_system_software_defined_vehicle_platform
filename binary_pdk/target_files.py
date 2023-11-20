@@ -17,12 +17,13 @@ REPLACEMENTS = (
   r"INIT_BOOT/RAMDISK/",
   r"META/",
   r"OTA/",
+  r"PRODUCT/",
   r"ROOT/",
-  r"SYSTEM/",
   r"SYSTEM_EXT/",
-  r"VENDOR/",
+  r"SYSTEM/",
   r"VENDOR_BOOT/",
   r"VENDOR_BOOT/RAMDISK/",
+  r"VENDOR/",
 )
 
 class TargetFiles:
