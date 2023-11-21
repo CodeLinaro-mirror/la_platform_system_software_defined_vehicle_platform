@@ -7,19 +7,19 @@
 #include <libsdvsd/libsdvsd.h>
 // clang-format on
 
-#include <aidl/android/sdv/sd/IIdentityManager.h>
-#include <aidl/android/sdv/sd/IServiceManager.h>
+#include <aidl/google/sdv/sd/IIdentityManager.h>
+#include <aidl/google/sdv/sd/IServiceManager.h>
 #include <android-base/logging.h>
 #include <android/binder_manager.h>
 
 namespace android::sdv::sd {
 
-using ::aidl::android::sdv::sd::GenericMetadata;
-using ::aidl::android::sdv::sd::IIdentityManager;
-using ::aidl::android::sdv::sd::RegistrationToken;
-using ::aidl::android::sdv::sd::ServiceDefinition;
-using ::aidl::android::sdv::sd::ServiceFqin;
-using ::aidl::android::sdv::sd::ServiceIdentity;
+using ::aidl::google::sdv::sd::GenericMetadata;
+using ::aidl::google::sdv::sd::IIdentityManager;
+using ::aidl::google::sdv::sd::RegistrationToken;
+using ::aidl::google::sdv::sd::ServiceDefinition;
+using ::aidl::google::sdv::sd::ServiceFqin;
+using ::aidl::google::sdv::sd::ServiceIdentity;
 using ::ndk::SpAIBinder;
 
 ServiceIdentity::PublicKey gPublicKey;
@@ -28,13 +28,14 @@ void setPublicKey(ServiceIdentity::PublicKey key) {
     gPublicKey = key;
 }
 
-static std::shared_ptr<::aidl::android::sdv::sd::IServiceManager> getServiceManager() {
+static std::shared_ptr<::aidl::google::sdv::sd::IServiceManager> getServiceManager() {
     // TODO: cache result
 
-    SpAIBinder serviceManagerBinder(
-            AServiceManager_checkService(::aidl::android::sdv::sd::IServiceManager::descriptor));
+    std::string name = ::aidl::google::sdv::sd::IServiceManager::descriptor;
+    name += "/default";
+    SpAIBinder serviceManagerBinder(AServiceManager_checkService(name.c_str()));
     auto serviceManager =
-            ::aidl::android::sdv::sd::IServiceManager::fromBinder(serviceManagerBinder);
+            ::aidl::google::sdv::sd::IServiceManager::fromBinder(serviceManagerBinder);
     CHECK(serviceManager != nullptr) << "Can't fetch IServiceManager";
 
     return serviceManager;
@@ -43,7 +44,9 @@ static std::shared_ptr<::aidl::android::sdv::sd::IServiceManager> getServiceMana
 static std::shared_ptr<IIdentityManager> getIdentityManager() {
     // TODO: cache result
 
-    SpAIBinder identityManagerBinder(AServiceManager_checkService(IIdentityManager::descriptor));
+    std::string name = IIdentityManager::descriptor;
+    name += "/default";
+    SpAIBinder identityManagerBinder(AServiceManager_checkService(name.c_str()));
     auto identityManager = IIdentityManager::fromBinder(identityManagerBinder);
     CHECK(identityManager != nullptr) << "Can't fetch IIdentityManager";
 
