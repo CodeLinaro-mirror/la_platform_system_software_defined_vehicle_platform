@@ -24,6 +24,16 @@ TEMPLATES = {
   },
 }
 
+VINTF_FRAGMENTS_DIR = Path("etc/vintf/manifest")
+
+def is_target_file(file):
+  # file.parents = ./out/target/product/<product>/<partition>/...
+  # file.parents = ./out/host/linux-x86/...
+  return file.parents[-3].relative_to(file.parents[-2]) == Path("target")
+
+def is_vintf_fragment(file):
+  return file.parent.relative_to(file.parents[3]) == VINTF_FRAGMENTS_DIR
+
 class ModuleInfo:
   """A high-level interface for the 'module-info.json' file produced by Soong.
   """
@@ -55,7 +65,23 @@ class ModuleInfo:
     module_data = self.data[module_name]
     for file in map(Path, module_data["installed"]):
       # parents[-5] = ./out/target/product/<target_name>/
-      if file.parents[-5] == self.base_out_dir:
+      if (file.parents[-5] == self.base_out_dir):
+        output.append(file.relative_to(self.base_out_dir))
+
+    return output
+
+  def get_vintf_manifests(self, module_name):
+    """Return a list of VINTF manifests installed into the target..
+    """
+    self.assert_module(module_name)
+
+    output = []
+
+    module_data = self.data[module_name]
+    for file in map(Path, module_data["installed"]):
+      # parent = out/target/product/<product>/<partition>/etc/vintf/manifest
+      # parents[3] = out/target/product/<product>/<partition>
+      if is_vintf_fragment(file):
         output.append(file.relative_to(self.base_out_dir))
 
     return output
@@ -152,10 +178,15 @@ class Module:
 
   @property
   def installed_files(self):
-    return [
-      "/".join(file.split("/")[4:]) for file in self.data["installed"]
-      if "host" not in file
-    ]
+    output = []
+    for file in map(Path, self.data["installed"]):
+      if is_target_file(file):
+        # vint manifests must be added into the `vintf_fragments` entry
+        if self.soong_rule == "cc_prebuilt_binary" and is_vintf_fragment(file):
+            continue
+        output.append(str(file.relative_to(file.parents[-5])))
+
+    return output
 
   @property
   def soong_rule(self):
@@ -163,6 +194,15 @@ class Module:
       return "prebuilt_apex"
 
     return CLASS_SOONG_MAP[self.class_]
+
+  @property
+  def vintf_fragments(self):
+    output = []
+    for file in map(Path, self.data["installed"]):
+      if is_target_file(file) and is_vintf_fragment(file):
+        output.append(str(file.relative_to(file.parents[-5])))
+
+    return output
 
   def to_android_bp(self, stream):
     try:
@@ -176,6 +216,14 @@ class Module:
       module["src"] = self.installed_files[0]
     else:
       module["srcs"] = self.installed_files
+
+    # cc_prebuilt_binary may have only one installed file.
+    if self.soong_rule == "cc_prebuilt_binary" and len(self.installed_files) != 1:
+      raise RuntimeError("cc_prebuilt_binary must have only one src file", self.installed_files)
+
+    if self.soong_rule in ("cc_prebuilt_binary",):
+      if self.vintf_fragments:
+        module["vintf_fragments"] = self.vintf_fragments
 
     if self.soong_rule == "prebuilt_etc":
       installed_file = Path(module["src"])
