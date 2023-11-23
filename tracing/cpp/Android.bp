@@ -16,4 +16,10 @@ cc_library_static {
     shared_libs: [
         "liblog",
     ],
+    vendor_available: true,
+    product_available: false, // Pending b/305647991
+    apex_available: [
+        "//apex_available:anyapex",
+        "//apex_available:platform",
+    ],
 }
