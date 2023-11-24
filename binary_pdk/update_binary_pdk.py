@@ -145,6 +145,8 @@ def main():
 
   # extract zip archives
   for zip_file in args.dist_dir.glob("sdv-binary-pdk/*.zip"):
+    if zip_file.name.endswith("samples.zip"):
+      continue
     inject_zip_archive(zip_file, args.binary_dir)
 
   modules = []
