@@ -195,7 +195,7 @@ def main():
       truncate_android_bp(android_bp)
       truncated.append(android_bp)
 
-    for installed_file in module.installed_files:
+    for installed_file in module.installed_files + module.vintf_fragments:
       log.debug("  Installed file: %s", installed_file)
       archived_files = archive.ls(installed_file)
       log.debug("    Found in archive: %s", archived_files)
