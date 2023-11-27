@@ -17,7 +17,7 @@ cc_library_static {
         "liblog",
     ],
     vendor_available: true,
-    product_available: false, // Pending b/305647991
+    product_available: true,
     apex_available: [
         "//apex_available:anyapex",
         "//apex_available:platform",
