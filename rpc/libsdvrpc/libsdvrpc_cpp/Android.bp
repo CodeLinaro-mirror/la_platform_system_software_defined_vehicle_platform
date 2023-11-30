@@ -11,8 +11,8 @@ cc_library_static {
         "libsdvrpc_cpp.cpp",
     ],
     shared_libs: [
-        "android.sdv.rpc-aidl-ndk",
-        "android.sdv.sd-aidl-ndk",
+        "google.sdv.rpc-aidl-V1-ndk",
+        "google.sdv.sd-aidl-V1-ndk",
         "libbase",
         "libsdvrpc_unstable",
         "libutils",

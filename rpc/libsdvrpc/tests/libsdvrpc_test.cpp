@@ -8,8 +8,8 @@
 // clang-format on
 
 #include <aidl/BnRpcTest.h>
-#include <aidl/android/sdv/sd/IIdentityManager.h>
-#include <aidl/android/sdv/sd/IServiceManager.h>
+#include <aidl/google/sdv/sd/IIdentityManager.h>
+#include <aidl/google/sdv/sd/IServiceManager.h>
 #include <android-base/logging.h>
 #include <android/binder_manager.h>
 #include <android/binder_process.h>
@@ -24,12 +24,12 @@ namespace android::sdv::rpc::test {
 using namespace std::chrono_literals;
 using ::aidl::IRpcTest;
 using ::aidl::IRpcTestDefault;
-using ::aidl::android::sdv::sd::GenericMetadata;
-using ::aidl::android::sdv::sd::IIdentityManager;
-using ::aidl::android::sdv::sd::RegistrationToken;
-using ::aidl::android::sdv::sd::ServiceDefinition;
-using ::aidl::android::sdv::sd::ServiceFqin;
-using ::aidl::android::sdv::sd::ServiceIdentity;
+using ::aidl::google::sdv::sd::GenericMetadata;
+using ::aidl::google::sdv::sd::IIdentityManager;
+using ::aidl::google::sdv::sd::RegistrationToken;
+using ::aidl::google::sdv::sd::ServiceDefinition;
+using ::aidl::google::sdv::sd::ServiceFqin;
+using ::aidl::google::sdv::sd::ServiceIdentity;
 using ::ndk::ScopedAStatus;
 using ::ndk::SpAIBinder;
 

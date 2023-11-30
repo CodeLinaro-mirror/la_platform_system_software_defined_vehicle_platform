@@ -7,13 +7,13 @@
 #include <android-base/logging.h>
 #include <android-base/thread_annotations.h>
 #include <android/binder_libbinder.h>
-#include <android/sdv/sd/RegistrationToken.h>
 #include <binder/IServiceManager.h>
+#include <google/sdv/sd/RegistrationToken.h>
 #include <libsdvrpc/sd.h>
 
 namespace android {
 
-std::ostream& operator<<(std::ostream& out, const sdv::sd::ServiceFqin& fqin) {
+std::ostream& operator<<(std::ostream& out, const ::google::sdv::sd::ServiceFqin& fqin) {
     return out << fqin.vm_name << ':' << fqin.package_name << '.' << fqin.service_name << '/'
                << fqin.instance_name;
 }
@@ -60,9 +60,9 @@ extern "C" void ASDV_ServiceIdentity_destroy(ASDV_ServiceIdentity* identity) {
     delete identity;
 }
 
-sp<rpc::IRpcAgent> getRpcAgent() {
+sp<::google::sdv::rpc::IRpcAgent> getRpcAgent() {
     static std::mutex gRpcAgentGuard;
-    static sp<rpc::IRpcAgent> gRpcAgent GUARDED_BY(gRpcAgentGuard);
+    static sp<::google::sdv::rpc::IRpcAgent> gRpcAgent GUARDED_BY(gRpcAgentGuard);
 
     if (gRpcAgent) return gRpcAgent;
     std::lock_guard<std::mutex> lock(gRpcAgentGuard);
@@ -70,8 +70,8 @@ sp<rpc::IRpcAgent> getRpcAgent() {
 
     // TODO: IRpcAgent is not properly registered with Service Manager - it's missing instance name
     // and is not declared in vintf (should be accessed through waitForDeclaredService).
-    const auto instance = rpc::IRpcAgent::descriptor;  // + StaticString16(u"/default");
-    auto rpcAgent = waitForService<rpc::IRpcAgent>(instance);
+    const auto instance = ::google::sdv::rpc::IRpcAgent::descriptor + StaticString16(u"/default");
+    auto rpcAgent = waitForService<::google::sdv::rpc::IRpcAgent>(instance);
     CHECK(rpcAgent != nullptr) << "Can't fetch IRpcAgent at " << instance;
 
     return gRpcAgent = rpcAgent;

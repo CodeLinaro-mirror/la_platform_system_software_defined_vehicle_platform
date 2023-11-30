@@ -25,7 +25,7 @@
 #include <thread>
 
 struct ASDV_Server {
-    android::sdv::sd::ServiceFqin fqin;
+    google::sdv::sd::ServiceFqin fqin;
     android::sp<android::RpcServer> rpcServer;
 };
 
@@ -140,7 +140,7 @@ public:
 #endif
 
 extern "C" AIBinder* ASDV_checkService(const ASDV_ServiceIdentity* ndkIdentity) {
-    sd::ServiceIdentity identity = *ndkIdentity;
+    google::sdv::sd::ServiceIdentity identity = *ndkIdentity;
     LOG(VERBOSE) << "Looking up service " << identity.fqin << "...";
 
 #if ENABLE_RPC_TRANSPORT_SDV

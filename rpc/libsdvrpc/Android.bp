@@ -12,8 +12,8 @@ cc_defaults {
         "sd.cpp",
     ],
     shared_libs: [
-        "android.sdv.rpc-aidl-cpp",
-        "android.sdv.sd-aidl-cpp",
+        "google.sdv.rpc-aidl-V1-cpp",
+        "google.sdv.sd-aidl-V1-cpp",
         "libbase",
         "libbinder",
         "libbinder_ndk",

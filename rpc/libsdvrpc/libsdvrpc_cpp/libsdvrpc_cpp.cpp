@@ -11,8 +11,8 @@
 
 namespace android::sdv::rpc {
 
-using ::aidl::android::sdv::sd::RegistrationToken;
-using ::aidl::android::sdv::sd::ServiceIdentity;
+using ::aidl::google::sdv::sd::RegistrationToken;
+using ::aidl::google::sdv::sd::ServiceIdentity;
 using ::ndk::SpAIBinder;
 
 std::unique_ptr<ASDV_ServiceIdentity, decltype(&ASDV_ServiceIdentity_destroy)> toNdk(
