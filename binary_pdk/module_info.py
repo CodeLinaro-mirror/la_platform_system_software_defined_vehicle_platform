@@ -63,7 +63,7 @@ class ModuleInfo:
     output = []
 
     module_data = self.data[module_name]
-    for file in map(Path, module_data["installed"]):
+    for file in map(Path, module_data.get("installed", [])):
       # parents[-5] = ./out/target/product/<target_name>/
       if (file.parents[-5] == self.base_out_dir):
         output.append(file.relative_to(self.base_out_dir))
@@ -78,7 +78,7 @@ class ModuleInfo:
     output = []
 
     module_data = self.data[module_name]
-    for file in map(Path, module_data["installed"]):
+    for file in map(Path, module_data.get("installed", [])):
       # parent = out/target/product/<product>/<partition>/etc/vintf/manifest
       # parents[3] = out/target/product/<product>/<partition>
       if is_vintf_fragment(file):
@@ -114,14 +114,14 @@ class ModuleInfo:
 
     def recurse_deps(dep, dep_list):
       module_data = self.data[dep]
-      for dep in module_data["dependencies"]:
+      for dep in module_data.get("dependencies", []):
         self.assert_module(dep)
         dep_data = self.data[dep]
 
         if (
           self.is_sdv_module(dep) and
           dep not in dep_list and
-          dep not in module_data["static_libs"] # no need to include static libs
+          dep not in module_data.get("static_libs", []) # no need to include static libs
         ):
           dep_list.append(dep)
 
@@ -253,7 +253,7 @@ class Module:
     # Force all the runtime dependencies to be installed
     required = [
       dep
-      for dep in self.data["dependencies"]
+      for dep in self.data.get("dependencies", [])
       # Ignore all the static dependencies
       if dep not in self.data["static_libs"] and
       # and also Rust rlib and modules marked as static libraries --
