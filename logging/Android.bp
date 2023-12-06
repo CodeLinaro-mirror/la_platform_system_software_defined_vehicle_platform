@@ -119,12 +119,6 @@ rust_defaults {
         "liblog",
     ],
 
-    vendor_available: true,
-    product_available: true,
-    apex_available: [
-        "//apex_available:platform",
-        "//apex_available:anyapex",
-    ],
     host_supported: true,
 }
 
@@ -132,9 +126,16 @@ rust_defaults {
 rust_library {
     name: "libsdv_log_rust",
     defaults: ["sdv_log_rust_defaults"],
+
+    vendor_available: true,
+    product_available: true,
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
 }
 
-rust_test_host {
+rust_test {
     name: "sdv_log_rust_tests",
     defaults: ["sdv_log_rust_defaults"],
     test_suites: ["automotive-sdv-tests"],
