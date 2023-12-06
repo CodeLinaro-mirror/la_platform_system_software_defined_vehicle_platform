@@ -47,3 +47,17 @@ make droid dist sdv-binary-pdk
     lunch sdv_core_cf-userdebug
     make droid dist
     ```
+
+# Tips and tricks
+
+## Playing with repo groups
+
+The repositories that are replaced by their prebuilt versions from the binary
+PDK are marked with the `swcar-prebuilt` group in the manifest. One can do the
+following to checkout the source tree for usage with the binary PDK:
+
+```sh
+repo init $PDK_URL \
+  --manifest-branch=$PDK_BRANCH \
+  --groups=all,-swcar,swcar-prebuilt
+```
