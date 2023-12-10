@@ -27,12 +27,14 @@ make droid dist sdv-binary-pdk
 
 ## Building the images from the binary PDK
 
-1.  Remove the modules in `system/software_defined_vehicle`:
+1. Remove the modules in `system/software_defined_vehicle`:
+
     ```sh
     rm -rf "$DESTINATION_REPO/system/software_defined_vehicle"
     ```
 
-2.  Run the `update_binary_pdk.py` script:
+2. Run the `update_binary_pdk.py` script:
+
     ```sh
     ./update_binary_pdk.py \
       --target-name sdv_core_cf \
@@ -40,7 +42,8 @@ make droid dist sdv-binary-pdk
       --binary-dir "$DESTINATION_REPO"
     ```
 
-3.  Build the images with the `$SDV_PREBUILT` env. variable set to true:
+3. Build the images with the `$SDV_PREBUILT` env. variable set to true:
+
     ```sh
     export SDV_PREBUILT=true
     . build/envsetup.sh
@@ -48,9 +51,9 @@ make droid dist sdv-binary-pdk
     make droid dist
     ```
 
-# Tips and tricks
+## Tips and tricks
 
-## Playing with repo groups
+### Playing with repo groups
 
 The repositories that are replaced by their prebuilt versions from the binary
 PDK are marked with the `swcar-prebuilt` group in the manifest. One can do the
