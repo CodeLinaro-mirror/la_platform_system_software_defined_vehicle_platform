@@ -138,6 +138,9 @@ rust_test {
     name: "sdv_log_rust_tests",
     defaults: ["sdv_log_rust_defaults"],
     test_suites: ["automotive-sdv-tests"],
+    test_options: {
+        unit_test: true,
+    },
     auto_gen_config: true,
     target: {
         host: {
