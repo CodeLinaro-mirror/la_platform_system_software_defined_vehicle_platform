@@ -1,0 +1,44 @@
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+rust_defaults {
+    name: "sdv_pm_defaults",
+    defaults: ["sdv@rust_defaults"],
+    crate_name: "sdv_pm",
+    rustlibs: [
+        "libanyhow",
+        "liblog_rust",
+        "librustutils",
+        "libtempfile",
+    ],
+}
+
+rust_library {
+    name: "libsdv_pm",
+    defaults: ["sdv_pm_defaults"],
+    srcs: [
+        "pm.rs",
+    ],
+}
+
+rust_test {
+    name: "libsdv_pm_tests",
+    defaults: ["sdv_pm_defaults"],
+    srcs: [
+        "pm_test.rs",
+    ],
+    test_suites: ["automotive-sdv-tests"],
+    test_options: {
+        unit_test: true,
+    },
+    auto_gen_config: true,
+    target: {
+        host: {
+            data_libs: [
+                "liblog",
+                "libc++",
+            ],
+        },
+    },
+}
