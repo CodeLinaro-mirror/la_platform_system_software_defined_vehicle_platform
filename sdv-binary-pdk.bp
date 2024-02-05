@@ -1,14 +1,35 @@
+sdv_binary_pdk_dir = "sdv-binary-pdk/"
+sdv_binary_pdk_target = "sdv-binary-pdk"
+
+// Default configuration for `dists`. Basically sets the target name and the
+// directory.
+genrule_defaults {
+    name: "sdv@binary_pdk_dist_default",
+    dists: [
+        {
+            targets: [sdv_binary_pdk_target],
+            dir: sdv_binary_pdk_dir,
+        },
+    ],
+}
+
+genrule_defaults {
+    name: "sdv@binary_pdk_dist_host",
+    dists: [
+        {
+            targets: [sdv_binary_pdk_target],
+            dir: sdv_binary_pdk_dir + "host/",
+        },
+    ],
+}
+
+// Used by targets distributing something as-is (e.g source code)
 genrule_defaults {
     name: "sdv@binary_pdk_dist",
+    defaults: ["sdv@binary_pdk_dist_default"],
     tools: ["soong_zip"],
     cmd: "echo $(in) > $(genDir)/list && " +
         "$(location soong_zip) -sha256 -o $(out) -l $(genDir)/list",
-    dists: [
-        {
-            targets: ["sdv-binary-pdk"],
-            dir: "sdv-binary-pdk/",
-        },
-    ],
 }
 
 genrule {
