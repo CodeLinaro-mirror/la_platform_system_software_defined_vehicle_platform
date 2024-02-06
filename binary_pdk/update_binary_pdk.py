@@ -9,13 +9,14 @@ from module_info import ModuleInfo
 from dist_files import TargetFiles
 from soong import AndroidBPGenerator
 
+import datetime
 import json
 import re
 import shutil
 import sys
 import log
 
-COPYRIGHT_HEADER = """// Copyright(C) 2023 Google LLC.
+COPYRIGHT_HEADER = f"""// Copyright(C) {datetime.date.today().year} Google LLC.
 // This file is auto-generated do not manually modify.
 
 """
