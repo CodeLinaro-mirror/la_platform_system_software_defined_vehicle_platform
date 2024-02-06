@@ -56,7 +56,9 @@ pub fn init_logger(component_name: &str) -> Result<(), LoggerError> {
     // TODO(b/274755565): add command line argument for the log level configuration
     let min_level = Level::Trace;
     let is_logger_initialized = logger::init(
-        logger::Config::default().with_tag_on_device(component_name).with_min_level(min_level),
+        logger::Config::default()
+            .with_tag_on_device(component_name)
+            .with_max_level(min_level.to_level_filter()),
     );
     if !is_logger_initialized {
         let error = LoggerError::AlreadyInitializedError(String::from(component_name));
