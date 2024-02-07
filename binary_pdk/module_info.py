@@ -6,6 +6,8 @@ from pathlib import Path
 
 import soong
 
+from dist_files import FileType
+
 CLASS_SOONG_MAP = {
   # We treat rust dylibs as "normal" shared libraries as rust_prebuilt_library
   # doesn't like installing files to /vendor.
@@ -79,9 +81,7 @@ class ModuleInfo:
 
     module_data = self.data[module_name]
     for file in map(Path, module_data.get("installed", [])):
-      # parent = out/target/product/<product>/<partition>/etc/vintf/manifest
-      # parents[3] = out/target/product/<product>/<partition>
-      if is_vintf_fragment(file):
+      if FileType.get(file) == FileType.VINTF_FRAGMENT:
         output.append(file.relative_to(self.base_out_dir))
 
     return output
@@ -180,9 +180,11 @@ class Module:
   def installed_files(self):
     output = []
     for file in map(Path, self.data["installed"]):
-      if is_target_file(file):
+      file_type = FileType.get(file)
+      #if is_target_file(file):
+      if file_type in (FileType.TARGET_FILE, FileType.VINTF_FRAGMENT):
         # vint manifests must be added into the `vintf_fragments` entry
-        if self.soong_rule == "cc_prebuilt_binary" and is_vintf_fragment(file):
+        if self.soong_rule == "cc_prebuilt_binary" and file_type == FileType.VINTF_FRAGMENT:
             continue
         output.append(str(file.relative_to(file.parents[-5])))
 
@@ -199,7 +201,7 @@ class Module:
   def vintf_fragments(self):
     output = []
     for file in map(Path, self.data["installed"]):
-      if is_target_file(file) and is_vintf_fragment(file):
+      if FileType.get(file) == FileType.VINTF_FRAGMENT:
         output.append(str(file.relative_to(file.parents[-5])))
 
     return output
