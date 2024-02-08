@@ -6,7 +6,7 @@ from argparse import ArgumentParser
 from time import time
 
 from module_info import ModuleInfo
-from target_files import TargetFiles
+from dist_files import TargetFiles
 from soong import AndroidBPGenerator
 
 import json
