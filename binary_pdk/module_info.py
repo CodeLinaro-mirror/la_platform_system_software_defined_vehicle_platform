@@ -60,35 +60,6 @@ class ModuleInfo:
     if not self.is_sdv_module(module_name):
       raise ValueError("Not SDV module", module_name)
 
-  def get_installed_files(self, module_name):
-    """Return a list of files installed into the target.
-    """
-    self.assert_module(module_name)
-
-    output = []
-
-    module_data = self.data[module_name]
-    for file in map(Path, module_data.get("installed", [])):
-      # parents[-5] = ./out/target/product/<target_name>/
-      if (file.parents[-5] == self.base_out_dir):
-        output.append(file.relative_to(self.base_out_dir))
-
-    return output
-
-  def get_vintf_manifests(self, module_name):
-    """Return a list of VINTF manifests installed into the target..
-    """
-    self.assert_module(module_name)
-
-    output = []
-
-    module_data = self.data[module_name]
-    for file in map(Path, module_data.get("installed", [])):
-      if FileType.get(file) == FileType.VINTF_FRAGMENT:
-        output.append(file.relative_to(self.base_out_dir))
-
-    return output
-
   def is_sdv_module(self, module_name):
     """Return `True` if a given module is a SDV module.
 
@@ -135,13 +106,6 @@ class ModuleInfo:
     # Return a copy of the dependency list
     return output
 
-  def get_module_sdv_project(self, module_name):
-    self.assert_is_sdv_module(module_name)
-
-    module_data = self.data[dep]
-
-    return str(Path(module_data["path"]).parents[-4])
-
   def get_module(self, module_name):
     self.assert_module(module_name)
 
@@ -184,7 +148,7 @@ class Module:
   @property
   def installed_files(self):
     output = []
-    for file in map(Path, self.data["installed"]):
+    for file in map(Path, self.data.get("installed", [])):
       file_type = FileType.get(file)
       if file_type in (FileType.TARGET_FILE, FileType.VINTF_FRAGMENT):
         # vint manifests must be added into the `vintf_fragments` entry
