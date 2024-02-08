@@ -44,7 +44,7 @@ IGNORED_MODULES = [
   r"libbinary_layout", # open source
 
   # core_service/some_ip
-  r"android\.system\.someip.*", # SOME/IP AIDLs are available
+  r"google\.sdv\.someip.*", # SOME/IP AIDLs are available
   r"sdv_someip_stack_agent", # build from sources
   r"vsomeip_config\.json", # build from sources
 
@@ -175,8 +175,8 @@ def main():
 
   log.debug("Required modules are: %s", "\n".join(required_modules.keys()))
 
-  for module in required_modules:
-    module = module_info.get_module(module)
+  for module_name in required_modules:
+    module = module_info.get_module(module_name)
     base_dir = args.binary_dir / SDV_BIN_DIR / module.repo / module.sdv_module
     base_dir.mkdir(parents=True, exist_ok=True)
     android_bp = base_dir / "Android.bp"
