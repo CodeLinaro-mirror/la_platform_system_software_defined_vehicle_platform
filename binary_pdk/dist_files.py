@@ -1,6 +1,7 @@
 # Copyright 2023 Google LLC
 
 from abc import ABC, abstractmethod
+from enum import Enum
 from pathlib import Path
 
 import fnmatch
@@ -9,6 +10,30 @@ import zipfile
 
 import log
 
+class FileType(Enum):
+  UNKNOWN = 0
+  TARGET_FILE = Path("target")
+  HOST_FILE = Path("host")
+  VINTF_FRAGMENT = Path("etc/vintf/manifest")
+
+
+  @staticmethod
+  def get(file):
+    # file.parents = ./out/target/product/<product>/<partition>/...
+    # file.parents = ./out/host/linux-x86/...
+    token = file.parents[-3].relative_to(file.parents[-2])
+
+    if token == Path("target"):
+      # vintf manifest fragments are always "target" files
+      if file.parent.relative_to(file.parents[3]) == Path("etc/vintf/manifest"):
+        return FileType.VINTF_FRAGMENT
+
+      return FileType.TARGET_FILE
+
+    if token == Path("host"):
+      return FileType.HOST_FILE
+
+    return FileType.UNKNOWN
 
 class DistFiles(ABC):
   """Base class to provide interfaces for handling files in the $DIST_DIR
