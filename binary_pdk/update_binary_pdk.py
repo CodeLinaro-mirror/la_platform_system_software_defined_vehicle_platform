@@ -162,12 +162,12 @@ def main():
 
   log.info("Starting to find dependencies")
   for module in modules + samples:
-    log.debug("Finding dependencies for %s", module)
-    required_modules[module] = module_info.get_installed_files(module)
+    log.debug("  Finding dependencies for %s", module)
+    required_modules[module] = module_info.get_module(module).installed_files
     for dep in module_info.get_sdv_dependencies(module):
-      log.debug("  New dependency: %s", dep)
+      log.debug("    New dependency: %s", dep)
       if dep not in required_modules:
-        required_modules[dep] = module_info.get_installed_files(dep)
+        required_modules[dep] = module_info.get_module(dep).installed_files
 
   log.info("Done finding dependencies")
 
