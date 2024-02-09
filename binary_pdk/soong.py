@@ -1,6 +1,22 @@
 # Copyright 2023 Google LLC
 
+import enum
 import json
+
+class RuleType(enum.Enum):
+  PREBUILT_ETC = "prebuilt_etc"
+  PREBUILT_ETC_HOST = "prebuilt_etc_host"
+  PREBUILT_ROOT = "prebuilt_root"
+  PREBUILT_ROOT_HOST = "prebuilt_root_host"
+  PREBUILT_APEX = "prebuilt_apex"
+  CC_PREBUILT_BINARY = "cc_prebuilt_binary"
+  CC_PREBUILT_LIBRARY_SHARED = "cc_prebuilt_library_shared"
+
+  def __str__(self):
+    return self.value
+
+  def __repr__(self):
+    return f"{__class__.__name__}('{self}')"
 
 class AndroidBPGenerator:
   PRIORITY_KEYS = [

@@ -11,17 +11,17 @@ from dist_files import FileType
 CLASS_SOONG_MAP = {
   # We treat rust dylibs as "normal" shared libraries as rust_prebuilt_library
   # doesn't like installing files to /vendor.
-  "DYLIB_LIBRARIES": "cc_prebuilt_library_shared",
-  "EXECUTABLES": "cc_prebuilt_binary",
-  "SHARED_LIBRARIES": "cc_prebuilt_library_shared",
-  "ETC": "prebuilt_etc",
+  "DYLIB_LIBRARIES": soong.RuleType.CC_PREBUILT_LIBRARY_SHARED,
+  "EXECUTABLES": soong.RuleType.CC_PREBUILT_BINARY,
+  "SHARED_LIBRARIES": soong.RuleType.CC_PREBUILT_LIBRARY_SHARED,
+  "ETC": soong.RuleType.PREBUILT_ETC,
 }
 
 TEMPLATES = {
-  "cc_prebuilt_binary": {
+  soong.RuleType.CC_PREBUILT_BINARY: {
     "check_elf_files": False,
   },
-  "cc_prebuilt_library_shared": {
+  soong.RuleType.CC_PREBUILT_LIBRARY_SHARED: {
     "check_elf_files": False,
   },
 }
@@ -149,7 +149,7 @@ class Module:
   @property
   def soong_rule(self):
     if self.data["installed"][0].endswith(".apex"):
-      return "prebuilt_apex"
+      return soong.RuleType.PREBUILT_APEX
 
     return CLASS_SOONG_MAP[self.class_]
 
@@ -164,19 +164,21 @@ class Module:
 
     module["name"] = self.data["module_name"]
 
-    if self.soong_rule in ("prebuilt_etc", "prebuilt_apex"):
+    if self.soong_rule in (soong.RuleType.PREBUILT_ETC, soong.RuleType.PREBUILT_APEX):
       module["src"] = target_files[0]
     else:
       module["srcs"] = target_files
 
     # cc_prebuilt_binary may have only one installed file.
-    if self.soong_rule == "cc_prebuilt_binary" and len(target_files) != 1:
-      raise RuntimeError("cc_prebuilt_binary must have only one src file", target_files)
+    if self.soong_rule == soong.RuleType.CC_PREBUILT_BINARY and len(target_files) != 1:
+      raise RuntimeError(
+        f"{soong.RuleType.CC_PREBUILT_BINARY} must have only one src file", target_files
+      )
 
-    if vintf_fragments and self.soong_rule in ("cc_prebuilt_binary",):
+    if vintf_fragments and self.soong_rule in (soong.RuleType.CC_PREBUILT_BINARY,):
         module["vintf_fragments"] = vintf_fragments
 
-    if self.soong_rule == "prebuilt_etc":
+    if self.soong_rule == soong.RuleType.PREBUILT_ETC:
       installed_file = Path(module["src"])
       module["relative_install_path"] = str(
         # vendor/etc/foo/bar.relative_to(vendor/etc) = foo/bar
@@ -198,7 +200,7 @@ class Module:
     #   * Vendor variants will get a <lib name>.vendor.so
     # Use the `stem` parameter to enforce the original filename, regardless of
     # how the Soong module is named.
-    if self.soong_rule == "cc_prebuilt_library_shared":
+    if self.soong_rule == soong.RuleType.CC_PREBUILT_LIBRARY_SHARED:
       module["stem"] = Path(module["srcs"][0]).stem
 
     # Force all the runtime dependencies to be installed
