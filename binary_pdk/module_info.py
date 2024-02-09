@@ -38,6 +38,9 @@ def is_vintf_fragment(file):
 
 class ModuleInfo:
   """A high-level interface for the 'module-info.json' file produced by Soong.
+
+  The `module-info.json` file is a JSON payload which contains a list with
+  various entries (objects) with meta-information for each Soong module.
   """
   def __init__(self, path, target_name):
     with path.open("r") as fd:
@@ -145,6 +148,8 @@ class ModuleInfo:
     return Module(self.data[module_name], self)
 
 class Module:
+  """Wrapper class for each entry in the `module-info.json`.
+  """
   def __init__(self, data, parent):
     self.data = data
     self.bp_generator = soong.AndroidBPGenerator()
@@ -181,7 +186,6 @@ class Module:
     output = []
     for file in map(Path, self.data["installed"]):
       file_type = FileType.get(file)
-      #if is_target_file(file):
       if file_type in (FileType.TARGET_FILE, FileType.VINTF_FRAGMENT):
         # vint manifests must be added into the `vintf_fragments` entry
         if self.soong_rule == "cc_prebuilt_binary" and file_type == FileType.VINTF_FRAGMENT:
