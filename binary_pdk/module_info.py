@@ -26,16 +26,6 @@ TEMPLATES = {
   },
 }
 
-VINTF_FRAGMENTS_DIR = Path("etc/vintf/manifest")
-
-def is_target_file(file):
-  # file.parents = ./out/target/product/<product>/<partition>/...
-  # file.parents = ./out/host/linux-x86/...
-  return file.parents[-3].relative_to(file.parents[-2]) == Path("target")
-
-def is_vintf_fragment(file):
-  return file.parent.relative_to(file.parents[3]) == VINTF_FRAGMENTS_DIR
-
 class ModuleInfo:
   """A high-level interface for the 'module-info.json' file produced by Soong.
 
