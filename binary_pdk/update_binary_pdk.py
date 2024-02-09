@@ -1,67 +1,22 @@
 #!/usr/bin/env python3
 
-from pathlib import Path
-from zipfile import ZipFile
-from argparse import ArgumentParser
-from time import time
-
-from module_info import ModuleInfo
-from dist_files import TargetFiles
-from soong import AndroidBPGenerator
-
-import datetime
 import json
 import re
 import shutil
 import sys
+
+from argparse import ArgumentParser
+from time import time
+from pathlib import Path
+from zipfile import ZipFile
+
 import log
 
-COPYRIGHT_HEADER = f"""// Copyright(C) {datetime.date.today().year} Google LLC.
-// This file is auto-generated do not manually modify.
+from conf import *
+from dist_files import TargetFiles
+from module_info import ModuleInfo
+from soong import AndroidBPGenerator
 
-"""
-
-SDV_LICENSE_RULE = {
-  "package": {
-    "default_applicable_licenses": ["sdv_license"]
-  }
-}
-
-SDV_SRC_DIR = Path("system/software_defined_vehicle")
-SDV_BIN_DIR = Path("system/software_defined_vehicle_prebuilt")
-
-# List of files describing modules.
-MODULES_FILES = [
-  "SDV_AUTOMOTIVE_SERVICES_PACKAGES.txt",
-  "SDV_CORE_SERVICES_PACKAGES.txt",
-  "SDV_PLATFORM_PACKAGES.txt",
-  "SDV_TELEMETRY_PACKAGES.txt",
-]
-
-# List of ignored modules. These are regexes consumed by `is_ignored`.
-IGNORED_MODULES = [
-  # core_services/service_authn
-  r"libbinary_layout", # open source
-
-  # core_service/some_ip
-  r"google\.sdv\.someip.*", # SOME/IP AIDLs are available
-  r"sdv_someip_stack_agent", # build from sources
-  r"vsomeip_config\.json", # build from sources
-
-  # platform/logging
-  r"libsdv_log.*" # build from sources
-]
-
-# List of files describing samples.
-SAMPLES_FILES = [
-  "SDV_AUTOMOTIVE_SERVICES_SAMPLES_PACKAGES.txt",
-  "SDV_CORE_SERVICES_SAMPLE_PACKAGES.txt",
-  "SDV_CORE_SERVICES_HOST_PACKAGES.txt",
-  "SDV_PLATFORM_SAMPLE_PACKAGES.txt",
-  "SDV_TELEMETRY_SAMPLE_PACKAGES.txt",
-  "SDV_TELEMETRY_HOST_PACKAGES.txt",
-  "SDV_PLATFORM_SAMPLE_PACKAGES.txt",
-]
 
 # Skip files with host packages:
 # SDV_PLATFORM_HOST_PACKAGES.txt
