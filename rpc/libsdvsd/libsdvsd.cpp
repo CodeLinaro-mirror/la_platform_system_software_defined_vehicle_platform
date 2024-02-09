@@ -81,8 +81,23 @@ ServiceIdentity findService(ServiceFqin fqin) {
     getServiceManager()->listServices(  //
             fqin.vm_name.size() ? std::make_optional(fqin.vm_name) : std::nullopt,
             fqin.package_name, fqin.service_name, fqin.instance_name, &services);
-    CHECK(services.size() >= 1) << "Couldn't find any services to conntect to";
+    CHECK(services.size() >= 1) << "Couldn't find any services to connect to";
     return services[0].identity;
+}
+
+void registerServiceListeningPort(::aidl::google::sdv::sd::ServiceFqin fqin, int listeningPort) {
+    const auto token = sdv::sd::registerService(fqin);
+    ASDV_registerServiceListeningPort(listeningPort, rpc::toNdk(token).get());
+}
+
+std::string getServerAddress(::aidl::google::sdv::sd::ServiceFqin fqin) {
+    const auto serviceIdentity = findService(fqin);
+    // Need to reserve the address string because it is passed as a const char* via a
+    // C-interface and copied to in libsdvrpc.
+    std::string address;
+    address.reserve(20);
+    ASDV_getServerAddress(address.data(), rpc::toNdk(serviceIdentity).get());
+    return address;
 }
 
 }  // namespace android::sdv::sd

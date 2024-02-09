@@ -172,6 +172,27 @@ extern "C" AIBinder* ASDV_checkService(const ASDV_ServiceIdentity* ndkIdentity) 
     return AIBinder_fromPlatformBinder(session->getRootObject());
 }
 
+extern "C" void ASDV_registerServiceListeningPort(int listening_port,
+                                                  const ASDV_RegistrationToken* token) {
+    const auto res = sd::getRpcAgent()->registerServicePort(*token, listening_port);
+    CHECK(res.isOk()) << "Failed to register service listening port";
+}
+
+extern "C" void ASDV_getServerAddress(const char* _Nonnull address,
+                                      const ASDV_ServiceIdentity* ndkIdentity) {
+    google::sdv::sd::ServiceIdentity identity = *ndkIdentity;
+    LOG(VERBOSE) << "Getting server address for service " << identity.fqin << "...";
+
+    std::string _aidl_return;
+    const auto res = sd::getRpcAgent()->getServerAddress(identity, &_aidl_return);
+    if (!res.isOk()) {
+        LOG(ERROR) << "Failed to get server address";
+        return;
+    }
+    LOG(INFO) << "Rpc agent returned server address: " << _aidl_return;
+    strcpy(const_cast<char*>(address), _aidl_return.c_str());
+}
+
 extern "C" void ASDV_setAutoThreadPool(bool enabled) {
 #if !ENABLE_IPC
     (void)enabled;
