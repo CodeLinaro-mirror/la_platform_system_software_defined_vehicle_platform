@@ -13,7 +13,7 @@ from zipfile import ZipFile
 import log
 
 from conf import *
-from dist_files import TargetFiles
+from dist_files import FileType, TargetFiles
 from module_info import ModuleInfo
 from soong import AndroidBPGenerator
 
@@ -151,24 +151,31 @@ def main():
       truncate_android_bp(android_bp)
       truncated.append(android_bp)
 
-    for installed_file in module.installed_files + module.vintf_fragments:
-      log.debug("  Installed file: %s", installed_file)
-      archived_files = archive.ls(installed_file)
-      log.debug("    Found in archive: %s", archived_files)
+    for file_type, installed_files in module.installed_files.items():
 
-      if not archived_files:
-        raise FileNotFoundError("Missing file from archive", installed_file)
+      # For now we only support target files.
+      if file_type not in (FileType.TARGET_FILE, FileType.VINTF_FRAGMENT):
+        continue
 
-      dest_file = base_dir / installed_file
-      dest_file.parent.mkdir(parents=True, exist_ok=True)
+      for installed_file in installed_files:
+        log.debug("  Installed file: %s (%s)", installed_file, file_type)
+        archived_files = archive.ls(installed_file)
 
-      for archived_file in archived_files:
-        extracted_file = archive.extract(archived_file, "/tmp")
-        if len(extracted_file) != 1:
-          raise RuntimeError("  More than one file found in archive.")
+        if not archived_files:
+          raise FileNotFoundError("Missing file from archive", installed_file)
 
-        log.debug("  Inject prebuilt %s", installed_file)
-        shutil.move(extracted_file[0], dest_file)
+        log.debug("    Found in archive: %s", archived_files)
+
+        dest_file = base_dir / installed_file
+        dest_file.parent.mkdir(parents=True, exist_ok=True)
+
+        for archived_file in archived_files:
+          extracted_file = archive.extract(archived_file, "/tmp")
+          if len(extracted_file) != 1:
+            raise RuntimeError("  More than one file found in archive.")
+
+          log.debug("  Inject prebuilt %s", installed_file)
+          shutil.move(extracted_file[0], dest_file)
 
     log.info("  Appending %s", android_bp)
 

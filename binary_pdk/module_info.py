@@ -137,14 +137,12 @@ class Module:
 
   @property
   def installed_files(self):
-    output = []
+    output = { type_: [] for type_ in FileType }
+
     for file in map(Path, self.data.get("installed", [])):
       file_type = FileType.get(file)
-      if file_type in (FileType.TARGET_FILE, FileType.VINTF_FRAGMENT):
-        # vint manifests must be added into the `vintf_fragments` entry
-        if self.soong_rule == "cc_prebuilt_binary" and file_type == FileType.VINTF_FRAGMENT:
-            continue
-        output.append(str(file.relative_to(file.parents[-5])))
+
+      output[file_type].append(str(file.relative_to(file.parents[-5])))
 
     return output
 
@@ -155,35 +153,28 @@ class Module:
 
     return CLASS_SOONG_MAP[self.class_]
 
-  @property
-  def vintf_fragments(self):
-    output = []
-    for file in map(Path, self.data["installed"]):
-      if FileType.get(file) == FileType.VINTF_FRAGMENT:
-        output.append(str(file.relative_to(file.parents[-5])))
-
-    return output
-
   def to_android_bp(self, stream):
     try:
       module = {**TEMPLATES[self.soong_rule]}
     except KeyError:
       module = {}
 
+    vintf_fragments = self.installed_files[FileType.VINTF_FRAGMENT]
+    target_files = self.installed_files[FileType.TARGET_FILE]
+
     module["name"] = self.data["module_name"]
 
     if self.soong_rule in ("prebuilt_etc", "prebuilt_apex"):
-      module["src"] = self.installed_files[0]
+      module["src"] = target_files[0]
     else:
-      module["srcs"] = self.installed_files
+      module["srcs"] = target_files
 
     # cc_prebuilt_binary may have only one installed file.
-    if self.soong_rule == "cc_prebuilt_binary" and len(self.installed_files) != 1:
-      raise RuntimeError("cc_prebuilt_binary must have only one src file", self.installed_files)
+    if self.soong_rule == "cc_prebuilt_binary" and len(target_files) != 1:
+      raise RuntimeError("cc_prebuilt_binary must have only one src file", target_files)
 
-    if self.soong_rule in ("cc_prebuilt_binary",):
-      if self.vintf_fragments:
-        module["vintf_fragments"] = self.vintf_fragments
+    if vintf_fragments and self.soong_rule in ("cc_prebuilt_binary",):
+        module["vintf_fragments"] = vintf_fragments
 
     if self.soong_rule == "prebuilt_etc":
       installed_file = Path(module["src"])
