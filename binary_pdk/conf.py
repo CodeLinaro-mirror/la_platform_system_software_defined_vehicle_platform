@@ -52,7 +52,18 @@ HOST_MODULES_FILES = [f"SDV_{target_type}_HOST_PACKAGES.txt" for target_type in 
 HOST_SAMPLES_FILES = [f"SDV_{target_type}_HOST_SAMPLES_PACKAGES.txt" for target_type in MODULES]
 
 # List of ignored modules. These are regexes consumed by `is_ignored`.
+# These ignored modules are usually provided as sources. Some of them are also
+# AIDL interfaces.
 IGNORED_MODULES = [
+  # automotive_services/diagnostics/vsidl
+  r"libdiagnostics_api",
+
+  # core_services/package_registry
+  r"android\.sdv\.package_registry.*",
+
+  # core_services/samples/hal_proxy
+  r"libhal_proxy_proto_(cpp|rust)",
+
   # core_services/service_authn
   r"libbinary_layout", # open source
 
