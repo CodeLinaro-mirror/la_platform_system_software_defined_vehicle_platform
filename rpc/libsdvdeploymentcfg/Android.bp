@@ -2,7 +2,7 @@ package {
     default_applicable_licenses: ["sdv_license"],
 }
 
-cc_library_shared {
+cc_library {
     name: "libsdvdeploymentcfg",
     srcs: [
         "libsdvdeploymentcfg.cpp",
