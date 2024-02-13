@@ -13,14 +13,19 @@ genrule_defaults {
     ],
 }
 
+// Used for exporting executables built for the host side
 genrule_defaults {
     name: "sdv@binary_pdk_dist_host",
-    dists: [
-        {
-            targets: [sdv_binary_pdk_target],
-            dir: sdv_binary_pdk_dir + "host/",
-        },
-    ],
+    target: {
+        linux_glibc_x86_64: {
+            dists: [
+                {
+                    targets: [sdv_binary_pdk_target],
+                    dir: sdv_binary_pdk_dir + "host/",
+                },
+            ],
+        }
+    }
 }
 
 // Used by targets distributing something as-is (e.g source code)
