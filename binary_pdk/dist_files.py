@@ -6,6 +6,7 @@ from pathlib import Path
 
 import fnmatch
 import re
+import shutil
 import zipfile
 
 import log
@@ -44,12 +45,44 @@ class DistFiles(ABC):
     self.base = Path(base)
 
   @abstractmethod
-  def ls(self, glob):
+  def ls(self, glob) -> list[str]:
+    """Locate files in the archive.
+    """
     pass
 
   @abstractmethod
-  def extract(self, glob, dest_dir):
+  def extract(self, glob, dest_dir) -> list[str]:
+    """Extract files from the archive.
+    """
     pass
+
+class HostFiles(DistFiles):
+  """
+  Wrapper for the host-side archive collected by `make dist sdv-binary-pdk`.
+  """
+  def __init__(self, host_archive):
+    self.host_archive = host_archive
+
+  def ls(self, glob):
+    return [
+      str(file.relative_to(self.host_archive)) for file in self.host_archive.glob(glob)
+    ]
+
+  def extract(self, glob, dest_dir):
+    files = self.ls(glob)
+    output = []
+
+    dest_dir = Path(dest_dir)
+
+    for file in map(lambda f: self.host_archive / f, files):
+      try:
+        copied_file = shutil.copytree(file, dest_dir / file.name, dirs_exist_ok=True)
+      except NotADirectoryError:
+        copied_file = shutil.copy(file, dest_dir / file.name)
+
+      output.append(copied_file)
+
+    return output
 
 class TargetFiles(DistFiles):
   """Wrapper for Android's generated target-files.zip archive.
