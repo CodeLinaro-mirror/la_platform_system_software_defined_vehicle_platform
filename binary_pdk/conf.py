@@ -23,13 +23,33 @@ SDV_SRC_DIR = Path("system/software_defined_vehicle")
 # Path to the base directory in which SDV **prebuilt** repositories are located
 SDV_BIN_DIR = Path("system/software_defined_vehicle_prebuilt")
 
-# List of files describing modules.
-MODULES_FILES = [
-  "SDV_AUTOMOTIVE_SERVICES_PACKAGES.txt",
-  "SDV_CORE_SERVICES_PACKAGES.txt",
-  "SDV_PLATFORM_PACKAGES.txt",
-  "SDV_TELEMETRY_PACKAGES.txt",
+# Path to where the artifacts of the binary PDK archive are, relative to $DIST_DIR
+SDV_BINARY_PDK_DIR = Path("sdv-binary-pdk")
+
+# Path to where the host artifacts of the binary PDK are
+SDV_BINARY_PDK_HOST_ARCHIVE_DIR = SDV_BINARY_PDK_DIR / "host"
+
+DEVICE_PREBUILT_DIR = Path("device")
+HOST_PREBUILT_DIR = Path("host")
+
+MODULES = [
+  "AUTOMOTIVE_SERVICES",
+  "CORE_SERVICES",
+  "PLATFORM",
+  "TELEMETRY",
 ]
+
+# List of files describing modules for the device.
+DEVICE_MODULES_FILES = [f"SDV_{target_type}_PACKAGES.txt" for target_type in MODULES]
+
+# List of files describing samples for the device.
+DEVICE_SAMPLES_FILES = [f"SDV_{target_type}_SAMPLES_PACKAGES.txt" for target_type in MODULES]
+
+# List of files describing modules for the host.
+HOST_MODULES_FILES = [f"SDV_{target_type}_HOST_PACKAGES.txt" for target_type in MODULES]
+
+# List of files describing samples for the device.
+HOST_SAMPLES_FILES = [f"SDV_{target_type}_HOST_SAMPLES_PACKAGES.txt" for target_type in MODULES]
 
 # List of ignored modules. These are regexes consumed by `is_ignored`.
 IGNORED_MODULES = [
@@ -43,15 +63,4 @@ IGNORED_MODULES = [
 
   # platform/logging
   r"libsdv_log.*" # build from sources
-]
-
-# List of files describing samples.
-SAMPLES_FILES = [
-  "SDV_AUTOMOTIVE_SERVICES_SAMPLES_PACKAGES.txt",
-  "SDV_CORE_SERVICES_SAMPLE_PACKAGES.txt",
-  "SDV_CORE_SERVICES_HOST_PACKAGES.txt",
-  "SDV_PLATFORM_SAMPLE_PACKAGES.txt",
-  "SDV_TELEMETRY_SAMPLE_PACKAGES.txt",
-  "SDV_TELEMETRY_HOST_PACKAGES.txt",
-  "SDV_PLATFORM_SAMPLE_PACKAGES.txt",
 ]
