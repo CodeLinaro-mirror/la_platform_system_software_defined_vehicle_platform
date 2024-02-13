@@ -45,6 +45,13 @@ rust_defaults {
     // the strictest lint sets for lint and clippy
     lints: "android",
     clippy_lints: "android",
+    target: {
+        host: {
+            dylib: {
+                enabled: false,
+            },
+        },
+    },
 }
 
 build = [
