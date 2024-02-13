@@ -3,6 +3,9 @@
 import enum
 import json
 
+from conf import *
+import log
+
 class RuleType(enum.Enum):
   PREBUILT_ETC = "prebuilt_etc"
   PREBUILT_ETC_HOST = "prebuilt_etc_host"
@@ -17,6 +20,41 @@ class RuleType(enum.Enum):
 
   def __repr__(self):
     return f"{__class__.__name__}('{self}')"
+
+class AndroidBP:
+  """Abstraction around Android.bp files, which caches known/previously created
+  files.
+
+  The first time a file gets created, it is truncated and the default copyright
+  header and license rules are applied. The instance is also cached to be
+  re-used later.
+  """
+  _known_files = []
+
+  def __init__(self, path):
+    self.path = path
+
+    if self.path not in AndroidBP._known_files:
+      self.truncate()
+      AndroidBP._known_files.append(self.path)
+
+  def truncate(self):
+    try:
+      self.path.unlink()
+    except FileNotFoundError:
+      pass
+
+    with self.path.open("w") as fd:
+      fd.write(COPYRIGHT_HEADER)
+      bp_generator = AndroidBPGenerator()
+      bp_generator.render(SDV_LICENSE_RULE, fd)
+
+  def __str__(self):
+    return str(self.path)
+
+  def add_module(self, module):
+    with self.path.open("a") as fd:
+      module.to_android_bp(fd)
 
 class AndroidBPGenerator:
   PRIORITY_KEYS = [
