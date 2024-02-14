@@ -35,4 +35,10 @@ std::shared_ptr<T> checkService(::aidl::google::sdv::sd::ServiceFqin fqin) {
     return T::fromBinder(binder);
 }
 
+// TODO(b/324506408): Remove this temporary workaround after gRPC supports creating server
+// from listen_fd that is already created and bound by RpcAgent.
+void registerServiceListeningPort(::aidl::google::sdv::sd::ServiceFqin fqin, int listening_port);
+
+std::string getServerAddress(::aidl::google::sdv::sd::ServiceFqin fqin);
+
 }  // namespace android::sdv::sd
