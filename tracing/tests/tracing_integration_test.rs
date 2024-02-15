@@ -41,7 +41,8 @@ fn get_slice_count(trace_fname: &str, slice_name: &str) -> Result<u32> {
 
     // We write the query into the test folder, it will be cleaned up by the test runner.
     let query_fname = format!("query-{}.sql", rand_suffix());
-    fs::write(&query_fname, query)?;
+    fs::write(&query_fname, query)
+        .context(format!("Failed to write a query into {}", query_fname))?;
     let _query_guard = make_file_deleter(&query_fname);
 
     let output = Command::new("./trace_processor_shell")
@@ -128,7 +129,8 @@ fn rand_suffix() -> String {
 fn stop_and_check_perfetto(perfetto_child: Child) -> Result<()> {
     signal::kill(Pid::from_raw(perfetto_child.id().try_into()?), Signal::SIGTERM)
         .context("Failed to kill Perfetto")?;
-    let perfetto_output = perfetto_child.wait_with_output()?;
+    let perfetto_output =
+        perfetto_child.wait_with_output().context("Failed to wait for Perfetto output")?;
     print_and_check_output("perfetto", &perfetto_output)?;
 
     Ok(())
@@ -139,7 +141,8 @@ fn copy_tracing_cfg_into_perfetto_dir() -> Result<String> {
     // Perfetto can only use configs from `/data/misc/perfetto-configs/`.
     let config_txt_fname =
         format!("/data/misc/perfetto-configs/perfetto_test_cfg-{}.pbtx", rand_suffix());
-    std::fs::copy("perfetto_test_cfg.pbtx", &config_txt_fname)?;
+    std::fs::copy("perfetto_test_cfg.pbtx", &config_txt_fname)
+        .context(format!("Failed to copy perfetto_test_cfg.pbtx into {}", config_txt_fname))?;
     println!("Copied the test Perfetto config to {}", config_txt_fname);
 
     Ok(config_txt_fname)
@@ -161,7 +164,8 @@ fn run_process_and_collect_trace(proc_name: &str, trace_fname: &str) -> Result<F
     let _config_guard = make_file_deleter(&config_txt_fname);
 
     // Tests run in parallel in different processes, so we need to serialize tracing.
-    let lock = named_lock::NamedLock::create("sdv_tracing_integration_test_trace_process")?;
+    let lock = named_lock::NamedLock::create("sdv_tracing_integration_test_trace_process")
+        .context("Failed to create named lock")?;
     let _guard = lock.lock()?;
 
     // Now we start the trace.
@@ -181,7 +185,8 @@ fn run_process_and_collect_trace(proc_name: &str, trace_fname: &str) -> Result<F
         .context(format!("Failed to spawn {}", proc_name))?;
 
     // Wait+check the traceable and Perfetto.
-    let output = traceable_child.wait_with_output()?;
+    let output =
+        traceable_child.wait_with_output().context("Failed to wait for traceable output")?;
     print_and_check_output(proc_name, &output)?;
 
     stop_and_check_perfetto(perfetto_child)?;
