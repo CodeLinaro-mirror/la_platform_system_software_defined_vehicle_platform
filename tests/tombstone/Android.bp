@@ -1,0 +1,30 @@
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+cc_binary {
+    name: "sdv_crashable_for_tests",
+    srcs: ["crashable.cpp"],
+    defaults: [
+        "sdv@cc_defaults",
+    ],
+}
+
+rust_test {
+    name: "sdv_tombstone_collection_tests",
+    srcs: [
+        "tombstone_collection_test.rs",
+    ],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    data_bins: [
+        "sdv_crashable_for_tests",
+    ],
+    compile_multilib: "first",
+    rustlibs: [
+        "libanyhow",
+    ],
+    require_root: true, // need to access /data/tombstones
+}
