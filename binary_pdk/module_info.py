@@ -1,40 +1,60 @@
 # Copyright 2023 Google LLC
 
+import enum
 import json
 
 from pathlib import Path
 
 import soong
 
+from conf import *
 from dist_files import FileType
 
-CLASS_SOONG_MAP = {
-  # We treat rust dylibs as "normal" shared libraries as rust_prebuilt_library
-  # doesn't like installing files to /vendor.
-  "DYLIB_LIBRARIES": "cc_prebuilt_library_shared",
-  "EXECUTABLES": "cc_prebuilt_binary",
-  "SHARED_LIBRARIES": "cc_prebuilt_library_shared",
-  "ETC": "prebuilt_etc",
-}
-
 TEMPLATES = {
-  "cc_prebuilt_binary": {
+  soong.RuleType.CC_PREBUILT_BINARY: {
     "check_elf_files": False,
   },
-  "cc_prebuilt_library_shared": {
+  soong.RuleType.CC_PREBUILT_LIBRARY_SHARED: {
     "check_elf_files": False,
   },
 }
 
-VINTF_FRAGMENTS_DIR = Path("etc/vintf/manifest")
+class Variants(enum.IntFlag):
+  """Strongly typed values for the `supported_variants` of the module-info.json
+  file.
+  """
+  HOST = enum.auto()
+  DEVICE = enum.auto()
 
-def is_target_file(file):
-  # file.parents = ./out/target/product/<product>/<partition>/...
-  # file.parents = ./out/host/linux-x86/...
-  return file.parents[-3].relative_to(file.parents[-2]) == Path("target")
+  @staticmethod
+  def get(types):
+    my_type = Variants(0)
+    if "DEVICE" in types:
+      my_type |= Variants.DEVICE
 
-def is_vintf_fragment(file):
-  return file.parent.relative_to(file.parents[3]) == VINTF_FRAGMENTS_DIR
+    if "HOST" in types:
+      my_type |= Variants.HOST
+
+    return my_type
+
+class Class(enum.Enum):
+  """Strongly typed values for the `class` field of the module-info.json file.
+  """
+  APPS = "APPS"
+  DYLIB_LIBRARIES = "DYLIB_LIBRARIES"
+  ETC = "ETC"
+  EXECUTABLES = "EXECUTABLES"
+  FAKE = "FAKE"
+  HEADER_LIBRARIES = "HEADER_LIBRARIES"
+  JAVA_LIBRARIES = "JAVA_LIBRARIES"
+  NATIVE_TESTS = "NATIVE_TESTS"
+  PACKAGING = "PACKAGING"
+  PROC_MACRO_LIBRARIES = "PROC_MACRO_LIBRARIES"
+  RENDERSCRIPT_BITCODE = "RENDERSCRIPT_BITCODE"
+  RLIB_LIBRARIES = "RLIB_LIBRARIES"
+  ROBOLECTRIC = "ROBOLECTRIC"
+  SHARED_LIBRARIES = "SHARED_LIBRARIES"
+  STATIC_LIBRARIES = "STATIC_LIBRARIES"
 
 class ModuleInfo:
   """A high-level interface for the 'module-info.json' file produced by Soong.
@@ -126,11 +146,15 @@ class Module:
 
   @property
   def partition(self):
-    return self.data["installed"][0].split("/")[4]
+    target_files = self.installed_files[FileType.TARGET_FILE]
+    if target_files:
+      return target_files[0].split("/")[0]
+
+    return None
 
   @property
   def class_(self):
-    return self.data["class"][0]
+    return Class(self.data["class"][0])
 
   @property
   def sdv_module(self):
@@ -147,32 +171,69 @@ class Module:
 
   @property
   def installed_files(self):
-    output = []
+    output = { type_: [] for type_ in FileType }
+
     for file in map(Path, self.data.get("installed", [])):
       file_type = FileType.get(file)
-      if file_type in (FileType.TARGET_FILE, FileType.VINTF_FRAGMENT):
-        # vint manifests must be added into the `vintf_fragments` entry
-        if self.soong_rule == "cc_prebuilt_binary" and file_type == FileType.VINTF_FRAGMENT:
-            continue
-        output.append(str(file.relative_to(file.parents[-5])))
+
+      if file_type == FileType.HOST_FILE:
+        pass
+        if file.name.endswith(".dylib.so"):
+          continue
+        output[file_type].append(file.relative_to(file.parents[-3]))
+      elif file_type in (FileType.TARGET_FILE, FileType.VINTF_FRAGMENT):
+        output[file_type].append(str(file.relative_to(file.parents[-5])))
+      else:
+        raise RuntimeError("Unknown file type", file)
 
     return output
+
+  @property
+  def variants(self):
+    return Variants.get(self.data["supported_variants"])
 
   @property
   def soong_rule(self):
     if self.data["installed"][0].endswith(".apex"):
-      return "prebuilt_apex"
+      return soong.RuleType.PREBUILT_APEX
 
-    return CLASS_SOONG_MAP[self.class_]
+    # We treat rust dylibs as "normal" shared libraries as rust_prebuilt_library
+    # doesn't like installing files to /vendor.
+    if self.class_ in (Class.DYLIB_LIBRARIES, Class.SHARED_LIBRARIES):
+      return soong.RuleType.CC_PREBUILT_LIBRARY_SHARED
 
-  @property
-  def vintf_fragments(self):
-    output = []
-    for file in map(Path, self.data["installed"]):
-      if FileType.get(file) == FileType.VINTF_FRAGMENT:
-        output.append(str(file.relative_to(file.parents[-5])))
+    if self.class_ == Class.EXECUTABLES:
+      return soong.RuleType.CC_PREBUILT_BINARY
 
-    return output
+    if self.class_ == Class.ETC:
+      if self.installed_files[FileType.TARGET_FILE]:
+        file = Path(self.installed_files[FileType.TARGET_FILE][0])
+        file = file.relative_to(file.parents[-2])
+
+        if len(file.parents) == 1:
+          return soong.RuleType.PREBUILT_ROOT
+
+        if file.parents[-2] == Path("etc"):
+          return soong.RuleType.PREBUILT_ETC
+
+        raise RuntimeError("Unsupported")
+
+      elif self.installed_files[FileType.HOST_FILE]:
+        file = Path(self.installed_files[FileType.HOST_FILE][0])
+        file = file.relative_to(file.parents[-2])
+
+        if len(file.parents) == 1:
+          return soong.RuleType.PREBUILT_ROOT_HOST
+
+        if file.parents[-2] == Path("etc"):
+          return soong.RuleType.PREBUILT_ETC_HOST
+
+        raise RuntimeError("Unsupported")
+
+      else:
+        raise KeyError("No valid files found")
+
+    raise RuntimeError("Unsupported class", self.class_)
 
   def to_android_bp(self, stream):
     try:
@@ -180,28 +241,57 @@ class Module:
     except KeyError:
       module = {}
 
+    vintf_fragments = self.installed_files[FileType.VINTF_FRAGMENT]
+    target_files = self.installed_files[FileType.TARGET_FILE]
+    host_files = self.installed_files[FileType.HOST_FILE]
+
     module["name"] = self.data["module_name"]
 
-    if self.soong_rule in ("prebuilt_etc", "prebuilt_apex"):
-      module["src"] = self.installed_files[0]
+    android_module = {}
+    host_module = {}
+
+    if self.soong_rule in (soong.RuleType.PREBUILT_ETC, soong.RuleType.PREBUILT_APEX):
+      module["src"] = str(DEVICE_PREBUILT_DIR / target_files[0])
+
+      if self.soong_rule == soong.RuleType.PREBUILT_ETC:
+        installed_file = Path(module["src"])
+        module["relative_install_path"] = str(
+          # vendor/etc/foo/bar.relative_to(vendor/etc) = foo/bar
+          installed_file.relative_to(installed_file.parents[-4]).parent
+        )
+        module["filename"] = installed_file.name
+
+    elif self.soong_rule in (soong.RuleType.PREBUILT_ETC_HOST, soong.RuleType.PREBUILT_ROOT_HOST):
+      module["src"] = str(HOST_PREBUILT_DIR / host_files[0])
+
     else:
-      module["srcs"] = self.installed_files
+      if target_files:
+        android_module["srcs"] = [
+          str(DEVICE_PREBUILT_DIR / file)
+          for file in target_files
+        ]
+
+      if host_files:
+        host_module["srcs"] = [
+          str(HOST_PREBUILT_DIR / file)
+          for file in host_files
+        ]
 
     # cc_prebuilt_binary may have only one installed file.
-    if self.soong_rule == "cc_prebuilt_binary" and len(self.installed_files) != 1:
-      raise RuntimeError("cc_prebuilt_binary must have only one src file", self.installed_files)
+    if self.soong_rule in (soong.RuleType.CC_PREBUILT_BINARY, soong.RuleType.CC_PREBUILT_LIBRARY_SHARED):
+      module["device_supported"] = len(target_files) > 0
+      module["host_supported"] = len(host_files) > 0
 
-    if self.soong_rule in ("cc_prebuilt_binary",):
-      if self.vintf_fragments:
-        module["vintf_fragments"] = self.vintf_fragments
+      if len(host_files) != 1 and len(target_files) != 1:
+        raise RuntimeError(
+          f"{soong.RuleType.CC_PREBUILT_BINARY} must have only one src file", target_files
+        )
 
-    if self.soong_rule == "prebuilt_etc":
-      installed_file = Path(module["src"])
-      module["relative_install_path"] = str(
-        # vendor/etc/foo/bar.relative_to(vendor/etc) = foo/bar
-        installed_file.relative_to(installed_file.parents[-3]).parent
-      )
-      module["filename"] = installed_file.name
+    if vintf_fragments and self.soong_rule in (soong.RuleType.CC_PREBUILT_BINARY,):
+        module["vintf_fragments"] = [
+          str(DEVICE_PREBUILT_DIR / file)
+          for file in vintf_fragments
+        ]
 
     # Partition to install the module
     if self.partition == "product":
@@ -217,21 +307,38 @@ class Module:
     #   * Vendor variants will get a <lib name>.vendor.so
     # Use the `stem` parameter to enforce the original filename, regardless of
     # how the Soong module is named.
-    if self.soong_rule == "cc_prebuilt_library_shared":
-      module["stem"] = Path(module["srcs"][0]).stem
+    if self.soong_rule == soong.RuleType.CC_PREBUILT_LIBRARY_SHARED:
+      android_module["stem"] = Path(android_module["srcs"][0]).stem
 
     # Force all the runtime dependencies to be installed
     required = [
       dep
       for dep in self.data.get("dependencies", [])
       # Ignore all the static dependencies
-      if dep not in self.data["static_libs"] and
+      if dep not in self.data.get("static_libs", []) and
       # and also Rust rlib and modules marked as static libraries --
       # this covers the whole_static_library case too.
-      self.parent.get_module(dep).class_ not in ("RLIB_LIBRARIES", "STATIC_LIBRARIES")
+      self.parent.get_module(dep).class_ not in (Class.RLIB_LIBRARIES, Class.STATIC_LIBRARIES)
     ]
 
     if required:
       module["required"] = required
 
+    if android_module:
+      if not host_module:
+        module.update(**android_module)
+      else:
+        module["target"] = {}
+        module["target"]["android"] = android_module
+
+    if host_module:
+      if not android_module:
+        module.update(**host_module)
+      else:
+        if "target" not in module:
+          module["target"] = {}
+        module["target"]["host"] = host_module
+
+    #print(self.soong_rule)
+    #print(module)
     self.bp_generator.get_android_bp({self.soong_rule: module}, stream)

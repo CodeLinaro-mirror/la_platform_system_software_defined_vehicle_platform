@@ -1,0 +1,77 @@
+# Copyright 2024 Google LLC
+
+import datetime
+
+from pathlib import Path
+
+# Copyright header to be injected in the generated Android.bp files
+COPYRIGHT_HEADER = f"""// Copyright(C) {datetime.date.today().year} Google LLC.
+// This file is auto-generated do not manually modify.
+
+"""
+
+# Soong's license rule for the generated Android.bp files
+SDV_LICENSE_RULE = {
+  "package": {
+    "default_applicable_licenses": ["sdv_license"]
+  }
+}
+
+# Path to the base directory in which SDV source repositories are located
+SDV_SRC_DIR = Path("system/software_defined_vehicle")
+
+# Path to the base directory in which SDV **prebuilt** repositories are located
+SDV_BIN_DIR = Path("system/software_defined_vehicle_prebuilt")
+
+# Path to where the artifacts of the binary PDK archive are, relative to $DIST_DIR
+SDV_BINARY_PDK_DIR = Path("sdv-binary-pdk")
+
+# Path to where the host artifacts of the binary PDK are
+SDV_BINARY_PDK_HOST_ARCHIVE_DIR = SDV_BINARY_PDK_DIR / "host"
+
+DEVICE_PREBUILT_DIR = Path("device")
+HOST_PREBUILT_DIR = Path("host")
+
+MODULES = [
+  "AUTOMOTIVE_SERVICES",
+  "CORE_SERVICES",
+  "PLATFORM",
+  "TELEMETRY",
+]
+
+# List of files describing modules for the device.
+DEVICE_MODULES_FILES = [f"SDV_{target_type}_PACKAGES.txt" for target_type in MODULES]
+
+# List of files describing samples for the device.
+DEVICE_SAMPLES_FILES = [f"SDV_{target_type}_SAMPLES_PACKAGES.txt" for target_type in MODULES]
+
+# List of files describing modules for the host.
+HOST_MODULES_FILES = [f"SDV_{target_type}_HOST_PACKAGES.txt" for target_type in MODULES]
+
+# List of files describing samples for the device.
+HOST_SAMPLES_FILES = [f"SDV_{target_type}_HOST_SAMPLES_PACKAGES.txt" for target_type in MODULES]
+
+# List of ignored modules. These are regexes consumed by `is_ignored`.
+# These ignored modules are usually provided as sources. Some of them are also
+# AIDL interfaces.
+IGNORED_MODULES = [
+  # automotive_services/diagnostics/vsidl
+  r"libdiagnostics_api",
+
+  # core_services/package_registry
+  r"android\.sdv\.package_registry.*",
+
+  # core_services/samples/hal_proxy
+  r"libhal_proxy_proto_(cpp|rust)",
+
+  # core_services/service_authn
+  r"libbinary_layout", # open source
+
+  # core_service/some_ip
+  r"google\.sdv\.someip.*", # SOME/IP AIDLs are available
+  r"sdv_someip_stack_agent", # build from sources
+  r"vsomeip_config\.json", # build from sources
+
+  # platform/logging
+  r"libsdv_log.*" # build from sources
+]
