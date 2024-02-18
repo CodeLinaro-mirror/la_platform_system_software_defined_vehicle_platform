@@ -1,0 +1,19 @@
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+python_binary_host {
+  name: "binary_pdk_collector",
+  srcs: ["*.py"],
+  main: "update_binary_pdk.py",
+  version: {
+      py3: {
+          embedded_launcher: true,
+      },
+  },
+  dists: [
+    {
+        targets: ["sdv-binary-pdk"],
+    }
+  ],
+}
