@@ -62,12 +62,12 @@ IGNORED_MODULES = [
   r"android\.sdv\.package_registry.*",
 
   # core_services/samples/hal_proxy
-  r"libhal_proxy_proto_(cpp|rust)",
+  r"libvhal_proxy_proto_(cpp|rust)", # VHAL proxy demo, build from sources
 
   # core_services/service_authn
   r"libbinary_layout", # open source
 
-  # core_service/some_ip
+  # core_services/some_ip
   r"google\.sdv\.someip.*", # SOME/IP AIDLs are available
   r"sdv_someip_stack_agent", # build from sources
   r"vsomeip_config\.json", # build from sources
