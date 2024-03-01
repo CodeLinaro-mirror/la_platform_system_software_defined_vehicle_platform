@@ -61,6 +61,12 @@ IGNORED_MODULES = [
   # core_services/package_registry
   r"android\.sdv\.package_registry.*",
 
+  # core_services/rpc_agent
+  r"google\.sdv\.rpc-aidl.*", # RPC agent interfaces
+
+  # core_services/service_discovery
+  r"google\.sdv\.sd-aidl.*", # SD public interfaces
+
   # core_services/samples/hal_proxy
   r"libvhal_proxy_proto_(cpp|rust)", # VHAL proxy demo, build from sources
 
