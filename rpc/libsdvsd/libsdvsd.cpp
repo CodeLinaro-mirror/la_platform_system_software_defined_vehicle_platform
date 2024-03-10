@@ -14,12 +14,12 @@
 
 namespace android::sdv::sd {
 
-using ::aidl::google::sdv::sd::GenericMetadata;
 using ::aidl::google::sdv::sd::IIdentityManager;
-using ::aidl::google::sdv::sd::RegistrationToken;
 using ::aidl::google::sdv::sd::ServiceDefinition;
-using ::aidl::google::sdv::sd::ServiceFqin;
-using ::aidl::google::sdv::sd::ServiceIdentity;
+using ::aidl::google::sdv::sd_common::GenericMetadata;
+using ::aidl::google::sdv::sd_common::RegistrationToken;
+using ::aidl::google::sdv::sd_common::ServiceFqin;
+using ::aidl::google::sdv::sd_common::ServiceIdentity;
 using ::ndk::SpAIBinder;
 
 ServiceIdentity::PublicKey gPublicKey;
@@ -85,12 +85,13 @@ ServiceIdentity findService(ServiceFqin fqin) {
     return services[0].identity;
 }
 
-void registerServiceListeningPort(::aidl::google::sdv::sd::ServiceFqin fqin, int listeningPort) {
+void registerServiceListeningPort(::aidl::google::sdv::sd_common::ServiceFqin fqin,
+                                  int listeningPort) {
     const auto token = sdv::sd::registerService(fqin);
     ASDV_registerServiceListeningPort(listeningPort, rpc::toNdk(token).get());
 }
 
-std::string getServerAddress(::aidl::google::sdv::sd::ServiceFqin fqin) {
+std::string getServerAddress(::aidl::google::sdv::sd_common::ServiceFqin fqin) {
     const auto serviceIdentity = findService(fqin);
     // Need to reserve the address string because it is passed as a const char* via a
     // C-interface and copied to in libsdvrpc.

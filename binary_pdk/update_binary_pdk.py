@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright 2023 Google LLC
+
 
 from argparse import ArgumentParser
 from pathlib import Path

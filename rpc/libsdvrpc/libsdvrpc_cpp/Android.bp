@@ -12,6 +12,7 @@ cc_library_static {
     ],
     shared_libs: [
         "google.sdv.rpc-aidl-V1-ndk",
+        "google.sdv.sd_common-aidl-V1-ndk",
         "google.sdv.sd-aidl-V1-ndk",
         "libbase",
         "libsdvrpc_unstable",
