@@ -8,12 +8,12 @@
 #include <android-base/thread_annotations.h>
 #include <android/binder_libbinder.h>
 #include <binder/IServiceManager.h>
-#include <google/sdv/sd/RegistrationToken.h>
+#include <google/sdv/sd_common/RegistrationToken.h>
 #include <libsdvrpc/sd.h>
 
 namespace android {
 
-std::ostream& operator<<(std::ostream& out, const ::google::sdv::sd::ServiceFqin& fqin) {
+std::ostream& operator<<(std::ostream& out, const ::google::sdv::sd_common::ServiceFqin& fqin) {
     return out << fqin.vm_name << ':' << fqin.package_name << '.' << fqin.service_name << '/'
                << fqin.instance_name;
 }

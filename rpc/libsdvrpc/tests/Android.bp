@@ -37,6 +37,7 @@ cc_test {
         "libsdvrpc_test.cpp",
     ],
     static_libs: [
+        "google.sdv.sd_common-aidl-V1-ndk",
         "google.sdv.sd-aidl-V1-ndk",
         "google.sdv.rpc-aidl-V1-ndk",
         "libsdvrpc_test-aidl-ndk",

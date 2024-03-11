@@ -13,6 +13,7 @@ cc_defaults {
     ],
     shared_libs: [
         "google.sdv.rpc-aidl-V1-cpp",
+        "google.sdv.sd_common-aidl-V1-cpp",
         "google.sdv.sd-aidl-V1-cpp",
         "libbase",
         "libbinder",

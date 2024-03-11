@@ -24,12 +24,12 @@ namespace android::sdv::rpc::test {
 using namespace std::chrono_literals;
 using ::aidl::IRpcTest;
 using ::aidl::IRpcTestDefault;
-using ::aidl::google::sdv::sd::GenericMetadata;
 using ::aidl::google::sdv::sd::IIdentityManager;
-using ::aidl::google::sdv::sd::RegistrationToken;
 using ::aidl::google::sdv::sd::ServiceDefinition;
-using ::aidl::google::sdv::sd::ServiceFqin;
-using ::aidl::google::sdv::sd::ServiceIdentity;
+using ::aidl::google::sdv::sd_common::GenericMetadata;
+using ::aidl::google::sdv::sd_common::RegistrationToken;
+using ::aidl::google::sdv::sd_common::ServiceFqin;
+using ::aidl::google::sdv::sd_common::ServiceIdentity;
 using ::ndk::ScopedAStatus;
 using ::ndk::SpAIBinder;
 

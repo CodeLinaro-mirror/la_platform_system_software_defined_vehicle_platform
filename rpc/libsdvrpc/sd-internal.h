@@ -4,12 +4,12 @@
 
 #include <google/sdv/rpc/IRpcAgent.h>
 
-struct ASDV_RegistrationToken : ::google::sdv::sd::RegistrationToken {};
-struct ASDV_ServiceIdentity : ::google::sdv::sd::ServiceIdentity {};
+struct ASDV_RegistrationToken : ::google::sdv::sd_common::RegistrationToken {};
+struct ASDV_ServiceIdentity : ::google::sdv::sd_common::ServiceIdentity {};
 
 namespace android {
 
-std::ostream& operator<<(std::ostream& out, const ::google::sdv::sd::ServiceFqin& fqin);
+std::ostream& operator<<(std::ostream& out, const ::google::sdv::sd_common::ServiceFqin& fqin);
 
 namespace sdv::sd {
 

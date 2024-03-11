@@ -25,7 +25,7 @@
 #include <thread>
 
 struct ASDV_Server {
-    google::sdv::sd::ServiceFqin fqin;
+    google::sdv::sd_common::ServiceFqin fqin;
     android::sp<android::RpcServer> rpcServer;
 };
 
@@ -140,7 +140,7 @@ public:
 #endif
 
 extern "C" AIBinder* ASDV_checkService(const ASDV_ServiceIdentity* ndkIdentity) {
-    google::sdv::sd::ServiceIdentity identity = *ndkIdentity;
+    google::sdv::sd_common::ServiceIdentity identity = *ndkIdentity;
     LOG(VERBOSE) << "Looking up service " << identity.fqin << "...";
 
 #if ENABLE_RPC_TRANSPORT_SDV
@@ -180,7 +180,7 @@ extern "C" void ASDV_registerServiceListeningPort(int listening_port,
 
 extern "C" void ASDV_getServerAddress(const char* _Nonnull address,
                                       const ASDV_ServiceIdentity* ndkIdentity) {
-    google::sdv::sd::ServiceIdentity identity = *ndkIdentity;
+    google::sdv::sd_common::ServiceIdentity identity = *ndkIdentity;
     LOG(VERBOSE) << "Getting server address for service " << identity.fqin << "...";
 
     std::string _aidl_return;

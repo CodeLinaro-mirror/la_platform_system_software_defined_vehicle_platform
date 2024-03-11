@@ -4,24 +4,25 @@
 
 #pragma once
 
-#include <aidl/google/sdv/sd/RegistrationToken.h>
-#include <aidl/google/sdv/sd/ServiceIdentity.h>
+#include <aidl/google/sdv/sd_common/RegistrationToken.h>
+#include <aidl/google/sdv/sd_common/ServiceIdentity.h>
 #include <libsdvrpc/libsdvrpc.h>
 
 namespace android::sdv::rpc {
 
 std::unique_ptr<ASDV_ServiceIdentity, decltype(&ASDV_ServiceIdentity_destroy)> toNdk(
-        const ::aidl::google::sdv::sd::ServiceIdentity& aidlIdentity);
+        const ::aidl::google::sdv::sd_common::ServiceIdentity& aidlIdentity);
 
 std::unique_ptr<ASDV_RegistrationToken, decltype(&ASDV_RegistrationToken_destroy)> toNdk(
-        const ::aidl::google::sdv::sd::RegistrationToken& aidlToken);
+        const ::aidl::google::sdv::sd_common::RegistrationToken& aidlToken);
 
 class Server {
 public:
     ~Server();
 
-    static std::unique_ptr<Server> add(ndk::SpAIBinder binder,
-                                       const ::aidl::google::sdv::sd::RegistrationToken& aidlToken);
+    static std::unique_ptr<Server> add(
+            ndk::SpAIBinder binder,
+            const ::aidl::google::sdv::sd_common::RegistrationToken& aidlToken);
 
 private:
     ASDV_Server* mHandle;
