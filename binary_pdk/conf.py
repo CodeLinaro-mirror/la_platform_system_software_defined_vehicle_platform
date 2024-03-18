@@ -73,13 +73,34 @@ IGNORED_MODULES = [
   # core_services/service_authn
   r"libbinary_layout", # open source
 
+  # core_services/service_discovery - service discovery AIDLs
+  r"google\.sdv\.sd_common-aidl.*",
+  r"google\.sdv\.sd-aidl.*",
+
+  # core_services/data_tunnel
+  r"libsdv_dt_rust.*", # build from sources
+
   # core_services/some_ip
   r"google\.sdv\.someip.*", # SOME/IP AIDLs are available
   r"sdv_someip_stack_agent", # build from sources
   r"vsomeip_config\.json", # build from sources
 
+  # core_services/vsidl
+  r"libvsidl_syntax",
+  r"libsdvmiddleware_rpc",
+  r"libsdv_config_provider",
+  r"libsdvmiddleware_rpc_grpc_cpp_transport",
+  r"libsdvmiddleware_rpc_grpc_proto",
+  r"libsdvmiddleware_rpc_grpc_transport",
+  r"libsdv_middleware_pubsub",
+  r"libvsidl_syntax_cpp",
+  r"libsdvmiddleware_common",
+
   # platform/logging
-  r"libsdv_log.*" # build from sources
+  r"libsdv_log.*", # build from sources
+
+  # platform/tracing
+  r"libsdv_tracing_(cpp|rust).*",
 ]
 
 # Extra configurations per module. The values defined here will appear in the
