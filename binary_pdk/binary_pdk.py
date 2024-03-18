@@ -116,6 +116,12 @@ def main(args):
       log.debug("NOT Updating module %s: ignored", module.name)
       continue
 
+    # Drop the mutated modules in case their base modules are required too
+    if module.is_mutation:
+      if module.base_module in required_modules:
+        log.debug("NOT Updating module: %s: mutation", module.name)
+        continue
+
     log.debug("Updating module %s (%s)", module.name, module.variants)
 
     for file_type, installed_files in module.installed_files.items():

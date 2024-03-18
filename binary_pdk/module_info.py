@@ -19,6 +19,24 @@ SOONG_RULES_TEMPLATES = {
   },
 }
 
+class Mutations(enum.Enum):
+  """List of mutations that Soong can perform.
+
+  A mutation in Soong is mostly controlled by the <mutation>_available: true
+  variable. For instance, if a target is available "vendor_available: true",
+  then a mutated <target>.vendor will be automatically created by Soong.
+  """
+  PRODUCT = "product"
+  RAMDISK = "ramdisk"
+  RECOVERY = "recovery"
+  VENDOR = "vendor"
+  VENDOR_RAMDISK = "vendor_ramdisk"
+
+  def get_name(self, module_name):
+    """Return the name of the mutated module.
+    """
+    return f"{module_name}.{self.value.lower()}"
+
 class Variants(enum.IntFlag):
   """Strongly typed values for the `supported_variants` of the module-info.json
   file.
@@ -193,6 +211,45 @@ class Module:
     return Variants.get(self.data["supported_variants"])
 
   @property
+  def mutations(self):
+    """Return a list of mutations that the module has.
+    """
+    output = []
+    for mutation in Mutations:
+      try:
+        self.parent.assert_module(mutation.get_name(self.name))
+        output.append(mutation)
+      except ValueError:
+        pass
+
+    return output
+
+  @property
+  def is_mutation(self):
+    """Check whether or not the module is a mutation.
+
+    This is a poor's man implementation that relies on the fact that, usually,
+    mutations modules ends in .<mutation name>. If someone, for instance,
+    creates a module named "foo.vendor", this function will return true for the
+    actual base module, even though the actual "vendor" mutation of such a module
+    would be "foo.vendor.vendor".
+    """
+    for mutation in Mutations:
+      if self.name.endswith(f".{mutation.value.lower()}"):
+        return True
+
+    return False
+
+  @property
+  def base_module(self):
+    base_module = f"{self.name}"
+
+    for mutation in Mutations:
+      base_module = base_module.replace(f".{mutation.value.lower()}", "")
+
+    return base_module
+
+  @property
   def soong_rule(self):
     if self.data["installed"][0].endswith(".apex"):
       return soong.RuleType.PREBUILT_APEX
@@ -298,7 +355,9 @@ class Module:
           for file in vintf_fragments
         ]
 
-    # Partition to install the module
+    for mutation in self.mutations:
+      module[f"{mutation.value.lower()}_available"] = True
+
     if self.partition == "product":
       module["product_specific"] = True
     elif self.partition == "system_ext":
