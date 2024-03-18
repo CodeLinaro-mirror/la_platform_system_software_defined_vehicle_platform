@@ -241,9 +241,14 @@ class Module:
     except KeyError:
       module = {}
 
-    vintf_fragments = self.installed_files[FileType.VINTF_FRAGMENT]
-    target_files = self.installed_files[FileType.TARGET_FILE]
-    host_files = self.installed_files[FileType.HOST_FILE]
+    try:
+      module.update(SDV_MODULES_TEMPLATES[self.name])
+    except KeyError:
+      pass
+
+    vintf_fragments = sorted(self.installed_files[FileType.VINTF_FRAGMENT])
+    target_files = sorted(self.installed_files[FileType.TARGET_FILE])
+    host_files = sorted(self.installed_files[FileType.HOST_FILE])
 
     module["name"] = self.data["module_name"]
 
@@ -322,7 +327,7 @@ class Module:
     ]
 
     if required:
-      module["required"] = required
+      module["required"] = sorted(required)
 
     if android_module:
       if not host_module:
