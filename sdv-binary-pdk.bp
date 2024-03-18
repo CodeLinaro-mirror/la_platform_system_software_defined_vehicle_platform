@@ -66,3 +66,12 @@ genrule {
     ],
     out: ["platform_samples.zip"],
 }
+
+genrule {
+    name: "platform_tracing-dist",
+    defaults: ["sdv@binary_pdk_dist"],
+    srcs: [
+        "tracing/**/*",
+    ],
+    out: ["platform_tracing.zip"],
+}
