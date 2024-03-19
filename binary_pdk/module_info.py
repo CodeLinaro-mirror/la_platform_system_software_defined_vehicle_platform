@@ -10,7 +10,7 @@ import soong
 from conf import *
 from dist_files import FileType
 
-TEMPLATES = {
+SOONG_RULES_TEMPLATES = {
   soong.RuleType.CC_PREBUILT_BINARY: {
     "check_elf_files": False,
   },
@@ -237,7 +237,7 @@ class Module:
 
   def to_android_bp(self, stream):
     try:
-      module = {**TEMPLATES[self.soong_rule]}
+      module = {**SOONG_RULES_TEMPLATES[self.soong_rule]}
     except KeyError:
       module = {}
 
