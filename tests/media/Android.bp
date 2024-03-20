@@ -1,0 +1,16 @@
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+// Basic tests that check if the media drivers loaded and initialized required devices.
+rust_test {
+    name: "sdv_media_device_nodes_test",
+    srcs: ["src/device_nodes_test.rs"],
+    rustlibs: [
+        "libregex",
+    ],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+}
