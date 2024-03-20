@@ -1,0 +1,19 @@
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+// Simple wav file playback test that verifies ALSA APIs using tinyplay2.
+// Needs tinyplay2 to be installed in the system.
+rust_test {
+    name: "sdv_media_audio_playback_test",
+    srcs: ["src/sdv_media_audio_playback_test.rs"],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    data: [
+        "res/ring_sound.wav",
+    ],
+    // Root required for tinyplay2 to get exclusive access to /dev/snd/pcmC0D0p
+    require_root: true,
+}
