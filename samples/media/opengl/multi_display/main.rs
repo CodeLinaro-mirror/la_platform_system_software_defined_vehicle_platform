@@ -16,6 +16,8 @@ use drm::Device as BasicDevice;
 use gbm::{BufferObjectFlags, Format};
 use log::{debug, info, trace, warn};
 
+mod gl;
+
 struct Resolution {
     pub width: u16,
     pub height: u16,
@@ -51,33 +53,47 @@ struct Framebuffer {
     // to prevent freeing while it's used by the framebuffer.
     // Field order matters here. Fields are dropped in definition order,
     // _gbm_bo needs to be dropped after drm framebuffer handle.
-    _gbm_bo: gbm::BufferObject<()>,
-    // TODO: b/324223841 - add GL framebuffer handle
+    // Rc, because it's shared between `drm` and `egl` framebuffers.
+    _gbm_bo: Rc<gbm::BufferObject<()>>,
+    egl_fb: gl::Framebuffer,
 }
 
 impl Framebuffer {
-    pub fn new(device: Rc<gbm::Device<Card>>, resolution: &Resolution) -> Result<Self> {
-        let gbm_bo = device
-            .create_buffer_object::<()>(
-                resolution.width.into(),
-                resolution.height.into(),
-                Format::Argb8888,
-                BufferObjectFlags::SCANOUT | BufferObjectFlags::RENDERING,
-            )
-            .context("failed to create gbm bo")?;
+    pub fn new(
+        device: Rc<gbm::Device<Card>>,
+        egl_display: &gl::Display,
+        resolution: &Resolution,
+    ) -> Result<Self> {
+        // Rc, because it's reused between DRM and GL
+        let gbm_bo = Rc::new(
+            device
+                .create_buffer_object::<()>(
+                    resolution.width.into(),
+                    resolution.height.into(),
+                    Format::Argb8888,
+                    BufferObjectFlags::SCANOUT | BufferObjectFlags::RENDERING,
+                )
+                .context("failed to create gbm bo")?,
+        );
 
         // depth and bpp arguments to drmModeAdd
         const FRAMEBUFFER_BIT_DEPTH: u8 = 32;
         const FRAMEBUFFER_BITS_PER_PIXEL: u8 = 32;
         let drm_fb = device
             .add_framebuffer(
-                &gbm_bo,
+                gbm_bo.as_ref(),
                 FRAMEBUFFER_BIT_DEPTH.into(),
                 FRAMEBUFFER_BITS_PER_PIXEL.into(),
             )
             .context("failed to add framebuffer")?;
 
-        Ok(Self { device, drm_fb, _gbm_bo: gbm_bo })
+        let egl_fb = egl_display.create_framebuffer(gbm_bo.clone())?;
+
+        Ok(Self { device, drm_fb, _gbm_bo: gbm_bo, egl_fb })
+    }
+
+    pub fn bind_for_gl(&self) -> Result<()> {
+        self.egl_fb.bind()
     }
 }
 
@@ -101,11 +117,21 @@ struct Swapchain {
 impl Swapchain {
     /// Create a new swapchain backed by buffers of given `resolution`,
     /// allocated with `gbm`.
-    pub fn new(device: Rc<gbm::Device<Card>>, resolution: &Resolution) -> Result<Self> {
-        let framebuffers =
-            [Framebuffer::new(device.clone(), resolution)?, Framebuffer::new(device, resolution)?];
+    pub fn new(
+        device: Rc<gbm::Device<Card>>,
+        egl_display: &gl::Display,
+        resolution: &Resolution,
+    ) -> Result<Self> {
+        let framebuffers = [
+            Framebuffer::new(device.clone(), egl_display, resolution)?,
+            Framebuffer::new(device, egl_display, resolution)?,
+        ];
 
         Ok(Self { framebuffers, back_idx: 0 })
+    }
+
+    pub fn back_buffer(&self) -> &Framebuffer {
+        &self.framebuffers[self.back_idx]
     }
 
     /// Swap back/front buffers, return the new front framebuffer that should be
@@ -221,6 +247,7 @@ fn get_primary_plane_for_crtc(
 impl Display {
     fn new(
         device: Rc<gbm::Device<Card>>,
+        egl_display: &gl::Display,
         resources: &ResourceHandles,
         primary_planes: &[plane::Info],
         connector: connector::Handle,
@@ -246,8 +273,8 @@ impl Display {
             .context("connector has no preferred mode")?;
 
         let resolution = Resolution { width: video_mode.size().0, height: video_mode.size().1 };
-        let swapchain =
-            Swapchain::new(device, &resolution).context("failed to create swapchain")?;
+        let swapchain = Swapchain::new(device, egl_display, &resolution)
+            .context("failed to create swapchain")?;
 
         Ok(Self {
             connector,
@@ -330,6 +357,11 @@ impl Display {
         Ok(())
     }
 
+    /// Bind the OpenGL back buffer of this display for rendering.
+    pub fn bind_for_gl(&self) -> Result<()> {
+        self.swapchain.back_buffer().bind_for_gl()
+    }
+
     /// Swap back/front buffers for this display. Update `req` to also display
     /// contents of the old back buffer on the screen.
     pub fn page_flip(&mut self, req: &mut AtomicModeReq) -> Result<()> {
@@ -404,11 +436,14 @@ impl RenderContext {
             })
             .collect();
 
+        let gl_display = gl::Display::initialize_default()?;
+
         // Initialize all displays and set video mode for each.
         let mut displays = HashMap::new();
         let mut req = AtomicModeReq::new();
         for &connector in &connected_connectors {
-            let mut display = Display::new(device.clone(), &resources, &primary_planes, connector)?;
+            let mut display =
+                Display::new(device.clone(), &gl_display, &resources, &primary_planes, connector)?;
             display.modeset(device.as_ref(), &mut req)?;
             displays.insert(display.crtc, display);
         }
@@ -455,18 +490,38 @@ impl RenderContext {
     }
 }
 
+fn draw_frame(display_id: u32, frame_idx: i32) {
+    let intensity = (frame_idx % 120 - 60).abs() as f32 / 60.0f32;
+    let rgb = match display_id % 3 {
+        0 => (intensity, 0.0f32, 0.0f32),
+        1 => (0.0f32, intensity, 0.0f32),
+        2 => (0.0f32, 0.0f32, intensity),
+        _ => unreachable!(),
+    };
+    // SAFETY: glClearColor/glClear/glFlush do not have preconditions.
+    unsafe {
+        gl_bindgen::glClearColor(rgb.0, rgb.1, rgb.2, 0.5f32);
+        gl_bindgen::glClear(gl_bindgen::GL_COLOR_BUFFER_BIT);
+        gl_bindgen::glFlush();
+    }
+}
+
 fn main() -> Result<()> {
     let mut render_context = RenderContext::new()?;
 
     info!("enter render loop");
-    for _ in 1.. {
+    for i in 1.. {
         // Render a frame on each display that reports being ready for rendering.
         let ready_crtcs = render_context.wait_for_page_flip()?;
         let mut req = AtomicModeReq::new();
         for crtc in ready_crtcs {
             let display = render_context.displays.get_mut(&crtc).context("uenxpected crtc")?;
+            display.bind_for_gl()?;
+            draw_frame(crtc.into(), i);
             display.page_flip(&mut req)?;
         }
+        // SAFETY: glFinish does not have preconditions.
+        unsafe { gl_bindgen::glFinish() };
         render_context
             .device
             .atomic_commit(AtomicCommitFlags::PAGE_FLIP_EVENT, req)
