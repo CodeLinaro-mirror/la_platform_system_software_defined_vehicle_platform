@@ -3,7 +3,11 @@
 //! Sample that shows how to render to multiple displays on SDV Media,
 //! using DRM/GBM/OpenGL APIs.
 
-use std::{collections::HashMap, rc::Rc};
+use std::{
+    collections::HashMap,
+    rc::Rc,
+    time::{Duration, Instant},
+};
 
 use anyhow::{Context, Result};
 use drm::control::{
@@ -17,6 +21,30 @@ use gbm::{BufferObjectFlags, Format};
 use log::{debug, info, trace, warn};
 
 mod gl;
+
+struct FpsCounter {
+    start: Instant,
+    frames: usize,
+}
+
+impl FpsCounter {
+    fn new() -> Self {
+        Self { start: Instant::now(), frames: 0 }
+    }
+
+    fn reset(&mut self) {
+        *self = Self::new();
+    }
+
+    fn mark_frame(&mut self) {
+        self.frames += 1;
+    }
+
+    fn current_fps(&self) -> f32 {
+        let time_delta = Instant::now() - self.start;
+        self.frames as f32 / time_delta.as_secs_f32()
+    }
+}
 
 struct Resolution {
     pub width: u16,
@@ -508,6 +536,9 @@ fn draw_frame(display_id: u32, frame_idx: i32) {
 
 fn main() -> Result<()> {
     let mut render_context = RenderContext::new()?;
+    let mut fps_counters = HashMap::new();
+    let mut last_fps_print = Instant::now();
+    let fps_print_interval = Duration::from_secs(3);
 
     info!("enter render loop");
     for i in 1.. {
@@ -519,6 +550,8 @@ fn main() -> Result<()> {
             display.bind_for_gl()?;
             draw_frame(crtc.into(), i);
             display.page_flip(&mut req)?;
+
+            fps_counters.entry(display.crtc).or_insert_with(FpsCounter::new).mark_frame();
         }
         // SAFETY: glFinish does not have preconditions.
         unsafe { gl_bindgen::glFinish() };
@@ -526,6 +559,18 @@ fn main() -> Result<()> {
             .device
             .atomic_commit(AtomicCommitFlags::PAGE_FLIP_EVENT, req)
             .context("failed to page flip")?;
+
+        // Print estimated FPS from time to time.
+        let now = Instant::now();
+        if now.duration_since(last_fps_print) > fps_print_interval {
+            let mut fps = Vec::new();
+            for (crtc, counter) in fps_counters.iter_mut() {
+                fps.push(format!("{:?}: {}", crtc, counter.current_fps()));
+                counter.reset();
+            }
+            info!("FPS: {:?}", fps);
+            last_fps_print = now;
+        }
     }
 
     Ok(())
