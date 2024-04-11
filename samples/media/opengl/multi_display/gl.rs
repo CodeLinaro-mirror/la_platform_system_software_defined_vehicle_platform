@@ -329,7 +329,8 @@ impl FramebufferHandle {
             )
         })?;
 
-        // SAFETY: TODO
+        // SAFETY:
+        // * GL_FRAMEBUFFER is a valid argument to glCheckFramebufferStatus.
         let status = unsafe { gl_bindgen::glCheckFramebufferStatus(gl_bindgen::GL_FRAMEBUFFER) };
         if status != gl_bindgen::GL_FRAMEBUFFER_COMPLETE {
             bail!("{}", gl_error_string("glCheckFramebufferStatus"));
@@ -339,7 +340,9 @@ impl FramebufferHandle {
     }
 
     fn bind(&self) -> Result<()> {
-        // SAFETY: TODO
+        // SAFETY:
+        // * GL_FRAMEBUFFER is a valid [target] for glBindFramebuffer.
+        // * [self.framebuffer] was validated by [FramebufferHandle::new].
         call_and_check("glBindFramebuffer", || unsafe {
             gl_bindgen::glBindFramebuffer(gl_bindgen::GL_FRAMEBUFFER, self.framebuffer)
         })?;
