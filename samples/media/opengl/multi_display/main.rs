@@ -1,0 +1,577 @@
+// Copyright 2024 Google LLC
+
+//! Sample that shows how to render to multiple displays on SDV Media,
+//! using DRM/GBM/OpenGL APIs.
+
+use std::{
+    collections::HashMap,
+    rc::Rc,
+    time::{Duration, Instant},
+};
+
+use anyhow::{Context, Result};
+use drm::control::{
+    atomic::AtomicModeReq,
+    connector::{self, State},
+    crtc, framebuffer, plane, property, AtomicCommitFlags, Device as ControlDevice, Mode,
+    ModeTypeFlags, PlaneType, ResourceHandle, ResourceHandles,
+};
+use drm::Device as BasicDevice;
+use gbm::{BufferObjectFlags, Format};
+use log::{debug, info, trace, warn};
+
+mod gl;
+
+struct FpsCounter {
+    start: Instant,
+    frames: usize,
+}
+
+impl FpsCounter {
+    fn new() -> Self {
+        Self { start: Instant::now(), frames: 0 }
+    }
+
+    fn reset(&mut self) {
+        *self = Self::new();
+    }
+
+    fn mark_frame(&mut self) {
+        self.frames += 1;
+    }
+
+    fn current_fps(&self) -> f32 {
+        let time_delta = Instant::now() - self.start;
+        self.frames as f32 / time_delta.as_secs_f32()
+    }
+}
+
+struct Resolution {
+    pub width: u16,
+    pub height: u16,
+}
+
+/// drm::Device implementation required by drm/gbm crates.
+#[derive(Debug)]
+struct Card(std::fs::File);
+
+impl std::os::unix::io::AsFd for Card {
+    fn as_fd(&self) -> std::os::unix::io::BorrowedFd<'_> {
+        self.0.as_fd()
+    }
+}
+
+impl Card {
+    pub fn open(path: &str) -> std::result::Result<Self, std::io::Error> {
+        let mut options = std::fs::OpenOptions::new();
+        options.read(true);
+        options.write(true);
+        Ok(Card(options.open(path)?))
+    }
+}
+
+impl drm::Device for Card {}
+impl drm::control::Device for Card {}
+
+/// A holder for DRM and GL framebuffer pair that shares the underlying GPU buffer.
+struct Framebuffer {
+    device: Rc<gbm::Device<Card>>,
+    drm_fb: framebuffer::Handle,
+    // DRM framebuffer uses the GBM BO as the underlying storage. Keep a reference
+    // to prevent freeing while it's used by the framebuffer.
+    // Field order matters here. Fields are dropped in definition order,
+    // _gbm_bo needs to be dropped after drm framebuffer handle.
+    // Rc, because it's shared between `drm` and `egl` framebuffers.
+    _gbm_bo: Rc<gbm::BufferObject<()>>,
+    egl_fb: gl::Framebuffer,
+}
+
+impl Framebuffer {
+    pub fn new(
+        device: Rc<gbm::Device<Card>>,
+        egl_display: &gl::Display,
+        resolution: &Resolution,
+    ) -> Result<Self> {
+        // Rc, because it's reused between DRM and GL
+        let gbm_bo = Rc::new(
+            device
+                .create_buffer_object::<()>(
+                    resolution.width.into(),
+                    resolution.height.into(),
+                    Format::Argb8888,
+                    BufferObjectFlags::SCANOUT | BufferObjectFlags::RENDERING,
+                )
+                .context("failed to create gbm bo")?,
+        );
+
+        // depth and bpp arguments to drmModeAdd
+        const FRAMEBUFFER_BIT_DEPTH: u8 = 32;
+        const FRAMEBUFFER_BITS_PER_PIXEL: u8 = 32;
+        let drm_fb = device
+            .add_framebuffer(
+                gbm_bo.as_ref(),
+                FRAMEBUFFER_BIT_DEPTH.into(),
+                FRAMEBUFFER_BITS_PER_PIXEL.into(),
+            )
+            .context("failed to add framebuffer")?;
+
+        let egl_fb = egl_display.create_framebuffer(gbm_bo.clone())?;
+
+        Ok(Self { device, drm_fb, _gbm_bo: gbm_bo, egl_fb })
+    }
+
+    pub fn bind_for_gl(&self) -> Result<()> {
+        self.egl_fb.bind()
+    }
+}
+
+impl Drop for Framebuffer {
+    fn drop(&mut self) {
+        match self.device.destroy_framebuffer(self.drm_fb) {
+            Ok(_) => {}
+            Err(e) => warn!("failed to destroy framebuffer {:?}: {:?}", self.drm_fb, e),
+        }
+    }
+}
+
+/// Set of framebuffers used by a single DRM connector.
+struct Swapchain {
+    framebuffers: [Framebuffer; 2],
+
+    /// Index if the back buffer within the framebuffers array.
+    back_idx: usize,
+}
+
+impl Swapchain {
+    /// Create a new swapchain backed by buffers of given `resolution`,
+    /// allocated with `gbm`.
+    pub fn new(
+        device: Rc<gbm::Device<Card>>,
+        egl_display: &gl::Display,
+        resolution: &Resolution,
+    ) -> Result<Self> {
+        let framebuffers = [
+            Framebuffer::new(device.clone(), egl_display, resolution)?,
+            Framebuffer::new(device, egl_display, resolution)?,
+        ];
+
+        Ok(Self { framebuffers, back_idx: 0 })
+    }
+
+    pub fn back_buffer(&self) -> &Framebuffer {
+        &self.framebuffers[self.back_idx]
+    }
+
+    /// Swap back/front buffers, return the new front framebuffer that should be
+    /// displayed on the screen.
+    pub fn swap_buffers(&mut self) -> framebuffer::Handle {
+        let handle = self.framebuffers[self.back_idx].drm_fb;
+        self.back_idx = (self.back_idx + 1) % self.framebuffers.len();
+        handle
+    }
+}
+
+/// Get a map of all DRM property handles for each of the plane `handles`.
+fn get_drm_property_map(
+    drm: &(impl drm::Device + drm::control::Device),
+    handles: &[plane::Handle],
+) -> Result<HashMap<plane::Handle, HashMap<String, property::Handle>>> {
+    let map: HashMap<plane::Handle, HashMap<_, _>> = handles
+        .iter()
+        .map(|&handle| -> Result<_> {
+            let props: HashMap<String, property::Handle> = drm
+                .get_properties(handle)?
+                .as_hashmap(drm)?
+                .into_iter()
+                .map(|(name, info)| (name, info.handle()))
+                .collect();
+            Ok((handle, props))
+        })
+        .collect::<Result<_>>()?;
+    Ok(map)
+}
+
+/// Check if DRM plane `plane_handle` represents a primary plane for some CRTC.
+///
+/// `plane_prop_handles` is a map of all property handles for `plane_handle`.
+fn is_primary_plane(
+    drm: &(impl drm::Device + drm::control::Device),
+    plane_prop_handles: &HashMap<String, property::Handle>,
+    plane_handle: plane::Handle,
+) -> bool {
+    // drm API doesn't allow getting just one property value, only all of them
+    // as a property_handle => value set
+    let Some(&type_prop_handle) = plane_prop_handles.get("type") else {
+        return false;
+    };
+    let plane_type = drm
+        .get_properties(plane_handle)
+        .expect("failed to get plane props")
+        .into_iter()
+        .filter_map(|(handle, value)| if handle == type_prop_handle { Some(value) } else { None })
+        .next()
+        .unwrap();
+    plane_type == PlaneType::Primary as _
+}
+
+/// A connected display and the graphics context needed to render to it.
+struct Display {
+    connector: connector::Handle,
+    connector_props: HashMap<String, property::Handle>,
+    crtc: crtc::Handle,
+    crtc_props: HashMap<String, property::Handle>,
+    primary_plane: plane::Handle,
+    primary_plane_props: HashMap<String, property::Handle>,
+    swapchain: Swapchain,
+    video_mode: Mode,
+}
+
+/// Returns a property_name => property handle
+fn get_drm_property_handles<H: ResourceHandle>(
+    device: &impl ControlDevice,
+    handle: H,
+) -> Result<HashMap<String, property::Handle>> {
+    let map = device
+        .get_properties(handle)
+        .context("failed to get properties")?
+        .as_hashmap(device)?
+        .into_iter()
+        .map(|(name, p)| (name, p.handle()))
+        .collect();
+    Ok(map)
+}
+
+fn get_crtc_for_connector(
+    device: &impl ControlDevice,
+    resources: &ResourceHandles,
+    connector_info: &connector::Info,
+) -> Result<crtc::Handle> {
+    // Each connector needs a CRTC to drive it. Only a subset of CRTCs can
+    // be used with each connector - they have to be matched by looking up
+    // properties of the connector's encoder.
+    let encoder = *connector_info.encoders().first().context("connector has no encoders")?;
+    let crtc = *resources
+        .filter_crtcs(
+            device.get_encoder(encoder).context("failed to get encoder")?.possible_crtcs(),
+        )
+        .first()
+        .context("no possible crtcs")?;
+    Ok(crtc)
+}
+
+fn get_primary_plane_for_crtc(
+    resources: &ResourceHandles,
+    primary_planes: &[plane::Info],
+    crtc: crtc::Handle,
+) -> Result<plane::Handle> {
+    let primary_plane = primary_planes
+        .iter()
+        .find(|p| resources.filter_crtcs(p.possible_crtcs()).contains(&crtc))
+        .map(|p| p.handle())
+        .context("no primary plane for crtc")?;
+    Ok(primary_plane)
+}
+
+impl Display {
+    fn new(
+        device: Rc<gbm::Device<Card>>,
+        egl_display: &gl::Display,
+        resources: &ResourceHandles,
+        primary_planes: &[plane::Info],
+        connector: connector::Handle,
+    ) -> Result<Self> {
+        let connector_info =
+            device.get_connector(connector, false).context("failed to get connector")?;
+        let crtc = get_crtc_for_connector(device.as_ref(), resources, &connector_info)
+            .context("failed to get crtc")?;
+        let primary_plane = get_primary_plane_for_crtc(resources, primary_planes, crtc)
+            .context("failed to get primary plane")?;
+
+        let connector_props = get_drm_property_handles(device.as_ref(), connector)
+            .context("failed to get connector props")?;
+        let crtc_props =
+            get_drm_property_handles(device.as_ref(), crtc).context("failed to get crtc props")?;
+        let primary_plane_props = get_drm_property_handles(device.as_ref(), primary_plane)
+            .context("failed to get plane props")?;
+
+        let video_mode = *connector_info
+            .modes()
+            .iter()
+            .find(|mode| mode.mode_type().contains(ModeTypeFlags::PREFERRED))
+            .context("connector has no preferred mode")?;
+
+        let resolution = Resolution { width: video_mode.size().0, height: video_mode.size().1 };
+        let swapchain = Swapchain::new(device, egl_display, &resolution)
+            .context("failed to create swapchain")?;
+
+        Ok(Self {
+            connector,
+            connector_props,
+            crtc,
+            crtc_props,
+            primary_plane,
+            primary_plane_props,
+            swapchain,
+            video_mode,
+        })
+    }
+
+    // Update the `req` to include initializing this display with the preferred video mode.
+    fn modeset(
+        &mut self,
+        drm: &(impl BasicDevice + ControlDevice),
+        req: &mut AtomicModeReq,
+    ) -> Result<()> {
+        let fb = self.swapchain.swap_buffers();
+        info!(
+            "modeset: connector {:?}, crtc {:?}, plane {:?}, fb {:?}, mode {:?}",
+            &self.connector, &self.crtc, &self.primary_plane, &fb, &self.video_mode
+        );
+
+        // Assign a CRTC to the connector.
+        let (prop_name, prop_val) = ("CRTC_ID", property::Value::CRTC(Some(self.crtc)));
+        let prop_id = *self.connector_props.get(prop_name).with_context(|| {
+            format!("property {} missing on connector {:?}", prop_name, self.connector)
+        })?;
+        trace!("connector {:?} prop {} = {:?}", self.connector, prop_name, prop_val);
+        req.add_property(self.connector, prop_id, prop_val);
+
+        // crtc props
+        let mode_blob = drm
+            .create_property_blob(&self.video_mode)
+            .context("failed to create mode property blob")?;
+        for (prop_name, prop_val) in [
+            // Video mode for this CRTC (and therefore, all connectors that use it).
+            ("MODE_ID", mode_blob),
+            // Mark the CRTC as active.
+            ("ACTIVE", property::Value::Boolean(true)),
+        ] {
+            let prop_id = *self.crtc_props.get(prop_name).with_context(|| {
+                format!("property {} missing on crtc {:?}", prop_name, self.crtc)
+            })?;
+            trace!("crtc {:?} prop {} = {:?}", self.crtc, prop_name, prop_val);
+            req.add_property(self.crtc, prop_id, prop_val);
+        }
+
+        // plane props
+        for (prop_name, prop_val) in [
+            // TODO: we have to pass a valid handle for modeset to succeed, but
+            // at this point the framebuffer contains uninitialized data so
+            // garbage is seen for a single frame. Delaying modeset until after
+            // first frame is ready would help.
+            // Pixel source for this plane.
+            ("FB_ID", property::Value::Framebuffer(Some(fb))),
+            // CRTC to pass pixels from this plane to.
+            ("CRTC_ID", property::Value::CRTC(Some(self.crtc))),
+            // Source rectangle to pull pixems from.
+            ("SRC_X", property::Value::UnsignedRange(0)),
+            ("SRC_Y", property::Value::UnsignedRange(0)),
+            // SRC_W/SRC_H are defined in 16.16 fixed point format, so <<16
+            ("SRC_W", property::Value::UnsignedRange(u64::from(self.video_mode.size().0) << 16)),
+            ("SRC_H", property::Value::UnsignedRange(u64::from(self.video_mode.size().1) << 16)),
+            // Destination rectangle to put pixels to.
+            ("CRTC_X", property::Value::UnsignedRange(0)),
+            ("CRTC_Y", property::Value::UnsignedRange(0)),
+            ("CRTC_W", property::Value::UnsignedRange(self.video_mode.size().0.into())),
+            ("CRTC_H", property::Value::UnsignedRange(self.video_mode.size().1.into())),
+        ] {
+            let prop_id = *self.primary_plane_props.get(prop_name).with_context(|| {
+                format!("property {} missing on plane {:?}", prop_name, self.primary_plane)
+            })?;
+            trace!("plane {:?} prop {} = {:?}", self.primary_plane, prop_name, prop_val);
+            req.add_property(self.primary_plane, prop_id, prop_val);
+        }
+
+        Ok(())
+    }
+
+    /// Bind the OpenGL back buffer of this display for rendering.
+    pub fn bind_for_gl(&self) -> Result<()> {
+        self.swapchain.back_buffer().bind_for_gl()
+    }
+
+    /// Swap back/front buffers for this display. Update `req` to also display
+    /// contents of the old back buffer on the screen.
+    pub fn page_flip(&mut self, req: &mut AtomicModeReq) -> Result<()> {
+        let fb = self.swapchain.swap_buffers();
+        let (prop_name, prop_val) = ("FB_ID", property::Value::Framebuffer(Some(fb)));
+        let prop_id = *self.primary_plane_props.get(prop_name).with_context(|| {
+            format!("property {} missing on plane {:?}", prop_name, self.primary_plane)
+        })?;
+        trace!("plane {:?} prop {} = {:?}", self.primary_plane, prop_name, prop_val);
+        req.add_property(self.primary_plane, prop_id, prop_val);
+        Ok(())
+    }
+}
+
+// Everything needed to render on any available screen.
+struct RenderContext {
+    displays: HashMap<crtc::Handle, Display>,
+    device: Rc<gbm::Device<Card>>,
+}
+
+impl RenderContext {
+    pub fn new() -> Result<Self> {
+        // In case multiple GPUs are available, other /dev/dri/card* devices can be used here.
+        let device = Card::open("/dev/dri/card0").context("failed to open drm device")?;
+        let device = Rc::new(gbm::Device::new(device).context("failed to create gbm device")?);
+        device
+            .set_client_capability(drm::ClientCapability::Atomic, true)
+            .context("failed to enable atomic capability")?;
+        device
+            .set_client_capability(drm::ClientCapability::UniversalPlanes, true)
+            .context("failed to enable universal planes capability")?;
+
+        let resources = device.resource_handles().context("failed to get resource handles")?;
+
+        // List connected DRM connectors. Each one represents a virtual display.
+        let connector_infos: HashMap<connector::Handle, connector::Info> = resources
+            .connectors()
+            .iter()
+            .map(|&h| Ok((h, device.get_connector(h, false).context("failed to get connector")?)))
+            .collect::<Result<_>>()?;
+        let connected_connectors: Vec<connector::Handle> = connector_infos
+            .iter()
+            .filter_map(
+                |(&handle, info)| {
+                    if info.state() != State::Disconnected {
+                        Some(handle)
+                    } else {
+                        None
+                    }
+                },
+            )
+            .collect();
+        debug!("{} connectors ({} connected):", connector_infos.len(), connected_connectors.len());
+        for c in connector_infos.values() {
+            debug!("{:?}: {:?}, {:?}", c.handle(), c.state(), c.size());
+        }
+
+        // List primary DRM planes. Each DRM CRTC should have one.
+        let planes = device.plane_handles().context("failed to list planes")?;
+        let planes_props =
+            get_drm_property_map(device.as_ref(), &planes).context("failed to get plane props")?;
+        let primary_planes: Vec<plane::Info> = planes
+            .iter()
+            .map(|&p| device.get_plane(p).context("failed to get plane"))
+            .collect::<Result<Vec<_>>>()?
+            .into_iter()
+            .filter(|p| {
+                planes_props
+                    .get(&p.handle())
+                    .map(|props| is_primary_plane(device.as_ref(), props, p.handle()))
+                    .unwrap_or(false)
+            })
+            .collect();
+
+        let gl_display = gl::Display::initialize_default()?;
+
+        // Initialize all displays and set video mode for each.
+        let mut displays = HashMap::new();
+        let mut req = AtomicModeReq::new();
+        for &connector in &connected_connectors {
+            let mut display =
+                Display::new(device.clone(), &gl_display, &resources, &primary_planes, connector)?;
+            display.modeset(device.as_ref(), &mut req)?;
+            displays.insert(display.crtc, display);
+        }
+        device
+            .atomic_commit(
+                AtomicCommitFlags::PAGE_FLIP_EVENT | AtomicCommitFlags::ALLOW_MODESET,
+                req,
+            )
+            .context("failed to set mode")?;
+
+        Ok(Self { device, displays })
+    }
+
+    /// Wait for DRM page flip event, return all CRTCs on which it was detected.
+    ///
+    /// Receiving the page flip event means the front buffer is no longer in use
+    /// and can now be safely used for rendering.
+    pub fn wait_for_page_flip(&mut self) -> Result<impl Iterator<Item = crtc::Handle>> {
+        // Page flip events are signaled on the DRM device file descriptor.
+        let mut crtcs = Vec::new();
+        let mut poll_fds = [rustix::event::PollFd::new(&self.device, rustix::event::PollFlags::IN)];
+        trace!("poll {:?}", poll_fds);
+        let ready_count = rustix::event::poll(poll_fds.as_mut(), 1000).context("poll failed")?;
+
+        if ready_count > 0 && poll_fds[0].revents().contains(rustix::event::PollFlags::IN) {
+            let events = self.device.receive_events().context("failed to receive events")?;
+            for event in events {
+                match event {
+                    drm::control::Event::Vblank(e) => {
+                        trace!("unhandled vblank event on crtc {:?}", e.crtc)
+                    }
+                    drm::control::Event::PageFlip(e) => {
+                        trace!("page flip on crtc {:?}", e.crtc);
+                        crtcs.push(e.crtc)
+                    }
+                    drm::control::Event::Unknown(e) => {
+                        todo!("unhandled unknown event: {:x?}", e)
+                    }
+                }
+            }
+        }
+
+        Ok(crtcs.into_iter())
+    }
+}
+
+fn draw_frame(display_id: u32, frame_idx: i32) {
+    let intensity = (frame_idx % 120 - 60).abs() as f32 / 60.0f32;
+    let rgb = match display_id % 3 {
+        0 => (intensity, 0.0f32, 0.0f32),
+        1 => (0.0f32, intensity, 0.0f32),
+        2 => (0.0f32, 0.0f32, intensity),
+        _ => unreachable!(),
+    };
+    // SAFETY: glClearColor/glClear/glFlush do not have preconditions.
+    unsafe {
+        gl_bindgen::glClearColor(rgb.0, rgb.1, rgb.2, 0.5f32);
+        gl_bindgen::glClear(gl_bindgen::GL_COLOR_BUFFER_BIT);
+        gl_bindgen::glFlush();
+    }
+}
+
+fn main() -> Result<()> {
+    let mut render_context = RenderContext::new()?;
+    let mut fps_counters = HashMap::new();
+    let mut last_fps_print = Instant::now();
+    let fps_print_interval = Duration::from_secs(3);
+
+    info!("enter render loop");
+    for i in 1.. {
+        // Render a frame on each display that reports being ready for rendering.
+        let ready_crtcs = render_context.wait_for_page_flip()?;
+        let mut req = AtomicModeReq::new();
+        for crtc in ready_crtcs {
+            let display = render_context.displays.get_mut(&crtc).context("uenxpected crtc")?;
+            display.bind_for_gl()?;
+            draw_frame(crtc.into(), i);
+            display.page_flip(&mut req)?;
+
+            fps_counters.entry(display.crtc).or_insert_with(FpsCounter::new).mark_frame();
+        }
+        // SAFETY: glFinish does not have preconditions.
+        unsafe { gl_bindgen::glFinish() };
+        render_context
+            .device
+            .atomic_commit(AtomicCommitFlags::PAGE_FLIP_EVENT, req)
+            .context("failed to page flip")?;
+
+        // Print estimated FPS from time to time.
+        let now = Instant::now();
+        if now.duration_since(last_fps_print) > fps_print_interval {
+            let mut fps = Vec::new();
+            for (crtc, counter) in fps_counters.iter_mut() {
+                fps.push(format!("{:?}: {}", crtc, counter.current_fps()));
+                counter.reset();
+            }
+            info!("FPS: {:?}", fps);
+            last_fps_print = now;
+        }
+    }
+
+    Ok(())
+}
