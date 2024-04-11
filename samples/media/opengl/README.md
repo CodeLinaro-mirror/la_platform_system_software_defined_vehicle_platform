@@ -20,7 +20,9 @@ render graphics to a screen.
   androidboot.hardware.egl=mesa
   ```
 
-## Running the sample
+## Running the samples
+
+### Basic C DRM/GBM sample
 
 1. Get the sample code from https://chromium.googlesource.com/chromiumos/platform/drm-tests
 2. Apply add-android-bp.patch from this directory to add Android.bp files.
@@ -43,6 +45,36 @@ m null_platform_test
 adb push "$(find $ANDROID_PRODUCT_OUT/obj/EXECUTABLES -name null_platform_test)" /data/local/tmp/
 adb shell /data/local/tmp/null_platform_test
 ```
+
+### Multi-display Rust sample
+
+See `multi_display/` subdirectory for the sources.
+
+To build the sample:
+
+```
+m sdv_multi_display_sample_rust
+```
+
+The multi display sample is included by default in
+`sdv_media_cf`/`sdv_media_arm64` targets.
+
+The sample detects all virtual displays available to the system and renders a
+flashing pattern on each.
+
+To start up Cuttlefish target (`sdv_media_cf`) with 3 virtual screens, use:
+
+```
+cvd start --display{0,1,2}=width=800,height=600
+```
+
+To run the sample:
+
+```
+sdv_multi_display_sample_rust
+```
+
+Then visit https://localhost:8443 to access Cuttlefish web UI to see the output.
 
 ## An outline of the rendering flow
 
