@@ -372,12 +372,16 @@ class Module:
     # Use the `stem` parameter to enforce the original filename, regardless of
     # how the Soong module is named.
     if self.soong_rule == soong.RuleType.CC_PREBUILT_LIBRARY_SHARED:
-      android_module["stem"] = Path(android_module["srcs"][0]).stem
+      if android_module:
+        android_module["stem"] = Path(android_module["srcs"][0]).stem
+
+      if host_module:
+        host_module["stem"] = Path(host_module["srcs"][0]).stem
 
     # Force all the runtime dependencies to be installed
     required = [
       dep
-      for dep in self.data.get("dependencies", [])
+      for dep in sorted(self.data.get("dependencies", []))
       # Ignore all the static dependencies
       if dep not in self.data.get("static_libs", []) and
       # and also Rust rlib and modules marked as static libraries --
@@ -385,8 +389,19 @@ class Module:
       self.parent.get_module(dep).class_ not in (Class.RLIB_LIBRARIES, Class.STATIC_LIBRARIES)
     ]
 
-    if required:
-      module["required"] = sorted(required)
+    android_required = [
+      dep for dep in required
+      if self.parent.get_module(dep).variants & Variants.DEVICE
+    ]
+    if android_required:
+      android_module["required"] = android_required
+
+    host_required = [
+      dep for dep in required
+      if self.parent.get_module(dep).variants & Variants.HOST
+    ]
+    if host_required:
+      host_module["required"] = host_required
 
     if android_module:
       if not host_module:
