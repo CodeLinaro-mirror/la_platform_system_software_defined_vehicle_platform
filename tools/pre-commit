@@ -7,7 +7,7 @@ GIT_ROOT="$(git rev-parse --show-toplevel)"
 if [[ -z "$ANDROID_BUILD_TOP" ]]
 then
   echo "[ERROR] ANDROID_BUILD_TOP is missing. Please, lunch the Android target."
-  return -1
+  exit -1
 fi
 
 # The possible values are "linux" and "darwin".
