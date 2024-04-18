@@ -22,6 +22,9 @@ render graphics to a screen.
 
 ## Running the samples
 
+Note: all the samples require the permission to access `/dev/dri/card0` device.
+Use  `adb root` before starting them with `adb shell`.
+
 ### Basic C DRM/GBM sample
 
 1. Get the sample code from https://chromium.googlesource.com/chromiumos/platform/drm-tests
@@ -43,6 +46,9 @@ git am ../*.patch
 # build and run the sample by itself
 m null_platform_test
 adb push "$(find $ANDROID_PRODUCT_OUT/obj/EXECUTABLES -name null_platform_test)" /data/local/tmp/
+# run in a root shell to ensure the sample has permissions to access
+# /dev/dri/card0
+adb root
 adb shell /data/local/tmp/null_platform_test
 ```
 
@@ -68,7 +74,7 @@ To start up Cuttlefish target (`sdv_media_cf`) with 3 virtual screens, use:
 cvd start --display{0,1,2}=width=800,height=600
 ```
 
-To run the sample:
+To run the sample (make sure to run in a root shell - use `adb root` first):
 
 ```
 sdv_multi_display_sample_rust
