@@ -39,17 +39,26 @@ MODULES = [
   "TELEMETRY",
 ]
 
+# In the dictionaries below, the key is a regex for the target name.
 # List of files describing modules for the device.
-DEVICE_MODULES_FILES = [f"SDV_{target_type}_PACKAGES.txt" for target_type in MODULES]
+DEVICE_MODULES_FILES = {
+  r".*": [f"SDV_{module_type}_PACKAGES.txt" for module_type in MODULES],
+}
 
 # List of files describing samples for the device.
-DEVICE_SAMPLES_FILES = [f"SDV_{target_type}_SAMPLES_PACKAGES.txt" for target_type in MODULES]
+DEVICE_SAMPLES_FILES = {
+  r".*": [f"SDV_{module_type}_SAMPLES_PACKAGES.txt" for module_type in MODULES],
+}
 
 # List of files describing modules for the host.
-HOST_MODULES_FILES = [f"SDV_{target_type}_HOST_PACKAGES.txt" for target_type in MODULES]
+HOST_MODULES_FILES = {
+  r".*": [f"SDV_{module_type}_HOST_PACKAGES.txt" for module_type in MODULES]
+}
 
 # List of files describing samples for the device.
-HOST_SAMPLES_FILES = [f"SDV_{target_type}_HOST_SAMPLES_PACKAGES.txt" for target_type in MODULES]
+HOST_SAMPLES_FILES = {
+  r".*": [f"SDV_{module_type}_HOST_SAMPLES_PACKAGES.txt" for module_type in MODULES]
+}
 
 # List of ignored modules. These are regexes consumed by `is_ignored`.
 # These ignored modules are usually provided as sources. Some of them are also
