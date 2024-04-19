@@ -191,7 +191,7 @@ class Module:
   def installed_files(self):
     output = { type_: [] for type_ in FileType }
 
-    for file in map(Path, self.data.get("installed", [])):
+    for file in map(Path, sorted(self.data.get("installed", []))):
       file_type = FileType.get(file)
 
       if file_type == FileType.HOST_FILE:
@@ -199,7 +199,7 @@ class Module:
         if file.name.endswith(".dylib.so"):
           continue
         output[file_type].append(file.relative_to(file.parents[-3]))
-      elif file_type in (FileType.TARGET_FILE, FileType.VINTF_FRAGMENT):
+      elif file_type in (FileType.TARGET_FILE, FileType.VINTF_FRAGMENT, FileType.INIT_RC):
         output[file_type].append(str(file.relative_to(file.parents[-5])))
       else:
         raise RuntimeError("Unknown file type", file)
@@ -303,9 +303,10 @@ class Module:
     except KeyError:
       pass
 
-    vintf_fragments = sorted(self.installed_files[FileType.VINTF_FRAGMENT])
-    target_files = sorted(self.installed_files[FileType.TARGET_FILE])
-    host_files = sorted(self.installed_files[FileType.HOST_FILE])
+    init_rc_files = self.installed_files[FileType.INIT_RC]
+    vintf_fragments = self.installed_files[FileType.VINTF_FRAGMENT]
+    target_files = self.installed_files[FileType.TARGET_FILE]
+    host_files = self.installed_files[FileType.HOST_FILE]
 
     module["name"] = self.data["module_name"]
 
@@ -348,6 +349,12 @@ class Module:
         raise RuntimeError(
           f"{soong.RuleType.CC_PREBUILT_BINARY} must have only one src file", target_files
         )
+
+    if init_rc_files and self.soong_rule in (soong.RuleType.CC_PREBUILT_BINARY,):
+        module["init_rc"] = [
+          str(DEVICE_PREBUILT_DIR / file)
+          for file in init_rc_files
+        ]
 
     if vintf_fragments and self.soong_rule in (soong.RuleType.CC_PREBUILT_BINARY,):
         module["vintf_fragments"] = [
