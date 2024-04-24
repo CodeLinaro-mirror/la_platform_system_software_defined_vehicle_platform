@@ -1,15 +1,4 @@
-// Minimal GL bindings required to run the sample.
-rust_bindgen {
-    name: "libgl_bindgen_for_sdv_sample",
-    crate_name: "gl_bindgen",
-    wrapper_src: "gl_wrapper.h",
-    source_stem: "bindings",
-    shared_libs: [
-        "libEGL",
-        "libGLESv2",
-    ],
-    visibility: [":__subpackages__"],
-}
+
 
 rust_binary {
     name: "sdv_multi_display_sample_rust",
@@ -21,5 +10,8 @@ rust_binary {
         "libgl_bindgen_for_sdv_sample",
         "liblog_rust",
         "librustix",
+        "librenderlib",
+        "libsamplelibgl",
+        "libframecounter",
     ],
 }
