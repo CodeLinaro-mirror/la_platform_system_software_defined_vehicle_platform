@@ -85,8 +85,11 @@ IGNORED_MODULES = [
   r"libbinary_layout", # open source
 
   # core_services/service_discovery - service discovery AIDLs
+  r"google\.sdv\.identity-aidl.*",
   r"google\.sdv\.sd_common-aidl.*",
   r"google\.sdv\.sd-aidl.*",
+  r"google\.sdv\.service_discovery\.common-aidl.*",
+  r"google\.sdv\.service_discovery\.discovery-aidl.*",
 
   # core_services/data_tunnel
   r"libsdv_dt_rust.*", # build from sources
