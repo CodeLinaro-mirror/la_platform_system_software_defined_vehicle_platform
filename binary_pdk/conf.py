@@ -128,5 +128,9 @@ SDV_MODULES_TEMPLATES = {
   # libsdv_dt_core header files
   "libsdv_dt_core": {
     "export_include_dirs": ["libsdv_dt_core/include"]
+  },
+  # libsdvgateway
+  "libsdvgateway": {
+    "export_include_dirs": ["libsdvgateway/include"]
   }
 }
