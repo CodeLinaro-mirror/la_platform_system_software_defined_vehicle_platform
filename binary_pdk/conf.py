@@ -101,6 +101,7 @@ IGNORED_MODULES = [
 
   # core_services/vsidl
   r"libvsidl_syntax",
+  r"libsdv_vsidl_common",
   r"libsdvmiddleware_rpc",
   r"libsdv_config_provider",
   r"libsdvmiddleware_rpc_grpc_cpp_transport",
