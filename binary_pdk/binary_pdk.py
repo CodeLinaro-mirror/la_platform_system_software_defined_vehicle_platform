@@ -17,9 +17,15 @@ from dist_files import FileType, TargetFiles, HostFiles
 from module_info import ModuleInfo, Class
 from soong import AndroidBPGenerator, AndroidBP
 
-def extract_modules(base_dir, module_files):
+def extract_modules(base_dir, module_files, target_name):
   output = []
-  for file in (base_dir / i for i in module_files):
+  relevant_files = []
+
+  for target_regex, files in module_files.items():
+    if re.search(target_regex, target_name):
+      relevant_files += files
+
+  for file in (base_dir / i for i in relevant_files):
     output.extend(file.read_text().split())
 
   return output
@@ -65,16 +71,16 @@ def main(args):
     inject_zip_archive(zip_file, args.binary_dir)
 
   # load modules of interest
-  device_modules = extract_modules(sdv_binary_pdk_dir, DEVICE_MODULES_FILES)
+  device_modules = extract_modules(sdv_binary_pdk_dir, DEVICE_MODULES_FILES, args.target_name)
   log.debug("Device modules list %s", device_modules)
 
-  device_samples = extract_modules(sdv_binary_pdk_dir, DEVICE_SAMPLES_FILES)
+  device_samples = extract_modules(sdv_binary_pdk_dir, DEVICE_SAMPLES_FILES, args.target_name)
   log.debug("Device samples list %s", device_samples)
 
-  host_modules = extract_modules(sdv_binary_pdk_dir, HOST_MODULES_FILES)
+  host_modules = extract_modules(sdv_binary_pdk_dir, HOST_MODULES_FILES, args.target_name)
   log.debug("Host modules list %s", host_modules)
 
-  host_samples = extract_modules(sdv_binary_pdk_dir, HOST_SAMPLES_FILES)
+  host_samples = extract_modules(sdv_binary_pdk_dir, HOST_SAMPLES_FILES, args.target_name)
   log.debug("Host samples list %s", host_samples)
 
   # Let's figure out all the dependencies living in the SDV repositories
