@@ -21,7 +21,7 @@ SDV_LICENSE_RULE = {
 SDV_SRC_DIR = Path("system/software_defined_vehicle")
 
 # Path to the base directory in which SDV **prebuilt** repositories are located
-SDV_BIN_DIR = Path("system/software_defined_vehicle_prebuilt")
+SDV_BIN_DIR = Path("system/software_defined_vehicle")
 
 # Path to where the artifacts of the binary PDK archive are, relative to $DIST_DIR
 SDV_BINARY_PDK_DIR = Path("sdv-binary-pdk")
