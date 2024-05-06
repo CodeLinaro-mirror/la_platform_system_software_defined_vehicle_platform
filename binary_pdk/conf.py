@@ -43,11 +43,13 @@ MODULES = [
 # List of files describing modules for the device.
 DEVICE_MODULES_FILES = {
   r".*": [f"SDV_{module_type}_PACKAGES.txt" for module_type in MODULES],
+  r"sdv_ivi_(arm64|cf)": ["SDV_IVI_SERVICES_PACKAGES.txt"]
 }
 
 # List of files describing samples for the device.
 DEVICE_SAMPLES_FILES = {
   r".*": [f"SDV_{module_type}_SAMPLES_PACKAGES.txt" for module_type in MODULES],
+  r"sdv_ivi_(arm64|cf)": ["SDV_IVI_SERVICES_SAMPLES_PACKAGES.txt"]
 }
 
 # List of files describing modules for the host.
