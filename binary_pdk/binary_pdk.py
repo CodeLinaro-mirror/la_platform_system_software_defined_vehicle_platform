@@ -100,6 +100,7 @@ def main(args):
 
   device_archive = TargetFiles(target_files)
   archive = {
+    FileType.INIT_RC: device_archive,
     FileType.TARGET_FILE: device_archive,
     FileType.VINTF_FRAGMENT: device_archive,
     FileType.HOST_FILE: HostFiles(host_files),
@@ -140,7 +141,7 @@ def main(args):
 
         log.debug("    Found in archive: %s", archived_files)
 
-        if file_type in (FileType.TARGET_FILE, FileType.VINTF_FRAGMENT):
+        if file_type in (FileType.TARGET_FILE, FileType.VINTF_FRAGMENT, FileType.INIT_RC):
           dest_file = device_prebuilt_dir / installed_file
         elif file_type == FileType.HOST_FILE:
           dest_file = host_prebuilt_dir / installed_file

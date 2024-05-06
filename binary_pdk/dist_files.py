@@ -16,6 +16,7 @@ class FileType(Enum):
   TARGET_FILE = Path("target")
   HOST_FILE = Path("host")
   VINTF_FRAGMENT = Path("etc/vintf/manifest")
+  INIT_RC = Path("etc/init")
 
 
   @staticmethod
@@ -24,10 +25,14 @@ class FileType(Enum):
     # file.parents = ./out/host/linux-x86/...
     token = file.parents[-3].relative_to(file.parents[-2])
 
-    if token == Path("target"):
+    if token.name == "target":
       # vintf manifest fragments are always "target" files
-      if file.parent.relative_to(file.parents[3]) == Path("etc/vintf/manifest"):
+      if file.parent.relative_to(file.parents[3]) == FileType.VINTF_FRAGMENT.value:
         return FileType.VINTF_FRAGMENT
+
+      # init rc files are always "target" files
+      if file.parent.relative_to(file.parents[2]) == FileType.INIT_RC.value:
+        return FileType.INIT_RC
 
       return FileType.TARGET_FILE
 
