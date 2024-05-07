@@ -67,7 +67,7 @@ HOST_SAMPLES_FILES = {
 # AIDL interfaces.
 IGNORED_MODULES = [
   # automotive_services/diagnostics/vsidl
-  r"^libdiagnostics_api$",
+  r"^libdiagnostics_api.*$",
 
   # core_services/package_registry
   r"^android\.sdv\.package_registry.*$",
@@ -100,16 +100,16 @@ IGNORED_MODULES = [
   r"^vsomeip_config\.json$", # build from sources
 
   # core_services/vsidl
-  r"^libvsidl_syntax$",
-  r"^libsdv_vsidl_common$",
-  r"^libsdvmiddleware_rpc$",
-  r"^libsdv_config_provider",
-  r"^libsdvmiddleware_rpc_grpc_cpp_transport$",
-  r"^libsdvmiddleware_rpc_grpc_proto$",
-  r"^libsdvmiddleware_rpc_grpc_transport$",
-  r"^libsdv_middleware_pubsub$",
-  r"^libvsidl_syntax_cpp$",
-  r"^libsdvmiddleware_common$",
+  r"^libsdv_config_provider.*$",
+  r"^libsdv_middleware_pubsub.*$",
+  r"^libsdv_vsidl_common.*$",
+  r"^libsdvmiddleware_common.*$",
+  r"^libsdvmiddleware_rpc_grpc_cpp_transport.*$",
+  r"^libsdvmiddleware_rpc_grpc_proto.*$",
+  r"^libsdvmiddleware_rpc_grpc_transport.*$",
+  r"^libsdvmiddleware_rpc.*$",
+  r"^libvsidl_syntax_cpp.*$",
+  r"^libvsidl_syntax.*$",
 
   # platform/logging
   r"^libsdv_log.*$", # build from sources
