@@ -511,6 +511,42 @@ impl RenderContext {
     }
 }
 
+/// Helper for the sample rendering lifecycle.
+/// Also allows user to add struct data to be accessed
+/// by self, avoiding any unsafe global data patterns
+/// in samples.
+pub trait SampleHelper {
+    /// Called before first frame is rendered, but after GL framework init
+    fn init(&mut self) -> Result<(), String>;
+
+    /// Called one per frame for rendering output to display
+    /// # Arguments
+    ///  * `display_id` - a zero-based index indicating which display is
+    ///      being rendered to for this frame
+    ///  * `frame_idx` - an integer which increments by 1 for every frame
+    ///      that is rendered. (Note, this value will overflow so caution
+    ///       needed to manage that scenario.)
+    fn render_frame(&mut self, display_id: u32, frame_idx: i32);
+
+    /// Called once to destroy / cleanup the sample
+    fn cleanup(&mut self) {}
+
+    /// By default an infinite render loop
+    /// this must be implemented to trigger application graceful exit.
+    fn is_running(&mut self) -> bool {
+        true
+    }
+}
+
+struct SampleRenderState<'a> {
+    render_context: RenderContext,
+    fps_counters: HashMap<crtc::Handle, framecounter::FpsCounter>,
+    last_fps_print: Instant,
+    fps_print_interval: Duration,
+    frame_function: Option<&'a dyn Fn(u32, i32)>,
+    helper: Option<&'a mut dyn SampleHelper>,
+}
+
 /// Enumerates all displays and repeatedly calls a frame function
 /// for rendering.
 ///
@@ -527,43 +563,91 @@ impl RenderContext {
 ///                 that is rendered. (Note, this value will overflow so caution
 ///                    needed to manage that scenario.)
 pub fn render_frames(frame_function: &dyn Fn(u32, i32)) -> Result<()> {
-    let mut render_context = RenderContext::new()?;
-    let mut fps_counters = HashMap::new();
-    let mut last_fps_print = Instant::now();
-    let fps_print_interval = Duration::from_secs(3);
+    let mut sample_state = SampleRenderState {
+        frame_function: Some(frame_function),
+        render_context: RenderContext::new().expect("Unable to allocate RenderContext"),
+        fps_counters: HashMap::new(),
+        last_fps_print: Instant::now(),
+        fps_print_interval: Duration::from_secs(3),
+        helper: None::<&mut dyn SampleHelper>,
+    };
 
+    render_frame_state(&mut sample_state)
+}
+
+/// Enumerates all displays and repeatedly calls render_frame() function of
+/// the SampleHelper trait for rendering.
+///
+/// # Arguments
+/// * `helper` - See the 'SampleHelper' trait.  This contains methods for
+/// managing the lifecycle of a sample application easily. It also allows
+/// to encapsulate application data so as to avoid mutating any globals.
+pub fn render_frame_helper(helper: &mut dyn SampleHelper) -> Result<()> {
+    let mut sample_state = SampleRenderState {
+        frame_function: None::<&dyn Fn(u32, i32)>,
+        render_context: RenderContext::new().expect("Unable to allocate RenderContext"),
+        fps_counters: HashMap::new(),
+        last_fps_print: Instant::now(),
+        fps_print_interval: Duration::from_secs(3),
+        helper: Some(helper),
+    };
+
+    render_frame_state(&mut sample_state)
+}
+
+fn render_frame_state(sample_state: &mut SampleRenderState) -> Result<()> {
     info!("enter render loop");
-    for i in 1.. {
+    let mut first_frame = true;
+    let mut is_running = true;
+    let mut frameidx = 1i32;
+    while is_running {
         // Render a frame on each display that reports being ready for rendering.
-        let ready_crtcs = render_context.wait_for_page_flip()?;
+        let ready_crtcs = sample_state.render_context.wait_for_page_flip()?;
         let mut req = AtomicModeReq::new();
         for crtc in ready_crtcs {
-            let display = render_context.displays.get_mut(&crtc).context("uenxpected crtc")?;
+            let display =
+                sample_state.render_context.displays.get_mut(&crtc).context("uenxpected crtc")?;
             display.bind_for_gl()?;
-            frame_function(crtc.into(), i);
+
+            if first_frame {
+                first_frame = false;
+                if let Some(helper) = &mut sample_state.helper {
+                    helper.init().expect("SampleHelper::init failed")
+                }
+            }
+
+            if let Some(ff) = sample_state.frame_function {
+                ff(crtc.into(), frameidx);
+            }
+            if let Some(helper) = &mut sample_state.helper {
+                helper.render_frame(crtc.into(), frameidx);
+                is_running = helper.is_running();
+            }
+
             display.page_flip(&mut req)?;
 
-            fps_counters
-                .entry(display.crtc)
-                .or_insert_with(framecounter::FpsCounter::new)
-                .mark_frame();
+            sample_state.fps_counters.entry(display.crtc).or_default().mark_frame();
         }
 
         // SAFETY: glFinish does not have preconditions.
         unsafe { gl_bindgen::glFinish() };
-        render_context.page_flip(req)?;
+        sample_state.render_context.page_flip(req)?;
 
         // Print estimated FPS from time to time.
         let now = Instant::now();
-        if now.duration_since(last_fps_print) > fps_print_interval {
+        if now.duration_since(sample_state.last_fps_print) > sample_state.fps_print_interval {
             let mut fps = Vec::new();
-            for (crtc, counter) in fps_counters.iter_mut() {
+            for (crtc, counter) in sample_state.fps_counters.iter_mut() {
                 fps.push(format!("{:?}: {}", crtc, counter.current_fps()));
                 counter.reset();
             }
             info!("FPS: {:?}", fps);
-            last_fps_print = now;
+            sample_state.last_fps_print = now;
         }
+        frameidx += 1;
+    }
+    if let Some(helper) = &mut sample_state.helper {
+        helper.cleanup()
     }
     Ok(())
 }
