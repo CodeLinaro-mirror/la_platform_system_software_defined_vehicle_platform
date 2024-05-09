@@ -1,0 +1,54 @@
+// Minimal GL bindings required to run the sample.
+rust_bindgen {
+    name: "libgl_bindgen_for_sdv_sample",
+    crate_name: "gl_bindgen",
+    wrapper_src: "gl_wrapper.h",
+    source_stem: "bindings",
+    shared_libs: [
+        "libEGL",
+        "libGLESv2",
+    ],
+    visibility: [
+        "//system/software_defined_vehicle/platform/samples/media/opengl/multi_display",
+        "//system/software_defined_vehicle/platform/samples/media/opengl/draw_camera",
+    ],
+}
+
+rust_library {
+    name: "libsamplelibgl",
+    srcs: ["gl.rs"],
+    crate_name: "samplelibgl",
+    rlibs: [
+        "libanyhow",
+        "libdrm_rust",
+        "libgbm_rust",
+        "libgl_bindgen_for_sdv_sample",
+        "liblog_rust",
+        "librustix",
+    ],
+    visibility: ["//system/software_defined_vehicle/platform/samples/media/opengl:__subpackages__"],
+}
+
+rust_library {
+    name: "librenderlib",
+    srcs: ["renderlib.rs"],
+    crate_name: "renderlib",
+    rlibs: [
+        "libanyhow",
+        "libdrm_rust",
+        "libgbm_rust",
+        "libgl_bindgen_for_sdv_sample",
+        "liblog_rust",
+        "librustix",
+        "libsamplelibgl",
+        "libframecounter",
+    ],
+    visibility: ["//system/software_defined_vehicle/platform/samples/media/opengl:__subpackages__"],
+}
+
+rust_library {
+    name: "libframecounter",
+    srcs: ["framecounter.rs"],
+    crate_name: "framecounter",
+    visibility: ["//system/software_defined_vehicle/platform/samples/media/opengl:__subpackages__"],
+}

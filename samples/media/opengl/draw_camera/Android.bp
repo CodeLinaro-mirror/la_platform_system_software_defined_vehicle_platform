@@ -1,0 +1,14 @@
+rust_binary {
+    name: "sdv_draw_camera_rust",
+    srcs: ["main.rs"],
+    rlibs: [
+        "libanyhow",
+        "libdrm_rust",
+        "libgbm_rust",
+        "libgl_bindgen_for_sdv_sample",
+        "liblog_rust",
+        "librustix",
+        "librenderlib",
+        "libsamplelibgl",
+    ],
+}
