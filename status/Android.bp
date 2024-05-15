@@ -1,0 +1,61 @@
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+rust_defaults {
+    name: "sdv_status@rust_defaults",
+    system_ext_specific: true,
+    product_available: true,
+    vendor_available: true,
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+}
+
+rust_ffi_shared {
+    name: "libsdv_status",
+    crate_name: "sdv_status",
+    defaults: [
+        "sdv_status@rust_defaults",
+        "sdv@rust_defaults",
+    ],
+    srcs: ["libsdv_status/lib.rs"],
+    export_include_dirs: ["include_c_abi"],
+}
+
+rust_bindgen {
+    name: "libsdv_status_sys",
+    crate_name: "sdv_status_sys",
+    defaults: [
+        "sdv_status@rust_defaults",
+        "sdv@rust_defaults",
+    ],
+    wrapper_src: "include_c_abi/sdv/status.h",
+    source_stem: "bindings",
+    shared_libs: ["libsdv_status"],
+    bindgen_flags: [
+        "--ctypes-prefix=core::ffi",
+        "--allowlist-function=ASDV_.*",
+        "--allowlist-type=ASDV_.*",
+        "--allowlist-var=ASDV_.*",
+        "--no-copy=ASDV_Status",
+        "--no-debug=ASDV_Status",
+    ],
+}
+
+rust_library {
+    name: "libsdv_status_rs",
+    crate_name: "sdv_status_rs",
+    defaults: [
+        "sdv_status@rust_defaults",
+        "sdv@rust_defaults",
+    ],
+    srcs: ["libsdv_status_rs/lib.rs"],
+    proc_macros: ["libnum_derive"],
+    rustlibs: [
+        "libnum_traits",
+        "libsdv_status_sys",
+        "libthiserror",
+    ],
+}
