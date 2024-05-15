@@ -1,5 +1,6 @@
 # Copyright 2023 Google LLC
 
+import functools
 import itertools
 import json
 import re
@@ -13,7 +14,7 @@ from zipfile import ZipFile
 import log
 
 from conf import *
-from dist_files import FileType, TargetFiles, HostFiles
+from dist_files import FileType, OutFiles
 from module_info import ModuleInfo, Class
 from soong import AndroidBPGenerator, AndroidBP
 
@@ -30,12 +31,23 @@ def extract_modules(base_dir, module_files, target_name):
 
   return output
 
-def is_ignored(module_name):
-  for pattern in IGNORED_MODULES:
-    if re.search(pattern, module_name):
-      return True
+@functools.cache
+def all_ignored_modules():
+  """
+  A LRU-cached version of all the ignored modules.
+  """
+  output = []
+  for globs in ARCHIVED_MODULES.values():
+    for ignored_modules in globs.values():
+      output.extend(ignored_modules)
 
-  return False
+  return output
+
+@functools.cache
+def is_ignored(module_name):
+  return any(
+    map(lambda regex: re.search(regex, module_name), all_ignored_modules())
+  )
 
 def glob_once(path, glob):
   output = list(path.glob(glob))
@@ -45,42 +57,49 @@ def glob_once(path, glob):
 
   return output.pop()
 
-def inject_zip_archive(zip_file, binary_dir):
-  path = Path(f"/tmp/sdv_binary_pdk_inject_{int(time())}")
-  log.info("Handling %s (%s)", zip_file, path)
+def recursive_copy(base_dir, glob, destination_dir):
+  destination_dir = Path(destination_dir)
+  destination_dir.mkdir(parents=True, exist_ok=True)
 
-  with ZipFile(zip_file, "r") as zip_archive:
+  sources = list(base_dir.glob(glob))
+  if not sources:
+    raise FileNotFoundError("No file found when globbing", base_dir, glob)
 
-    zip_archive.extractall(path)
-
-    for repo in (path / SDV_SRC_DIR).glob("*"):
-      log.info("  Injecting %s into %s", repo, binary_dir)
-      shutil.copytree(repo, binary_dir / SDV_BIN_DIR / repo.name, dirs_exist_ok=True)
+  for source in sources:
+    relative_path = source.relative_to(base_dir)
+    destination_path = destination_dir / relative_path
+    if source.is_file():
+      destination_path.parent.mkdir(parents=True, exist_ok=True)
+      shutil.copy2(source, destination_path)  # Use copy2 to preserve metadata
+    elif source.is_dir():
+      shutil.copytree(source, destination_path, dirs_exist_ok=True)
 
 def main(args):
-  sdv_binary_pdk_dir = args.dist_dir / SDV_BINARY_PDK_DIR
-  target_files = glob_once(args.dist_dir, f"{args.target_name}-target_files-*.zip")
-  host_files = args.out_dir / "host" #SDV_BINARY_PDK_HOST_ARCHIVE_DIR
-  module_info = glob_once(args.dist_dir, "module-info.json")
-  module_info = ModuleInfo(module_info, args.target_name)
+  product_out_dir = args.out_dir / "target/product" / args.target_name
+  host_files = args.out_dir / "host"
+  module_info = ModuleInfo(
+    glob_once(product_out_dir, "module-info.json"), args.target_name
+  )
 
-  # extract zip archives
-  for zip_file in sdv_binary_pdk_dir.glob("*.zip"):
-    if zip_file.name.endswith("samples.zip"):
-      continue
-    inject_zip_archive(zip_file, args.binary_dir)
+  for base_dir, globs in ARCHIVED_MODULES.items():
+    src_dir = args.src_dir / SDV_SRC_DIR / base_dir
+    dest_dir = args.binary_dir / SDV_BIN_DIR / base_dir
+    for glob in globs:
+      recursive_copy(src_dir, glob, dest_dir)
+
+  packages_dir = product_out_dir / SDV_BINARY_PDK_DIR / "packages"
 
   # load modules of interest
-  device_modules = extract_modules(sdv_binary_pdk_dir, DEVICE_MODULES_FILES, args.target_name)
+  device_modules = extract_modules(packages_dir, DEVICE_MODULES_FILES, args.target_name)
   log.debug("Device modules list %s", device_modules)
 
-  device_samples = extract_modules(sdv_binary_pdk_dir, DEVICE_SAMPLES_FILES, args.target_name)
+  device_samples = extract_modules(packages_dir, DEVICE_SAMPLES_FILES, args.target_name)
   log.debug("Device samples list %s", device_samples)
 
-  host_modules = extract_modules(sdv_binary_pdk_dir, HOST_MODULES_FILES, args.target_name)
+  host_modules = extract_modules(packages_dir, HOST_MODULES_FILES, args.target_name)
   log.debug("Host modules list %s", host_modules)
 
-  host_samples = extract_modules(sdv_binary_pdk_dir, HOST_SAMPLES_FILES, args.target_name)
+  host_samples = extract_modules(packages_dir, HOST_SAMPLES_FILES, args.target_name)
   log.debug("Host samples list %s", host_samples)
 
   # Let's figure out all the dependencies living in the SDV repositories
@@ -98,12 +117,12 @@ def main(args):
 
   log.debug("Required modules are: %s", required_modules)
 
-  device_archive = TargetFiles(target_files)
+  device_archive = OutFiles(product_out_dir)
   archive = {
     FileType.INIT_RC: device_archive,
     FileType.TARGET_FILE: device_archive,
     FileType.VINTF_FRAGMENT: device_archive,
-    FileType.HOST_FILE: HostFiles(host_files),
+    FileType.HOST_FILE: OutFiles(host_files),
   }
 
   for module_name in required_modules:

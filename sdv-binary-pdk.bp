@@ -13,21 +13,6 @@ genrule_defaults {
     ],
 }
 
-// Used for exporting executables built for the host side
-genrule_defaults {
-    name: "sdv@binary_pdk_dist_host",
-    target: {
-        linux_glibc_x86_64: {
-            dists: [
-                {
-                    targets: [sdv_binary_pdk_target],
-                    dir: sdv_binary_pdk_dir + "host/",
-                },
-            ],
-        }
-    }
-}
-
 // Used by targets distributing something as-is (e.g source code)
 genrule_defaults {
     name: "sdv@binary_pdk_dist",
@@ -37,26 +22,7 @@ genrule_defaults {
         "$(location soong_zip) -sha256 -o $(out) -l $(genDir)/list",
 }
 
-genrule {
-    name: "platform-dist",
-    defaults: ["sdv@binary_pdk_dist"],
-    srcs: [
-        "Android.bp",
-        "sdv-binary-pdk.bp"
-    ],
-    out: ["platform.zip"],
-}
-
-genrule {
-    name: "platform_logging-dist",
-    defaults: ["sdv@binary_pdk_dist"],
-    srcs: [
-        "logging/**/*",
-    ],
-    out: ["platform_logging.zip"],
-}
-
-// build target to archive sample code to be shared with Renault's partners
+// build target to archive sample code to be shared with OEM's partners
 // with access only to the binary PDK.
 genrule {
     name: "platform_samples-dist",
@@ -65,13 +31,4 @@ genrule {
         "samples/**/*",
     ],
     out: ["platform_samples.zip"],
-}
-
-genrule {
-    name: "platform_tracing-dist",
-    defaults: ["sdv@binary_pdk_dist"],
-    srcs: [
-        "tracing/**/*",
-    ],
-    out: ["platform_tracing.zip"],
 }

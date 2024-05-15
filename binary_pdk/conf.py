@@ -26,97 +26,150 @@ SDV_BIN_DIR = Path("system/software_defined_vehicle")
 # Path to where the artifacts of the binary PDK archive are, relative to $DIST_DIR
 SDV_BINARY_PDK_DIR = Path("sdv-binary-pdk")
 
-# Path to where the host artifacts of the binary PDK are
-SDV_BINARY_PDK_HOST_ARCHIVE_DIR = SDV_BINARY_PDK_DIR / "host"
-
 DEVICE_PREBUILT_DIR = Path("device")
 HOST_PREBUILT_DIR = Path("host")
 
-MODULES = [
+CORE_MODULES = [
   "AUTOMOTIVE_SERVICES",
+  "BASE_SERVICES",
   "CORE_SERVICES",
+  "CORE_TELEMETRY",
   "PLATFORM",
-  "TELEMETRY",
 ]
+
+IVI_MODULES = [
+  "IVI_SERVICES",
+  "IVI_TELEMETRY",
+]
+
+def module_list(module_list, suffix=None):
+  if suffix is None:
+    template = "SDV_{0}_PACKAGES.txt"
+  else:
+    template = "SDV_{0}_{1}_PACKAGES.txt".format("{0}", suffix)
+
+  return [template.format(module_type) for module_type in module_list]
 
 # In the dictionaries below, the key is a regex for the target name.
 # List of files describing modules for the device.
 DEVICE_MODULES_FILES = {
-  r"^.*$": [f"SDV_{module_type}_PACKAGES.txt" for module_type in MODULES],
-  r"^sdv_ivi_(arm64|cf)$": ["SDV_IVI_SERVICES_PACKAGES.txt"]
+  r"^.*$": module_list(CORE_MODULES),
+  r"^sdv_ivi_(arm64|cf)$": module_list(IVI_MODULES),
 }
 
 # List of files describing samples for the device.
 DEVICE_SAMPLES_FILES = {
-  r"^.*$": [f"SDV_{module_type}_SAMPLES_PACKAGES.txt" for module_type in MODULES],
-  r"^sdv_ivi_(arm64|cf)$": ["SDV_IVI_SERVICES_SAMPLES_PACKAGES.txt"]
+  r"^.*$": module_list(CORE_MODULES, "SAMPLES"),
+  r"^sdv_ivi_(arm64|cf)$": module_list(IVI_MODULES, "SAMPLES"),
 }
 
 # List of files describing modules for the host.
 HOST_MODULES_FILES = {
-  r"^.*$": [f"SDV_{module_type}_HOST_PACKAGES.txt" for module_type in MODULES]
+  r"^.*$": module_list(CORE_MODULES, "HOST"),
+  r"^sdv_ivi_(arm64|cf)$": module_list(IVI_MODULES, "HOST"),
 }
 
 # List of files describing samples for the device.
 HOST_SAMPLES_FILES = {
-  r"^.*$": [f"SDV_{module_type}_HOST_SAMPLES_PACKAGES.txt" for module_type in MODULES]
+  r"^.*$": module_list(CORE_MODULES, "HOST_SAMPLES"),
+  r"^sdv_ivi_(arm64|cf)$": module_list(IVI_MODULES, "HOST_SAMPLES"),
 }
 
-# List of ignored modules. These are regexes consumed by `is_ignored`.
-# These ignored modules are usually provided as sources. Some of them are also
-# AIDL interfaces.
-IGNORED_MODULES = [
-  # automotive_services/diagnostics/vsidl
-  r"^libdiagnostics_api.*$",
+# A dictionary with code to be archived. The structure is as follows:
+# <base_directory>:
+#   <glob>: <list with Soong modules related in that path
+#
+# The soong modules listed here are ignored as they are understood as built
+# from sources. The regexes in the list of ignored modules are consumed by
+# `is_ignored`.
+ARCHIVED_MODULES = {
+  "automotive_services": {
+    "diagnostics/vsidl/**/*": [
+      r"^libdiagnostics_api.*$",
+    ],
+    "diagnostics/README.md": [
+    ],
+    "concal/vsidl/**/*": [
+      r"^libconcal_api.*$",
+    ],
+    "concal/README.md": [],
+  },
+  "core_services": {
+    # RPC agent interfaces
+    "rpc_agent/aidl/**/*": [
+      r"^google\.sdv\.rpc-aidl.*$",
+    ],
 
-  # core_services/package_registry
-  r"^android\.sdv\.package_registry.*$",
+    # SD public interfaces
+    "service_discovery/aidl/public/**/*": [
+      r"^google\.sdv\.sd-aidl.*$",
+      r"^google\.sdv\.identity-aidl.*$",
+      r"^google\.sdv\.sd_common-aidl.*$",
+      r"^google\.sdv\.service_discovery\.common-aidl.*$",
+      r"^google\.sdv\.service_discovery\.discovery-aidl.*$",
+    ],
+    "service_discovery/aidl/Android.bp": [],
 
-  # core_services/rpc_agent
-  r"^google\.sdv\.rpc-aidl.*$", # RPC agent interfaces
+    # VHAL proxy demo, build from sources
+    "vhal_proxy/proto/**/*": [
+      r"^libvhal_proxy_proto_(cpp|rust)$",
+    ],
+    # SDV Gateway headers
+    "sdv_gateway/libsdvgateway/include/**/*": [],
 
-  # core_services/service_discovery
-  r"^google\.sdv\.sd-aidl.*$", # SD public interfaces
+    # open source
+    "service_authn/third_party/**/*": [
+      r"^libbinary_layout$",
+    ],
 
-  # core_services/samples/hal_proxy
-  r"^libvhal_proxy_proto_(cpp|rust)$", # VHAL proxy demo, build from sources
+    # Data tunnel headers and Rust wrappers
+    "data_tunnel/libsdv_dt/rs/**/*": [
+      r"^libsdv_dt_rust.*$",
+    ],
+    "data_tunnel/libsdv_dt/cpp/include/*": [],
+    "data_tunnel/libsdv_dt_core/include/*": [],
 
-  # core_services/service_authn
-  r"^libbinary_layout$", # open source
+    # SOME/IP AIDLs are available
+    "some_ip/aidl/**/*": [
+      r"^google\.sdv\.someip.*$",
+    ],
+    "some_ip/vsomeip_stack/**/*": [
+      r"^sdv_someip_stack_agent$",
+      r"^vsomeip_config\.json$",
+    ],
+    # core_services/vsidl
+    "vsidl/provider/**/*": [
+      r"^libsdv_config_provider.*$",
+    ],
+    "vsidl/middleware/**/*": [
+      r"^libsdvmiddleware_rpc_grpc_cpp_transport.*$",
+      r"^libsdvmiddleware_rpc_grpc_proto.*$",
+      r"^libsdvmiddleware_rpc_grpc_transport.*$",
+      r"^libsdvmiddleware_rpc.*$",
+      r"^libsdv_middleware_pubsub.*$",
+      r"^libsdvmiddleware_common.*$",
+    ],
+    "vsidl/common/**/*": [
+      r"^libsdv_vsidl_common.*$",
+    ],
+    "vsidl/Android.bp": [
+      r"^libvsidl_syntax_cpp.*$",
+      r"^libvsidl_syntax.*$",
+    ],
+    "vsidl/protos/**/*": [],
+  },
+  "platform": {
+    "tracing/**/*": [
+      r"^libsdv_tracing_(cpp|rust).*$",
+    ],
+    "logging/**/*": [
+      r"^libsdv_log.*$",
+    ],
+    "Android.bp": [],
+    "sdv-binary-pdk.bp": [],
+  },
+}
 
-  # core_services/service_discovery - service discovery AIDLs
-  r"^google\.sdv\.identity-aidl.*$",
-  r"^google\.sdv\.sd_common-aidl.*$",
-  r"^google\.sdv\.sd-aidl.*$",
-  r"^google\.sdv\.service_discovery\.common-aidl.*$",
-  r"^google\.sdv\.service_discovery\.discovery-aidl.*$",
-
-  # core_services/data_tunnel
-  r"^libsdv_dt_rust.*$", # build from sources
-
-  # core_services/some_ip
-  r"^google\.sdv\.someip.*$", # SOME/IP AIDLs are available
-  r"^sdv_someip_stack_agent$", # build from sources
-  r"^vsomeip_config\.json$", # build from sources
-
-  # core_services/vsidl
-  r"^libsdv_config_provider.*$",
-  r"^libsdv_middleware_pubsub.*$",
-  r"^libsdv_vsidl_common.*$",
-  r"^libsdvmiddleware_common.*$",
-  r"^libsdvmiddleware_rpc_grpc_cpp_transport.*$",
-  r"^libsdvmiddleware_rpc_grpc_proto.*$",
-  r"^libsdvmiddleware_rpc_grpc_transport.*$",
-  r"^libsdvmiddleware_rpc.*$",
-  r"^libvsidl_syntax_cpp.*$",
-  r"^libvsidl_syntax.*$",
-
-  # platform/logging
-  r"^libsdv_log.*$", # build from sources
-
-  # platform/tracing
-  r"^libsdv_tracing_(cpp|rust).*$",
-]
 
 # Extra configurations per module. The values defined here will appear in the
 # generated Android.bp file.
