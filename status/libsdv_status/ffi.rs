@@ -152,6 +152,12 @@ pub struct ASDV_Status {
 /// This function always returns a valid heap-allocated ASDV_Status. It aborts
 /// if an invalid status code is provided; or it fails to allocate the object on
 /// the heap. The caller is responsible for freeing the returned object.
+///
+/// # CAUTION
+///
+/// The error message for C APIs is an experimental feature that we are testing
+/// right now, and it may need to be removed in the future, and consequently API
+/// surface can be reshaped to accommodate that.
 #[no_mangle]
 pub unsafe extern "C" fn ASDV_Status_create(
     status_code: sdv_status_t,
@@ -232,6 +238,12 @@ pub unsafe extern "C" fn ASDV_Status_getStatus(
 ///
 /// The caller guarantees that `status` is a valid pointer created with
 /// ASDV_Status_create().
+///
+/// # CAUTION
+///
+/// The error message for C APIs is an experimental feature that we are testing
+/// right now, and it may need to be removed in the future, and consequently API
+/// surface can be reshaped to accommodate that.
 #[no_mangle]
 pub unsafe extern "C" fn ASDV_Status_getMessage(
     status: Option<NonNull<ASDV_Status>>,
