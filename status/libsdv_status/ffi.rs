@@ -210,6 +210,26 @@ unsafe fn get_status_ref(status: Option<NonNull<ASDV_Status>>) -> Option<Arc<ASD
     }
 }
 
+/// Clones an ASDV_Status.
+///
+/// This function increments the internal reference counter and does not use
+/// extra memory. The cloned ASDV_Status must be destroyed with
+/// ASDV_Status_destroy() as the original ASDV_Status does.
+///
+/// The caller guarantees that `status` is a valid pointer created with
+/// ASDV_Status_create().
+#[no_mangle]
+pub unsafe extern "C" fn ASDV_Status_clone(
+    status: Option<NonNull<ASDV_Status>>,
+) -> Option<NonNull<ASDV_Status>> {
+    // SAFETY: The caller guarantees that `status` is a valid pointer created
+    // with ASDV_Status_create().
+    match unsafe { get_status_ref(status) } {
+        Some(s) => NonNull::new(Arc::into_raw(s) as *mut ASDV_Status),
+        None => None,
+    }
+}
+
 /// Check if an ASDV_Status is Ok.
 ///
 /// The caller guarantees that `status` is a valid pointer created with
@@ -265,6 +285,9 @@ pub unsafe extern "C" fn ASDV_Status_getMessage(
 }
 
 /// Deletes an ASDV_Status created by ASDV_Status_create().
+///
+/// This function decrements the internal reference counter and frees the
+/// resources when the counter reaches zero.
 ///
 /// The caller guarantees that `status` is a valid pointer created with
 /// ASDV_Status_create().
@@ -333,6 +356,18 @@ mod tests {
         unsafe {
             let status = Some(ASDV_Status_create(ASDV_STATUS_UNAUTHENTICATED + 1, None));
             ASDV_Status_destroy(status);
+        }
+    }
+
+    #[test]
+    fn clone_status_and_free() {
+        unsafe {
+            let status = Some(ASDV_Status_create(ASDV_STATUS_ALREADY_EXISTS, None));
+            assert_eq!(ASDV_STATUS_ALREADY_EXISTS, ASDV_Status_getStatus(status));
+            let status_clone = ASDV_Status_clone(status);
+            assert_eq!(status, status_clone);
+            ASDV_Status_destroy(status);
+            ASDV_Status_destroy(status_clone);
         }
     }
 }
