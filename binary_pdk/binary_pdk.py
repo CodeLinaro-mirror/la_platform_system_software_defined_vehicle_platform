@@ -129,6 +129,10 @@ def main(args):
         log.debug("NOT Updating module: %s: mutation", module.name)
         continue
 
+    if module.within_apex:
+      log.debug("NOT Updating module: %s: within APEX", module.name)
+      continue
+
     log.debug("Updating module %s (%s)", module.name, module.variants)
 
     for file_type, installed_files in module.installed_files.items():
