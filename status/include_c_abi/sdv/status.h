@@ -199,6 +199,12 @@ extern "C" {
  * This function always returns a valid heap-allocated ASDV_Status. It aborts
  * if an invalid status code is provided; or it fails to allocate the object on
  * the heap. The caller is responsible for freeing the returned object.
+ *
+ * # CAUTION
+ *
+ * The error message for C APIs is an experimental feature that we are testing
+ * right now, and it may need to be removed in the future, and consequently API
+ * surface can be reshaped to accommodate that.
  */
 ASDV_Status* ASDV_Status_create(sdv_status_t status_code, char* message);
 
@@ -228,6 +234,12 @@ sdv_status_t ASDV_Status_getStatus(ASDV_Status* status);
  *
  * The caller guarantees that `status` is a valid pointer created with
  * ASDV_Status_create().
+ *
+ * # CAUTION
+ *
+ * The error message for C APIs is an experimental feature that we are testing
+ * right now, and it may need to be removed in the future, and consequently API
+ * surface can be reshaped to accommodate that.
  */
 char* ASDV_Status_getMessage(ASDV_Status* status);
 
