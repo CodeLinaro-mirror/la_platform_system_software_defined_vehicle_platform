@@ -8,10 +8,7 @@ rust_bindgen {
         "libEGL",
         "libGLESv2",
     ],
-    visibility: [
-        "//system/software_defined_vehicle/platform/samples/media/opengl/multi_display",
-        "//system/software_defined_vehicle/platform/samples/media/opengl/draw_camera",
-    ],
+    visibility: ["//system/software_defined_vehicle/platform/samples/media/opengl:__subpackages__"],
 }
 
 rust_library {
