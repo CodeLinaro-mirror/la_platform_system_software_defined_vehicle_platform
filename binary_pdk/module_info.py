@@ -301,6 +301,48 @@ class Module:
 
     raise RuntimeError("Unsupported class", self.class_)
 
+  @staticmethod
+  def get_host_relative_path(file):
+    """Return the relative install path for a given host file.
+
+    The relative install path is the path relative to the host files. For
+    instance, if the file is installed in <host_type>/bin/sdv_hello_sample
+    the relative install path is bin/sdv_hello_sample.
+
+    If the file is installed in <host_type>/file, the relative path is ./file,
+    which in this case is represented by returning `None`.
+    """
+    try:
+        # ./<host_type>/etc/<rel_path>/sdv_hello_sample.json relative to ./<host_type>/etc = <rel_path>/sdv_hello_sample.json
+      relative_path = file.relative_to(file.parents[-3])
+      if relative_path.name != ".":
+        return relative_path
+    except IndexError: # No relative path
+      pass
+
+    return None
+
+  @staticmethod
+  def get_target_relative_path(file):
+    """Return the relative install path for a given target file.
+
+    The relative install path is the path relative to the partition. For
+    instance, if the file is installed in /system/bin/sdv_hello_sample.so,
+    the relative install path is bin/sdv_hello_sample.so.
+
+    If the file is installed in /system/file, the relative path is ./file, which
+    in this case is represented by returning `None`.
+    """
+    try:
+        # ./<partition>/etc/<rel_path>/sdv_hello_sample.json relative to ./<partition>/etc = <rel_path>/sdv_hello_sample.json
+      relative_path = file.relative_to(file.parents[-3])
+      if relative_path.name != ".":
+        return relative_path
+    except IndexError: # No relative path
+      pass
+
+    return None
+
   def to_android_bp(self, stream):
     try:
       module = {**SOONG_RULES_TEMPLATES[self.soong_rule]}
@@ -322,19 +364,27 @@ class Module:
     android_module = {}
     host_module = {}
 
-    if self.soong_rule in (soong.RuleType.PREBUILT_ETC, soong.RuleType.PREBUILT_APEX):
+    # Below we populate either the `src` or `srcs` fields, depending on the Soong rule
+    if self.soong_rule is soong.RuleType.PREBUILT_APEX:
       module["src"] = str(DEVICE_PREBUILT_DIR / target_files[0])
 
-      if self.soong_rule == soong.RuleType.PREBUILT_ETC:
-        installed_file = Path(module["src"])
-        module["relative_install_path"] = str(
-          # vendor/etc/foo/bar.relative_to(vendor/etc) = foo/bar
-          installed_file.relative_to(installed_file.parents[-4]).parent
-        )
-        module["filename"] = installed_file.name
+    elif self.soong_rule is soong.RuleType.PREBUILT_ETC:
+      installed_file = Path(target_files[0])
+      relative_install_path = self.get_target_relative_path(installed_file)
+      module["src"] = str(DEVICE_PREBUILT_DIR / installed_file)
+      module["filename"] = installed_file.name
+
+      if relative_install_path:
+        module["relative_install_path"] = str(relative_install_path.parent)
 
     elif self.soong_rule in (soong.RuleType.PREBUILT_ETC_HOST, soong.RuleType.PREBUILT_ROOT_HOST):
-      module["src"] = str(HOST_PREBUILT_DIR / host_files[0])
+      installed_file = Path(host_files[0])
+      relative_install_path = self.get_host_relative_path(installed_file)
+      module["src"] = str(HOST_PREBUILT_DIR / installed_file)
+      module["filename"] = installed_file.name
+
+      if relative_install_path:
+        module["relative_install_path"] = str(relative_install_path.parent)
 
     else:
       if target_files:
@@ -351,25 +401,37 @@ class Module:
 
     # cc_prebuilt_binary may have only one installed file.
     if self.soong_rule in (soong.RuleType.CC_PREBUILT_BINARY, soong.RuleType.CC_PREBUILT_LIBRARY_SHARED):
-      module["device_supported"] = len(target_files) > 0
-      module["host_supported"] = len(host_files) > 0
-
       if len(host_files) != 1 and len(target_files) != 1:
         raise RuntimeError(
           f"{soong.RuleType.CC_PREBUILT_BINARY} must have only one src file", target_files
         )
 
-    if init_rc_files and self.soong_rule in (soong.RuleType.CC_PREBUILT_BINARY,):
-        module["init_rc"] = [
-          str(DEVICE_PREBUILT_DIR / file)
-          for file in init_rc_files
-        ]
+      module["device_supported"] = len(target_files) > 0
+      module["host_supported"] = len(host_files) > 0
 
-    if vintf_fragments and self.soong_rule in (soong.RuleType.CC_PREBUILT_BINARY,):
-        module["vintf_fragments"] = [
-          str(DEVICE_PREBUILT_DIR / file)
-          for file in vintf_fragments
-        ]
+      if self.soong_rule == soong.RuleType.CC_PREBUILT_BINARY:
+        if init_rc_files:
+            module["init_rc"] = [
+              str(DEVICE_PREBUILT_DIR / file)
+              for file in init_rc_files
+            ]
+
+        if vintf_fragments:
+            module["vintf_fragments"] = [
+              str(DEVICE_PREBUILT_DIR / file)
+              for file in vintf_fragments
+            ]
+
+        if android_module:
+          relative_install_path = self.get_target_relative_path(Path(target_files[0]))
+          if relative_install_path and relative_install_path.parent.name:
+            android_module["relative_install_path"] = str(relative_install_path.parent)
+
+        if host_module:
+          relative_install_path = self.get_host_relative_path(Path(host_files[0]))
+
+          if relative_install_path and relative_install_path.parent.name:
+            host_module["relative_install_path"] = str(relative_install_path.parent)
 
     for mutation in self.mutations:
       module[f"{mutation.value.lower()}_available"] = True
@@ -456,6 +518,4 @@ class Module:
           module["target"] = {}
         module["target"]["host"] = host_module
 
-    #print(self.soong_rule)
-    #print(module)
     self.bp_generator.get_android_bp({self.soong_rule: module}, stream)
