@@ -1,4 +1,5 @@
 package {
+    default_team: "trendy_team_automotive",
     default_applicable_licenses: ["sdv_license"],
 }
 
@@ -7,6 +8,19 @@ rust_defaults {
     system_ext_specific: true,
     product_available: true,
     vendor_available: true,
+    host_supported: true,
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+}
+
+cc_defaults {
+    name: "sdv_status@cc_defaults",
+    system_ext_specific: true,
+    product_available: true,
+    vendor_available: true,
+    host_supported: true,
     apex_available: [
         "//apex_available:platform",
         "//apex_available:anyapex",
@@ -57,5 +71,35 @@ rust_library {
         "libnum_traits",
         "libsdv_status_sys",
         "libthiserror",
+    ],
+}
+
+cc_library {
+    name: "libsdv_status_cpp",
+    defaults: [
+        "sdv_status@cc_defaults",
+        "sdv@cc_defaults",
+    ],
+    srcs: ["libsdv_status_cpp/*.cpp"],
+    export_include_dirs: ["include_cpp"],
+    shared_libs: [
+        "libsdv_status",
+    ],
+}
+
+cc_test_host {
+    name: "libsdv_status_cpp_unit_tests",
+    defaults: ["sdv@cc_defaults"],
+    srcs: ["libsdv_status_cpp/tests/*.cpp"],
+    shared_libs: [
+        "libsdv_status",
+    ],
+    static_libs: [
+        "libsdv_status_cpp",
+        "libgtest",
+    ],
+    test_suites: [
+        "general-tests",
+        "automotive-sdv-tests",
     ],
 }

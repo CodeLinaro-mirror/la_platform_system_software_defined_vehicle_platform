@@ -206,7 +206,7 @@ extern "C" {
  * right now, and it may need to be removed in the future, and consequently API
  * surface can be reshaped to accommodate that.
  */
-ASDV_Status* ASDV_Status_create(sdv_status_t status_code, char* message);
+ASDV_Status* ASDV_Status_create(sdv_status_t status_code, const char* message);
 
 /**
  * Creates an OK status.
@@ -214,12 +214,24 @@ ASDV_Status* ASDV_Status_create(sdv_status_t status_code, char* message);
 ASDV_Status* ASDV_Status_createOk(void);
 
 /**
+ * Clones an ASDV_Status.
+ *
+ * This function increments the internal reference counter and does not use
+ * extra memory. The cloned ASDV_Status must be destroyed with
+ * ASDV_Status_destroy() as the original ASDV_Status does.
+ *
+ * The caller guarantees that `status` is a valid pointer created with
+ * ASDV_Status_create().
+ */
+ASDV_Status* ASDV_Status_clone(const ASDV_Status* status);
+
+/**
  * Check if an ASDV_Status is Ok.
  *
  * The caller guarantees that `status` is a valid pointer created with
  * ASDV_Status_create().
  */
-bool ASDV_Status_isOk(ASDV_Status* status);
+bool ASDV_Status_isOk(const ASDV_Status* status);
 
 /**
  * Gets the status code of an ASDV_Status.
@@ -227,7 +239,7 @@ bool ASDV_Status_isOk(ASDV_Status* status);
  * The caller guarantees that `status` is a valid pointer created with
  * ASDV_Status_create().
  */
-sdv_status_t ASDV_Status_getStatus(ASDV_Status* status);
+sdv_status_t ASDV_Status_getStatus(const ASDV_Status* status);
 
 /**
  * Gets the error message of an ASDV_Status.
@@ -241,10 +253,13 @@ sdv_status_t ASDV_Status_getStatus(ASDV_Status* status);
  * right now, and it may need to be removed in the future, and consequently API
  * surface can be reshaped to accommodate that.
  */
-char* ASDV_Status_getMessage(ASDV_Status* status);
+char* ASDV_Status_getMessage(const ASDV_Status* status);
 
 /**
  * Deletes an ASDV_Status created by ASDV_Status_create().
+ *
+ * This function decrements the internal reference counter and frees the
+ * resources when the counter reaches zero.
  *
  * The caller guarantees that `status` is a valid pointer created with
  * ASDV_Status_create().
