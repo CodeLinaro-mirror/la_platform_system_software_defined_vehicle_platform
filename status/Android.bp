@@ -56,6 +56,9 @@ rust_bindgen {
         "--no-copy=ASDV_Status",
         "--no-debug=ASDV_Status",
     ],
+    visibility: [
+        "//system/software_defined_vehicle:__subpackages__",
+    ],
 }
 
 rust_library {
