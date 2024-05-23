@@ -4,7 +4,6 @@ import enum
 import json
 
 from pathlib import Path
-
 import soong
 
 from conf import *
@@ -126,7 +125,7 @@ class ModuleInfo:
 
     def recurse_deps(dep, dep_list):
       module_data = self.data[dep]
-      for dep in module_data.get("dependencies", []):
+      for dep in module_data.get("dependencies", []) + module_data.get("required", []):
         self.assert_module(dep)
         dep_data = self.data[dep]
 
@@ -166,7 +165,7 @@ class Module:
   def partition(self):
     target_files = self.installed_files[FileType.TARGET_FILE]
     if target_files:
-      return target_files[0].split("/")[0]
+      return target_files[0].parts[0]
 
     return None
 
@@ -188,6 +187,14 @@ class Module:
     return self.data["path"][0].split("/")[2]
 
   @property
+  def within_apex(self):
+    if self.installed_files[FileType.TARGET_FILE]:
+      # ./<product>/apex/<apex name> relative to ./<product> = apex
+      return self.installed_files[FileType.TARGET_FILE][0].parents[-2].name == "apex"
+
+    return False
+
+  @property
   def installed_files(self):
     output = { type_: [] for type_ in FileType }
 
@@ -195,12 +202,14 @@ class Module:
       file_type = FileType.get(file)
 
       if file_type == FileType.HOST_FILE:
-        pass
         if file.name.endswith(".dylib.so"):
           continue
+
         output[file_type].append(file.relative_to(file.parents[-3]))
+
       elif file_type in (FileType.TARGET_FILE, FileType.VINTF_FRAGMENT, FileType.INIT_RC):
-        output[file_type].append(str(file.relative_to(file.parents[-5])))
+        output[file_type].append(file.relative_to(file.parents[-5]))
+
       else:
         raise RuntimeError("Unknown file type", file)
 
@@ -395,6 +404,28 @@ class Module:
       # this covers the whole_static_library case too.
       self.parent.get_module(dep).class_ not in (Class.RLIB_LIBRARIES, Class.STATIC_LIBRARIES)
     ]
+
+    # Soong doesn't mutate dependencies in the "required" field, thus, we manually
+    # inject all the mutated dependencies to make sure that they are also installed
+    # Note however, that certain dependencies doesn't have mutations, e.g. if
+    # they are deemed ABI stable.
+    for mutation in self.mutations:
+      mutated_required = map(lambda dep: f"{dep}.{mutation.value.lower()}", required)
+      for dep in mutated_required:
+        try:
+          self.parent.assert_module(dep)
+          required.append(dep)
+        except ValueError:
+          pass
+
+    # And finally the original "required" modules...
+    for dep in sorted(self.data.get("required", [])):
+
+      # ..that aren't within APEXes
+      if self.parent.get_module(dep).within_apex:
+        continue
+
+      required.append(dep)
 
     android_required = [
       dep for dep in required
