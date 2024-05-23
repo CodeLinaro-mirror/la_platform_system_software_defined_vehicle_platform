@@ -3,4 +3,4 @@
 //! SDV error Rust APIs
 mod status;
 
-pub use status::{SdvResult, SdvStatus};
+pub use status::{SdvResult, SdvStatus, SdvStatusCode};
