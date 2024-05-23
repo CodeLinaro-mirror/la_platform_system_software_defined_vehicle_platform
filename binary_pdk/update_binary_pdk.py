@@ -22,8 +22,8 @@ def parse_args():
     required=True,
   )
   parser.add_argument(
-    "--dist-dir",
-    help="Path to the 'dist/' directory of the Android build system. (deprecated)",
+    "--src-dir",
+    help="Path to the directory where the source code is located.",
     required=True,
     type=Path,
   )
@@ -35,10 +35,6 @@ def parse_args():
   )
 
   args = parser.parse_args()
-
-  if args.dist_dir is not None and args.out_dir is None:
-    log.warning("--dist-dir is going to be deprecated in favor of --out-dir")
-    args.out_dir = args.dist_dir.parent
 
   return args
 
