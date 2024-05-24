@@ -6,6 +6,7 @@
 
 #include "status.hpp"
 
+#include <cassert>
 #include <variant>
 
 namespace sdv {
