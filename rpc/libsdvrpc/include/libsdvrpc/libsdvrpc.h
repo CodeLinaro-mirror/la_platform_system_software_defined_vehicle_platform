@@ -83,37 +83,4 @@ void ASDV_shutdownService(ASDV_Server* _Nonnull server) __INTRODUCED_IN(35);
 AIBinder* _Nullable ASDV_checkService(const ASDV_ServiceIdentity* _Nonnull identity)
         __INTRODUCED_IN(35);
 
-/**
- * Add an SDV service's listening port.
- *
- * Calling this function with the same token will fail (though it's not guaranteed to).
- *
- * Introduced in API level 35.
- *
- * Note: This is a temporary workaround that should be removed and/or deprecated if past API
- * level 35.
- *
- * \param listening_port Service's listening port to be registered with SDV RPC Agent.
- * \param token Registration token received from SDV Service Discovery.
- */
-void ASDV_registerServiceListeningPort(int listening_port,
-                                       const ASDV_RegistrationToken* _Nonnull token)
-        __INTRODUCED_IN(35);
-
-/**
- * Retrieves an existing SDV server service's address and port string.
- *
- * Calling this function with the same token will fail (though it's not guaranteed to).
- *
- * Introduced in API level 35.
- *
- * Note: This is a temporary workaround that should be removed and/or deprecated if past API
- * level 35.
- *
- * \param address Server service's address will be retrieved here.
- * \param identity Service identity, acquired from SDV Service Discovery.
- */
-void ASDV_getServerAddress(const char* _Nonnull address,
-                           const ASDV_ServiceIdentity* _Nonnull identity) __INTRODUCED_IN(35);
-
 __END_DECLS
