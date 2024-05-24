@@ -85,20 +85,4 @@ ServiceIdentity findService(ServiceFqin fqin) {
     return services[0].identity;
 }
 
-void registerServiceListeningPort(::aidl::google::sdv::sd_common::ServiceFqin fqin,
-                                  int listeningPort) {
-    const auto token = sdv::sd::registerService(fqin);
-    ASDV_registerServiceListeningPort(listeningPort, rpc::toNdk(token).get());
-}
-
-std::string getServerAddress(::aidl::google::sdv::sd_common::ServiceFqin fqin) {
-    const auto serviceIdentity = findService(fqin);
-    // Need to reserve the address string because it is passed as a const char* via a
-    // C-interface and copied to in libsdvrpc.
-    std::string address;
-    address.reserve(20);
-    ASDV_getServerAddress(address.data(), rpc::toNdk(serviceIdentity).get());
-    return address;
-}
-
 }  // namespace android::sdv::sd
