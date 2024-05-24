@@ -11,8 +11,9 @@ use std::fmt::{self, Debug, Display};
 use std::ptr::NonNull;
 
 /// SDV error status codes.
-#[derive(Clone, Debug, PartialEq, PartialOrd, Eq, Hash, num_derive::FromPrimitive)]
+#[derive(Copy, Clone, Debug, PartialEq, PartialOrd, Eq, Hash, num_derive::FromPrimitive)]
 #[repr(i32)]
+#[must_use]
 pub enum SdvStatusCode {
     /// The operation completed successfully.
     Ok = sys::ASDV_STATUS_OK as i32,
@@ -66,6 +67,25 @@ pub enum SdvStatusCode {
     Unauthenticated = sys::ASDV_STATUS_UNAUTHENTICATED as i32,
 }
 
+impl SdvStatusCode {
+    /// Panics if `self` is not the same as OK value.
+    pub fn expect(&self, msg: &'static str) {
+        if *self != SdvStatusCode::Ok {
+            let code = *self as i32;
+            panic!("SdvStatusCode::{self:?}[{code}]: {msg}");
+        }
+    }
+}
+
+/// Convert raw sdv_status_t to [SdvStatusCode] values.
+/// This function converts any unknown enum values to [SdvStatusCode::Unknown] to provide backwards
+/// and forward compatibility with any change in status codes.
+impl From<sys::sdv_status_t> for SdvStatusCode {
+    fn from(val: sys::sdv_status_t) -> SdvStatusCode {
+        SdvStatusCode::from_i32(val).unwrap_or(SdvStatusCode::Unknown)
+    }
+}
+
 /// SDV error type.
 #[derive(thiserror::Error)]
 pub struct SdvStatus(NonNull<sys::ASDV_Status>);
@@ -73,33 +93,45 @@ pub struct SdvStatus(NonNull<sys::ASDV_Status>);
 impl SdvStatus {
     /// Creates a new `SdvStatus` without an error message.
     pub fn new(code: SdvStatusCode) -> SdvStatus {
-        // SAFETY: ASDV_Status_create() always returns a new, heap allocated
-        // pointer to an `ASDV_Status` object. And the pointer is immediately
-        // stored in the SdvStatus that has a Drop trait implementation for
-        // proper cleanup.
+        // SAFETY: it is safe to call ASDV_Status_create() with a null pointer to create an
+        // ASDV_Status without an error message.
         let c_status: *mut sys::ASDV_Status =
             unsafe { sys::ASDV_Status_create(code as i32, std::ptr::null_mut()) };
+        SdvStatus(NonNull::new(c_status).expect("ASDV_Status_create() never returns NULL"))
+    }
+
+    /// Creates a new `SdvStatus` without an error message from the provided raw `sdv_status_t`.
+    pub fn from_raw_code(code: sys::sdv_status_t) -> SdvStatus {
+        Self::new(code.into())
+    }
+
+    /// Creates a new SdvStatus with a human readable error message from the provided raw `sdv_status_t`.
+    ///
+    /// This function panics if the message contain any NUL byte.
+    pub fn with_message<T: AsRef<str>>(code: SdvStatusCode, message: T) -> SdvStatus {
+        let c_message =
+            CString::new(message.as_ref()).expect("The error message cannot contain any NUL byte");
+        // SAFETY: c_message is guaranteed to be a NUL-terminate C string for consumption by ASDV_Status_create.
+        let c_status =
+            unsafe { sys::ASDV_Status_create(code as i32, c_message.as_ptr() as *mut c_char) };
         SdvStatus(NonNull::new(c_status).expect("ASDV_Status_create() never returns NULL"))
     }
 
     /// Creates a new SdvStatus with a human readable error message.
     ///
     /// This function panics if the message contain any NUL byte.
-    pub fn with_message<T: AsRef<str>>(code: SdvStatusCode, message: T) -> SdvStatus {
-        let c_message =
-            CString::new(message.as_ref()).expect("The error message cannot contain any NUL byte");
-        // SAFETY: ASDV_Status_create() always returns a new, heap allocated
-        // pointer to an `ASDV_Status` object.
-        let c_status =
-            unsafe { sys::ASDV_Status_create(code as i32, c_message.as_ptr() as *mut c_char) };
-        SdvStatus(NonNull::new(c_status).expect("ASDV_Status_create() never returns NULL"))
+    pub fn from_raw_code_with_message<T: AsRef<str>>(
+        code: sys::sdv_status_t,
+        message: T,
+    ) -> SdvStatus {
+        Self::with_message(code.into(), message)
     }
 
     /// Gets the status code.
     pub fn status_code(&self) -> SdvStatusCode {
         // SAFETY: `SdvStatus` always contains a valid pointer.
         let c_status_code = unsafe { sys::ASDV_Status_getStatus(self.0.as_ptr()) };
-        SdvStatusCode::from_i32(c_status_code).expect("ASDV_Status always owns a valid status")
+        SdvStatusCode::from(c_status_code)
     }
 }
 
@@ -152,6 +184,33 @@ mod tests {
     use super::*;
 
     #[test]
+    fn create_status_code_from_i32() {
+        let v = vec![
+            (0, SdvStatusCode::Ok),
+            (1, SdvStatusCode::Cancelled),
+            (2, SdvStatusCode::Unknown),
+            (3, SdvStatusCode::InvalidArgument),
+            (4, SdvStatusCode::DeadlineExceeded),
+            (5, SdvStatusCode::NotFound),
+            (6, SdvStatusCode::AlreadyExists),
+            (7, SdvStatusCode::PermissionDenied),
+            (8, SdvStatusCode::ResourceExhausted),
+            (9, SdvStatusCode::FailedPrecondition),
+            (10, SdvStatusCode::Aborted),
+            (11, SdvStatusCode::OutOfRange),
+            (12, SdvStatusCode::Unimplemented),
+            (13, SdvStatusCode::Internal),
+            (14, SdvStatusCode::Unavailable),
+            (15, SdvStatusCode::DataLoss),
+            (16, SdvStatusCode::Unauthenticated),
+        ];
+
+        for (status_code, status) in v.into_iter() {
+            assert_eq!(SdvStatusCode::from_i32(status_code).unwrap(), status)
+        }
+    }
+
+    #[test]
     fn create_status_code_from_int() {
         let v = vec![
             (0, SdvStatusCode::Ok),
@@ -174,8 +233,32 @@ mod tests {
         ];
 
         for (status_code, status) in v.into_iter() {
-            assert_eq!(status, SdvStatusCode::from_i32(status_code).unwrap())
+            assert_eq!(SdvStatusCode::from(status_code), status)
         }
+    }
+
+    #[test]
+    fn create_status_code_from_int_unknown() {
+        let range = -100..-1;
+        for status_code in range {
+            assert_eq!(SdvStatusCode::from(status_code), SdvStatusCode::Unknown)
+        }
+
+        let range = 17..100;
+        for status_code in range {
+            assert_eq!(SdvStatusCode::from(status_code), SdvStatusCode::Unknown)
+        }
+    }
+
+    #[test]
+    fn status_code_expect_does_not_panic() {
+        SdvStatusCode::Ok.expect("this will not panic")
+    }
+
+    #[test]
+    #[should_panic(expected = "SdvStatusCode::Unknown[2]: this will panic")]
+    fn status_code_expect_does_panic() {
+        SdvStatusCode::Unknown.expect("this will panic")
     }
 
     #[test]
