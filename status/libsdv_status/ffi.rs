@@ -146,6 +146,7 @@ pub struct ASDV_Status {
 
 /// Create an ASDV_Status with the provided error code and message.
 ///
+/// # Safety
 /// The caller guarantees that `message` pointer is either NULL or a valid
 /// NUL-terminated C string.
 ///
@@ -193,6 +194,7 @@ pub extern "C" fn ASDV_Status_createOk() -> NonNull<ASDV_Status> {
 //
 // See https://mozilla.github.io/uniffi-rs/internals/object_references.html
 //
+/// # Safety
 // The caller guarantees that `status` is a valid pointer created with
 // ASDV_Status_create().
 unsafe fn get_status_ref(status: Option<NonNull<ASDV_Status>>) -> Option<Arc<ASDV_Status>> {
@@ -216,6 +218,7 @@ unsafe fn get_status_ref(status: Option<NonNull<ASDV_Status>>) -> Option<Arc<ASD
 /// extra memory. The cloned ASDV_Status must be destroyed with
 /// ASDV_Status_destroy() as the original ASDV_Status does.
 ///
+/// # Safety
 /// The caller guarantees that `status` is a valid pointer created with
 /// ASDV_Status_create().
 #[no_mangle]
@@ -232,6 +235,7 @@ pub unsafe extern "C" fn ASDV_Status_clone(
 
 /// Check if an ASDV_Status is Ok.
 ///
+/// # Safety
 /// The caller guarantees that `status` is a valid pointer created with
 /// ASDV_Status_create().
 #[no_mangle]
@@ -243,6 +247,7 @@ pub unsafe extern "C" fn ASDV_Status_isOk(status: Option<NonNull<ASDV_Status>>) 
 
 /// Gets the status code of an ASDV_Status.
 ///
+/// # Safety
 /// The caller guarantees that `status` is a valid pointer created with
 /// ASDV_Status_create().
 #[no_mangle]
@@ -256,6 +261,7 @@ pub unsafe extern "C" fn ASDV_Status_getStatus(
 
 /// Gets the error message of an ASDV_Status.
 ///
+/// # Safety
 /// The caller guarantees that `status` is a valid pointer created with
 /// ASDV_Status_create().
 ///
@@ -289,6 +295,7 @@ pub unsafe extern "C" fn ASDV_Status_getMessage(
 /// This function decrements the internal reference counter and frees the
 /// resources when the counter reaches zero.
 ///
+/// # Safety
 /// The caller guarantees that `status` is a valid pointer created with
 /// ASDV_Status_create().
 #[no_mangle]
