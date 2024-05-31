@@ -100,11 +100,6 @@ impl SdvStatus {
         SdvStatus(NonNull::new(c_status).expect("ASDV_Status_create() never returns NULL"))
     }
 
-    /// Creates a new `SdvStatus` without an error message from the provided raw `sdv_status_t`.
-    pub fn from_raw_code(code: sys::sdv_status_t) -> SdvStatus {
-        Self::new(code.into())
-    }
-
     /// Creates a new SdvStatus with a human readable error message from the provided raw `sdv_status_t`.
     ///
     /// This function panics if the message contain any NUL byte.
@@ -117,6 +112,31 @@ impl SdvStatus {
         SdvStatus(NonNull::new(c_status).expect("ASDV_Status_create() never returns NULL"))
     }
 
+    /// Clones and converts an ASDV_Status into a SdvStatus.
+    ///
+    /// This function does not takes ownership of the ASDV_Status pointer. You
+    /// should call ASDV_Status_destroy() if you do not use the ASDV_Status any
+    /// more.
+    ///
+    /// This API is typically used by Rust wrappers of C APIs that want to
+    /// create a SdvStatus from an ASDV_Status.
+    ///
+    /// # Safety
+    ///
+    /// The caller guarantees that `c_status` is a valid pointer created with
+    /// ASDV_Status_create().
+    pub unsafe fn with_c_status(c_status: *mut sys::ASDV_Status) -> SdvStatus {
+        // SAFETY:  The caller guarantees that `c_status` is a valid pointer
+        // created with ASDV_Status_create().
+        let cloned_c_status = unsafe { sys::ASDV_Status_clone(c_status) };
+        SdvStatus(NonNull::new(cloned_c_status).expect("The provided ASDV_Status is not NULL"))
+    }
+
+    /// Creates a new `SdvStatus` without an error message from the provided raw `sdv_status_t`.
+    pub fn from_raw_code(code: sys::sdv_status_t) -> SdvStatus {
+        Self::new(code.into())
+    }
+
     /// Creates a new SdvStatus with a human readable error message.
     ///
     /// This function panics if the message contain any NUL byte.
@@ -125,6 +145,23 @@ impl SdvStatus {
         message: T,
     ) -> SdvStatus {
         Self::with_message(code.into(), message)
+    }
+
+    /// Consumes and converts a SdvStatus into ASDV_Status.
+    ///
+    /// This leaks the underlying ASDV_Status into the C world where it has to
+    /// be freed with ASDV_Status_destroy().
+    ///
+    /// This API is typically used by Rust implementations of C APIs that need
+    /// to pass a SdvStatus over FFI boundaries.
+    pub fn into_raw(self) -> *mut sys::ASDV_Status {
+        let status = std::mem::ManuallyDrop::new(self);
+        status.0.as_ptr()
+    }
+
+    /// Checks if the status is OK.
+    pub fn is_ok(&self) -> bool {
+        self.status_code() == SdvStatusCode::Ok
     }
 
     /// Gets the status code.
@@ -176,8 +213,29 @@ impl Debug for SdvStatus {
     }
 }
 
+/// Conversion from SdvResult<()> to SdvStatus.
+impl From<SdvResult<()>> for SdvStatus {
+    fn from(result: SdvResult<()>) -> SdvStatus {
+        match result {
+            Ok(_) => SdvStatus::new(SdvStatusCode::Ok),
+            Err(e) => e,
+        }
+    }
+}
+
 /// SDV result type.
 pub type SdvResult<T> = std::result::Result<T, SdvStatus>;
+
+/// Conversion from SdvStatus to SdvResult<()> .
+impl From<SdvStatus> for SdvResult<()> {
+    fn from(status: SdvStatus) -> SdvResult<()> {
+        if status.is_ok() {
+            Ok(())
+        } else {
+            Err(status)
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -299,5 +357,76 @@ mod tests {
         let status =
             SdvStatus::with_message(SdvStatusCode::AlreadyExists, "❌ Service Foo déjà enregistré");
         assert_eq!(format!("{:?}", status), "AlreadyExists: ❌ Service Foo déjà enregistré");
+    }
+
+    #[test]
+    fn convert_rust_ok_to_c_status() {
+        let result: SdvResult<()> = Ok(());
+        let status = SdvStatus::from(result);
+        let c_status = status.into_raw();
+
+        // SAFETY: test only.
+        unsafe {
+            assert!(sys::ASDV_Status_isOk(c_status));
+            sys::ASDV_Status_destroy(c_status);
+        }
+    }
+
+    #[test]
+    fn convert_rust_err_to_c_status() {
+        let result: SdvResult<()> = Err(SdvStatus::new(SdvStatusCode::OutOfRange));
+        let status = SdvStatus::from(result);
+        let c_status = status.into_raw();
+
+        // SAFETY: test only.
+        unsafe {
+            assert!(!sys::ASDV_Status_isOk(c_status));
+            assert_eq!(sys::ASDV_Status_getStatus(c_status), sys::ASDV_STATUS_OUT_OF_RANGE as i32);
+            sys::ASDV_Status_destroy(c_status);
+        }
+    }
+
+    #[test]
+    fn convert_ok_c_status_to_rust_status() {
+        // SAFETY: test only.
+        unsafe {
+            let c_status = sys::ASDV_Status_createOk();
+            let status = SdvStatus::with_c_status(c_status);
+            assert!(status.is_ok());
+            sys::ASDV_Status_destroy(c_status);
+        }
+    }
+
+    #[test]
+    fn convert_err_c_status_to_rust_status() {
+        // SAFETY: test only.
+        unsafe {
+            let c_status =
+                sys::ASDV_Status_create(sys::ASDV_STATUS_DATA_LOSS as i32, std::ptr::null_mut());
+            let status = SdvStatus::with_c_status(c_status);
+            assert!(!status.is_ok());
+            assert_eq!(status.status_code(), SdvStatusCode::DataLoss);
+            sys::ASDV_Status_destroy(c_status);
+        }
+    }
+
+    #[test]
+    fn convert_result_to_status() {
+        let result: SdvResult<()> = Ok(());
+        assert!(SdvStatus::from(result).is_ok());
+
+        let result: SdvResult<()> = Err(SdvStatus::new(SdvStatusCode::Unavailable));
+        assert_eq!(SdvStatusCode::Unavailable, SdvStatus::from(result).status_code());
+    }
+
+    #[test]
+    fn convert_status_to_result() {
+        let status = SdvStatus::new(SdvStatusCode::Ok);
+        let result: SdvResult<()> = status.into();
+        assert!(result.is_ok());
+
+        let status = SdvStatus::new(SdvStatusCode::Unavailable);
+        let result: SdvResult<()> = status.into();
+        assert!(result.is_err());
     }
 }
