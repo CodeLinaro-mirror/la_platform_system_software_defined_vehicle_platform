@@ -84,6 +84,9 @@ HOST_SAMPLES_FILES = {
 # `is_ignored`.
 ARCHIVED_MODULES = {
   "automotive_services": {
+    "diagnostics/serde/**/": [
+      r"^libsdv_uds_serde.*$",
+    ],
     "diagnostics/vsidl/**/*": [
       r"^libdiagnostics_api.*$",
     ],
