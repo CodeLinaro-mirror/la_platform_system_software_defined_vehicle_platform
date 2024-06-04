@@ -148,7 +148,7 @@ impl Swapchain {
 
 /// Get a map of all DRM property handles for each of the plane `handles`.
 fn get_drm_property_map(
-    drm: &(impl drm::Device + drm::control::Device),
+    drm: &impl drm::control::Device,
     handles: &[plane::Handle],
 ) -> Result<HashMap<plane::Handle, HashMap<String, property::Handle>>> {
     let map: HashMap<plane::Handle, HashMap<_, _>> = handles
@@ -170,7 +170,7 @@ fn get_drm_property_map(
 ///
 /// `plane_prop_handles` is a map of all property handles for `plane_handle`.
 fn is_primary_plane(
-    drm: &(impl drm::Device + drm::control::Device),
+    drm: &impl drm::control::Device,
     plane_prop_handles: &HashMap<String, property::Handle>,
     plane_handle: plane::Handle,
 ) -> bool {
@@ -295,11 +295,7 @@ impl Display {
     }
 
     /// Update the `req` to include initializing this display with the preferred video mode.
-    fn modeset(
-        &mut self,
-        drm: &(impl BasicDevice + ControlDevice),
-        req: &mut AtomicModeReq,
-    ) -> Result<()> {
+    fn modeset(&mut self, drm: &impl ControlDevice, req: &mut AtomicModeReq) -> Result<()> {
         let fb = self.swapchain.swap_buffers();
         info!(
             "modeset: connector {:?}, crtc {:?}, plane {:?}, fb {:?}, mode {:?}",
