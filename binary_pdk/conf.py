@@ -173,6 +173,9 @@ ARCHIVED_MODULES = {
   },
 }
 
+IGNORED_DEPENCENCIES = [
+  r"^libbinder_ndk_sys$",
+]
 
 # Extra configurations per module. The values defined here will appear in the
 # generated Android.bp file.
