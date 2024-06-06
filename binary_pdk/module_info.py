@@ -1,7 +1,9 @@
 # Copyright 2023 Google LLC
 
 import enum
+import functools
 import json
+import re
 
 from pathlib import Path
 import soong
@@ -17,6 +19,12 @@ SOONG_RULES_TEMPLATES = {
     "check_elf_files": False,
   },
 }
+
+@functools.cache
+def is_ignored_dependency(dep_name):
+  return any(
+    map(lambda regex: re.search(regex, dep_name), IGNORED_DEPENCENCIES)
+  )
 
 class Mutations(enum.Enum):
   """List of mutations that Soong can perform.
@@ -483,8 +491,12 @@ class Module:
     # And finally the original "required" modules...
     for dep in sorted(self.data.get("required", [])):
 
-      # ..that aren't within APEXes
+      # ..that aren't within APEXes...
       if self.parent.get_module(dep).within_apex:
+        continue
+
+      # ..and aren't ignored dependencies
+      if is_ignored_dependency(dep):
         continue
 
       required.append(dep)
