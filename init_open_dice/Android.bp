@@ -1,0 +1,14 @@
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+cc_binary {
+    name: "init_open_dice",
+    srcs: [
+        "src/init_open_dice.cpp",
+    ],
+    shared_libs: [
+        "libbase",
+    ],
+    system_ext_specific: true,
+}
