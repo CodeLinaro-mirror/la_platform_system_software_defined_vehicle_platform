@@ -12,6 +12,36 @@ adb push frameworks/base/data/sounds/newwavelabs/Road_Trip.wav /data/local/tmp/
 adb shell 'tinyplay2 /data/local/tmp/Road_Trip.wav'
 ```
 
+### Multi-client playback
+
+The number of parallel clients (usually applications) able to use the same
+playback device created by `virtio-sound` (for example, `/dev/snd/pcmC0D0`)
+depends on the host configuration. Clients exceeding the limit will fail to open
+the device with EBUSY error.
+
+For the QNX host, the limit of clients that can share the same playback device
+is equal to the number of `stream playback` sections with the same `nid` defined
+in the VM config. See QNX documentation [1] for details on configuring the
+device.
+
+```
+# upload test audio files
+adb push frameworks/base/data/sounds/newwavelabs/Road_Trip.wav /data/local/tmp/
+adb push frameworks/base/data/sounds/newwavelabs/No_Limits.wav /data/local/tmp/
+# start 2 processes playing the audio through the same device
+adb shell <<EOF
+tinyplay2 /data/local/tmp/Road_Trip.wav &
+tinyplay2 /data/local/tmp/No_Limits.wav
+EOF
+```
+
+Alternatively:
+* Configure the host to expose multiple virtual playback devices to the guest
+  system and mix the outputs,
+* Make each client use a separate playback device.
+
+[1] https://www.qnx.com/developers/docs/7.1/#com.qnx.doc.qavf.overview/topic/vdev_virtio-snd.html
+
 ### Troubleshooting
 
 If tinyplay2 fails with an error similar to
