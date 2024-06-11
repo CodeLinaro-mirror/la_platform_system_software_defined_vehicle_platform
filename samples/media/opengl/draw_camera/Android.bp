@@ -1,3 +1,26 @@
+cc_library {
+    name: "libv4l2utils_cpp",
+    shared_libs: [
+        "liblog",
+        "libbase",
+    ],
+    srcs: [
+        "v4l2utils.cpp",
+    ],
+}
+
+rust_bindgen {
+    name: "libv4l2utils",
+    crate_name: "v4l2utils",
+    wrapper_src: "v4l2utils.h",
+    source_stem: "bindings",
+    shared_libs: [
+        "liblog",
+        "libv4l2utils_cpp",
+    ],
+    visibility: ["//system/software_defined_vehicle/platform/samples/media/opengl:__subpackages__"],
+}
+
 rust_binary {
     name: "sdv_draw_camera_rust",
     srcs: ["main.rs"],
@@ -10,5 +33,7 @@ rust_binary {
         "librustix",
         "librenderlib",
         "libsamplelibgl",
+        "libv4l2utils",
+        "librand",
     ],
 }
