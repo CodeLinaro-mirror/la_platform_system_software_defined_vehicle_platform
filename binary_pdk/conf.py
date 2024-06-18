@@ -173,8 +173,16 @@ ARCHIVED_MODULES = {
   },
 }
 
+# These dependencies are not added to the `required` field of the generated
+# Android.bp files and thus not guaranteed to be installed due to the binary PDK
+# dependencies, although, they are actually required at runtime. Dependencies
+# listed there must be ensured to be available at runtime and but may cause
+# build time issues because of the way Soong handles module visibility.
 IGNORED_DEPENCENCIES = [
-  r"^libbinder_ndk_sys$",
+  r"^libbinder(\..*)?$",
+  r"^libbinder_ndk(\..*)?$",
+  r"^libbinder_sys(\..*)?$",
+  r"^libbinder_ndk_sys(\..*)?$",
 ]
 
 # Extra configurations per module. The values defined here will appear in the

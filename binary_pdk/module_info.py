@@ -472,7 +472,9 @@ class Module:
       if dep not in self.data.get("static_libs", []) and
       # and also Rust rlib and modules marked as static libraries --
       # this covers the whole_static_library case too.
-      self.parent.get_module(dep).class_ not in (Class.RLIB_LIBRARIES, Class.STATIC_LIBRARIES)
+      self.parent.get_module(dep).class_ not in (Class.RLIB_LIBRARIES, Class.STATIC_LIBRARIES) and
+      # and is not an ignored dependency
+      not is_ignored_dependency(dep)
     ]
 
     # Soong doesn't mutate dependencies in the "required" field, thus, we manually
