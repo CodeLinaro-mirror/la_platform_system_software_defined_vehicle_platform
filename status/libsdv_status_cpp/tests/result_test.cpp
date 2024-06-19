@@ -4,6 +4,8 @@
 
 #include <gtest/gtest.h>
 
+#include <memory>
+
 #include <sdv/result.hpp>
 #include <sdv/status.hpp>
 
@@ -17,13 +19,27 @@ static std::vector<uint8_t> kData = {1, 2, 3, 4};
 constexpr char kMessage[] = "Operation aborted";
 
 TEST(SdvResultTest, CreatesResultWithValue) {
-    SdvResult<std::vector<uint8_t>> result = SdvResult(kData);
+    SdvResult<std::vector<uint8_t>> result(kData);
     EXPECT_TRUE(result.isOk());
     EXPECT_EQ(kData, result.getValue());
 }
 
+TEST(SdvResultTest, CreateResultWithMovedValue) {
+    std::unique_ptr<int> ptr{std::make_unique<int>(1)};
+    SdvResult<std::unique_ptr<int>> result(std::move(ptr));
+    EXPECT_TRUE(result.isOk());
+    EXPECT_EQ(1, *result.getValue());
+}
+
 TEST(SdvResultTest, CreatesResultWithStatus) {
     SdvResult<int> result = SdvStatus(SdvStatusCode::kAborted, kMessage);
+    EXPECT_FALSE(result.isOk());
+    EXPECT_EQ(SdvStatusCode::kAborted, result.getStatus().getStatusCode());
+}
+
+TEST(SdvResultTest, CreateResultWithMovedStatus) {
+    SdvStatus status{SdvStatusCode::kAborted, kMessage};
+    SdvResult<std::vector<uint8_t>> result(std::move(status));
     EXPECT_FALSE(result.isOk());
     EXPECT_EQ(SdvStatusCode::kAborted, result.getStatus().getStatusCode());
 }
@@ -38,7 +54,7 @@ TEST(SdvResultTest, CreatesResultWithStatusForTypeWithoutDefaultCtor) {
 }
 
 TEST(SdvResultTest, CopyConstructorReturnsCopiedResult) {
-    SdvResult<std::vector<uint8_t>> result1 = SdvResult(kData);
+    SdvResult<std::vector<uint8_t>> result1(kData);
     auto result2(result1);
 
     EXPECT_TRUE(result1.isOk());
@@ -48,7 +64,7 @@ TEST(SdvResultTest, CopyConstructorReturnsCopiedResult) {
 }
 
 TEST(SdvResultTest, CopyAssignmentOperatorReturnsCopiedResult) {
-    SdvResult<std::vector<uint8_t>> result1 = SdvResult(kData);
+    SdvResult<std::vector<uint8_t>> result1(kData);
     auto result2 = result1;
 
     EXPECT_TRUE(result1.isOk());
@@ -58,7 +74,7 @@ TEST(SdvResultTest, CopyAssignmentOperatorReturnsCopiedResult) {
 }
 
 TEST(SdvStatusTest, MoveConstructorReturnsMovedResult) {
-    SdvResult<std::string> result1 = SdvStatus(SdvStatusCode::kAborted, kMessage);
+    SdvResult<std::string> result1(SdvStatus(SdvStatusCode::kAborted, kMessage));
     auto result2(std::move(result1));
 
     EXPECT_TRUE(!result1.isOk());
@@ -69,7 +85,7 @@ TEST(SdvStatusTest, MoveConstructorReturnsMovedResult) {
 }
 
 TEST(SdvResultTest, MoveAssignmentOperatorReturnsMovedResult) {
-    SdvResult<std::string> result1 = SdvStatus(SdvStatusCode::kAborted, kMessage);
+    SdvResult<std::string> result1(SdvStatus(SdvStatusCode::kAborted, kMessage));
     auto result2 = std::move(result1);
 
     EXPECT_TRUE(!result1.isOk());
