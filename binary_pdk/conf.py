@@ -158,6 +158,7 @@ ARCHIVED_MODULES = {
     "vsidl/Android.bp": [
       r"^libvsidl_syntax_cpp.*$",
       r"^libvsidl_syntax.*$",
+      r"^libvsidl_reflection.*$",
     ],
     "vsidl/protos/**/*": [],
   },
