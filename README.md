@@ -1,3 +1,5 @@
+<!-- Copyright 2024 Google LLC -->
+
 # Platform
 
 This repository contains native libraries and wrappers that are part of Software Defined Vehicle (SDV) platorm: Log & Trace, Time Sync and others.

@@ -1,3 +1,5 @@
+<!-- Copyright 2024 Google LLC -->
+
 # Tooling for collecting a prebuilts for a binary PDK
 
 This directory contains tooling for collecting prebuilts for assembly the

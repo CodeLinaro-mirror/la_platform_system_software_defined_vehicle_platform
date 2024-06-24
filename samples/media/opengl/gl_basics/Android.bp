@@ -1,3 +1,5 @@
+// Copyright 2024 Google LLC
+
 rust_binary {
     name: "sdv_gl_gen_texture",
     srcs: ["gentexture.rs"],

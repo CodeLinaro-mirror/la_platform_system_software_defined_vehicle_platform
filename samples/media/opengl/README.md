@@ -1,3 +1,5 @@
+<!-- Copyright 2024 Google LLC -->
+
 # SDV Media OpenGL
 
 This document describes how to create a sample that uses SDV Media APIs to

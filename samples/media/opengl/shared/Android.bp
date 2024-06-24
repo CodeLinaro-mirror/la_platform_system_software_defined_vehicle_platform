@@ -1,3 +1,5 @@
+// Copyright 2024 Google LLC
+
 // Minimal GL bindings required to run the sample.
 rust_bindgen {
     name: "libgl_bindgen_for_sdv_sample",

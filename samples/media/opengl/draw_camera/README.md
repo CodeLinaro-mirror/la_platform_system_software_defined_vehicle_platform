@@ -1,3 +1,5 @@
+<!-- Copyright 2024 Google LLC -->
+
 This sample implements a v4l2 camera renderer. To run the sample please do the following:
 
 1) ensure `sdv_draw_camera_rust` target is added to `/device/google/sdv/sdv_media_common/sdv_media_common.mk` via `PRODUCT_PACKAGES += sdv_draw_camera_rust`

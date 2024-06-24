@@ -1,3 +1,5 @@
+<!-- Copyright 2024 Google LLC -->
+
 # SDV Error APIs
 
 This repo provides the SDV Error APIs in the following languages:
