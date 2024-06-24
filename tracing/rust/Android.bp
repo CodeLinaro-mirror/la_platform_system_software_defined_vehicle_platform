@@ -16,6 +16,7 @@ rust_library {
         "libatrace_tracing_subscriber",
         "libtracing_subscriber",
         "libtracing",
+        "libsdv_status_rs",
     ],
     host_supported: true,
     vendor_available: true,
