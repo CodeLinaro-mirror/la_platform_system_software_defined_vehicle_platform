@@ -1,3 +1,5 @@
+<!-- Copyright 2024 Google LLC -->
+
 # Formatting
 
 `pre-commit` hook formats the following set of files automatically
