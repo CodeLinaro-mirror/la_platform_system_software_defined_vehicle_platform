@@ -1,3 +1,5 @@
+// Copyright 2024 Google LLC
+
 package {
     default_applicable_licenses: ["sdv_license"],
 }
@@ -49,11 +51,11 @@ cc_genrule {
     //   - bin/sdv_proxy
     //   - etc/sdv_service_config/host_deployment_configuration.json
     cmd: "mkdir -p $(genDir)/sdv_proxy/bin " +
-         "         $(genDir)/sdv_proxy/etc/sdv_service_config && " +
-         "cp $(location :sdv_proxy) $(genDir)/sdv_proxy/bin && " +
-         "cp $(location :host_deployment_configuration.json) " +
-         "   $(genDir)/sdv_proxy/etc/sdv_service_config && " +
-         "$(location soong_zip) -o $(out) -C $(genDir) -D $(genDir)/sdv_proxy",
+        "         $(genDir)/sdv_proxy/etc/sdv_service_config && " +
+        "cp $(location :sdv_proxy) $(genDir)/sdv_proxy/bin && " +
+        "cp $(location :host_deployment_configuration.json) " +
+        "   $(genDir)/sdv_proxy/etc/sdv_service_config && " +
+        "$(location soong_zip) -o $(out) -C $(genDir) -D $(genDir)/sdv_proxy",
 }
 
 // cc_genrule modules cannot be added directly to the PRODUCT_HOST_PACKAGES, so this module is used

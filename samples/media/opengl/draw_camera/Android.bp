@@ -1,3 +1,5 @@
+// Copyright 2024 Google LLC
+
 cc_library {
     name: "libv4l2utils_cpp",
     shared_libs: [
