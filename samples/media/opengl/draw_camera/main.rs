@@ -53,13 +53,6 @@ const VAR_A_POSITION: &CStr = c"a_position";
 const VAR_A_TEXCOORD: &CStr = c"a_texCoord";
 const VAR_S_TEXTURE: &CStr = c"s_texture";
 
-const READ_FRAME_FAILED_ERROR_MSG: &str = "
-update_pixels: failed to read a camera frame.
-Possibly the camera stream has not yet started. See the
-README.md file in this sample's source folder for
-instructions on how to do this. Retrying in 2s...
-";
-
 // Encapsulation here of all state which needs to be tracked between frames
 struct UserData {
     // path to V4L2 device that we will open for rendering
@@ -95,7 +88,7 @@ impl UserData {
             // These value will be changed if v4l2 API forces
             // another size.
             image_width: 640,
-            image_height: 360,
+            image_height: 480,
         }
     }
 }
@@ -199,12 +192,7 @@ fn update_pixels(user_data: &mut UserData) {
         )
     };
 
-    if result == v4l2utils::V4L2_RESULT_FAILURE {
-        println!("{}", READ_FRAME_FAILED_ERROR_MSG);
-
-        // Delay for some time so the error message doesn't flood output
-        std::thread::sleep(std::time::Duration::from_millis(2000));
-    } else {
+    if result != v4l2utils::V4L2_RESULT_FAILURE {
         let dst_ptr = user_data.pixels.as_mut_ptr();
         let src_ptr = frame_data;
         // SAFETY: dst_ptr, src_ptr and frame_data_size have been initialized prior.
@@ -374,12 +362,6 @@ impl renderlib::SampleHelper for UserData {
                 INDICES.as_ptr().cast(),
             );
         }
-
-        println!("End frame render");
-
-        // TODO(b/339453816): This is needed temporarily to work around
-        // an emulation issue to verify output. It will be removed once resolved.
-        std::thread::sleep(std::time::Duration::from_millis(1000));
     }
 
     fn cleanup(&mut self) {
