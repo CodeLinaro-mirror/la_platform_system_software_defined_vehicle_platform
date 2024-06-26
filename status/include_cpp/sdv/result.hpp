@@ -28,11 +28,13 @@ public:
      * Constructs a new SdvResult with the given non-OK status.
      */
     SdvResult(const SdvStatus& status);
+    SdvResult(SdvStatus&& status);
 
     /*
      * Construct a new SdvResult with the given value.
      */
     SdvResult(const T& value);
+    SdvResult(T&& value);
 
     /*
      * Copying and assigning is allowed. When an SdvResult is copied, the
@@ -77,8 +79,19 @@ inline SdvResult<T>::SdvResult(const SdvStatus& status) {
 }
 
 template <typename T>
+inline SdvResult<T>::SdvResult(SdvStatus&& status) {
+    assert(!status.isOk());
+    mValue = std::move(status);
+}
+
+template <typename T>
 inline SdvResult<T>::SdvResult(const T& value) {
     mValue = value;
+}
+
+template <typename T>
+inline SdvResult<T>::SdvResult(T&& value) {
+    mValue = std::move(value);
 }
 
 template <typename T>
