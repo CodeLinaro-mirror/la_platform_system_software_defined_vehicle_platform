@@ -3,8 +3,8 @@
 import enum
 import json
 
-from conf import *
-import log
+from conf import COPYRIGHT_HEADER, SDV_LICENSE_RULE
+
 
 class RuleType(enum.Enum):
   PREBUILT_ETC = "prebuilt_etc"

@@ -1,22 +1,27 @@
 # Copyright 2023 Google LLC
 
 import functools
-import itertools
-import json
 import re
 import shutil
-import sys
-
-from time import time
 from pathlib import Path
-from zipfile import ZipFile
 
 import log
-
-from conf import *
+from conf import (
+  ARCHIVED_MODULES,
+  DEVICE_MODULES_FILES,
+  DEVICE_PREBUILT_DIR,
+  DEVICE_SAMPLES_FILES,
+  HOST_MODULES_FILES,
+  HOST_PREBUILT_DIR,
+  HOST_SAMPLES_FILES,
+  SDV_BIN_DIR,
+  SDV_BINARY_PDK_DIR,
+  SDV_SRC_DIR,
+)
 from dist_files import FileType, OutFiles
-from module_info import ModuleInfo, Class
-from soong import AndroidBPGenerator, AndroidBP
+from module_info import Class, ModuleInfo
+from soong import AndroidBP
+
 
 def extract_modules(base_dir, module_files, target_name):
   output = []
@@ -84,7 +89,7 @@ def main(args):
   for base_dir, globs in ARCHIVED_MODULES.items():
     src_dir = args.src_dir / SDV_SRC_DIR / base_dir
     dest_dir = args.binary_dir / SDV_BIN_DIR / base_dir
-    for glob in globs:
+    for glob in globs.keys():
       recursive_copy(src_dir, glob, dest_dir)
 
   packages_dir = product_out_dir / SDV_BINARY_PDK_DIR / "packages"

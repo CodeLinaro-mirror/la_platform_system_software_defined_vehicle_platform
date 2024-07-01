@@ -8,7 +8,8 @@ import re
 from pathlib import Path
 import soong
 
-from conf import *
+from conf import IGNORED_DEPENDENCIES, SDV_MODULES_TEMPLATES, \
+  DEVICE_PREBUILT_DIR, HOST_PREBUILT_DIR
 from dist_files import FileType
 
 SOONG_RULES_TEMPLATES = {
@@ -23,7 +24,7 @@ SOONG_RULES_TEMPLATES = {
 @functools.cache
 def is_ignored_dependency(dep_name):
   return any(
-    map(lambda regex: re.search(regex, dep_name), IGNORED_DEPENCENCIES)
+    map(lambda regex: re.search(regex, dep_name), IGNORED_DEPENDENCIES)
   )
 
 class Mutations(enum.Enum):
@@ -135,7 +136,6 @@ class ModuleInfo:
       module_data = self.data[dep]
       for dep in module_data.get("dependencies", []) + module_data.get("required", []):
         self.assert_module(dep)
-        dep_data = self.data[dep]
 
         if (
           self.is_sdv_module(dep) and

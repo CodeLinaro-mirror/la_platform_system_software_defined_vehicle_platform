@@ -1,7 +1,6 @@
 # Copyright 2024 Google LLC
 
 import datetime
-
 from pathlib import Path
 
 # Copyright header to be injected in the generated Android.bp files
@@ -188,7 +187,7 @@ ARCHIVED_MODULES = {
 # dependencies, although, they are actually required at runtime. Dependencies
 # listed there must be ensured to be available at runtime and but may cause
 # build time issues because of the way Soong handles module visibility.
-IGNORED_DEPENCENCIES = [
+IGNORED_DEPENDENCIES = [
   r"^libbinder(\..*)?$",
   r"^libbinder_ndk(\..*)?$",
   r"^libbinder_sys(\..*)?$",
