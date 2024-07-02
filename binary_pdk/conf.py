@@ -77,7 +77,7 @@ HOST_SAMPLES_FILES = {
 
 # A dictionary with code to be archived. The structure is as follows:
 # <base_directory>:
-#   <glob>: <list with Soong modules related in that path
+#   <glob>: <list with Soong modules related in that path>
 #
 # The soong modules listed here are ignored as they are understood as built
 # from sources. The regexes in the list of ignored modules are consumed by
@@ -155,6 +155,7 @@ ARCHIVED_MODULES = {
     "vsidl/common/**/*": [
       r"^libsdv_vsidl_common.*$",
     ],
+    # This is the Android.bp for the vsidl/protos which is archived in the next key
     "vsidl/Android.bp": [
       r"^libvsidl_syntax_cpp.*$",
       r"^libvsidl_syntax.*$",
@@ -171,6 +172,14 @@ ARCHIVED_MODULES = {
     ],
     "Android.bp": [],
     "sdv-binary-pdk.bp": [],
+    # make the libsdv_status also available as source code
+    "status/**/*": [
+      r"^libsdv_status_cpp.*$",
+      r"^libsdv_status_hdrs.*$",
+      r"^libsdv_status_rs.*$",
+      r"^libsdv_status_sys.*$",
+      r"^libsdv_status.*$",
+    ],
   },
 }
 
