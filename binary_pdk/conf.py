@@ -82,20 +82,47 @@ HOST_SAMPLES_FILES = {
 # The soong modules listed here are ignored as they are understood as built
 # from sources. The regexes in the list of ignored modules are consumed by
 # `is_ignored`.
-ARCHIVED_MODULES = {
+ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
   "automotive_services": {
+    "concal/README.md": [],
+    "concal/vsidl/**/*": [
+      r"^libconcal_api.*$",
+    ],
+    "diagnostics/README.md": [],
     "diagnostics/serde/**/": [
       r"^libsdv_uds_serde.*$",
     ],
     "diagnostics/vsidl/**/*": [
       r"^libdiagnostics_api.*$",
     ],
-    "diagnostics/README.md": [
+    "samples/user_preferences/generated/sdv/user_preferences/user_controllable/user_controllable_service/**/*":[
+      r"libsdvgenerated_rpc_sdv_user_preferences_user_controllable_user_controllable_service.*$",
     ],
-    "concal/vsidl/**/*": [
-      r"^libconcal_api.*$",
+    "samples/user_preferences/generated/sdv/user_preferences/user_preferences_admin_service/**/*": [
+      r"^libsdvgenerated_rpc_sdv_user_preferences_user_preferences_admin_service.*$",
     ],
-    "concal/README.md": [],
+    "samples/user_preferences/generated/sdv/user_preferences/user_preferences_management_service/**/*": [
+      r"^libsdvgenerated_rpc_sdv_user_preferences_user_preferences_management_service.*$",
+    ],
+    "samples/user_preferences/generated/sdv/user_preferences/user_preferences_registry_service/**/*": [
+      r"^libsdvgenerated_rpc_sdv_user_preferences_user_preferences_registry_service.*$",
+    ],
+    "samples/user_preferences/generated/sdv/sample/user_preferences/user_preferences_server/**/*": [
+      r"^libsdvgenerated_user_preferences_server.*$",
+    ],
+    "samples/user_preferences/generated/sdv/user_preferences/view/change_notifier/**/*": [
+      r"^libsdvgenerated_rpc_sdv_user_preferences_view_change_notifier.*$",
+    ],
+    "samples/user_preferences/utils/**/*": [
+      r"^libuser_preferences_utils.*$",
+    ],
+    "user_preferences/vsidl/*.proto": [],
+    "user_preferences/vsidl/Android.bp": [
+      r"^libuser_preferences_api.*$",
+    ],
+    "samples/user_preferences/catalog/**/*": [
+      r"^libuser_preferences_sample.*$"
+    ]
   },
   "core_services": {
     # RPC agent interfaces
