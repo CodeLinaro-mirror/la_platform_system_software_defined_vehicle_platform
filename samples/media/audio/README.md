@@ -44,6 +44,23 @@ Alternatively:
 
 [1] https://www.qnx.com/developers/docs/7.1/#com.qnx.doc.qavf.overview/topic/vdev_virtio-snd.html
 
+### Recording
+
+Use `tinycap2` from `external/tinyalsa_new` to record WAV files. `tinycap2` is
+installed by default on SDV Media.
+
+```
+# record audio from /dev/snd/pcmC0D0c device for 10 seconds, save it to
+# /data/local/tmp/test.wav, then exit
+tinycap2 /data/local/tmp/test.wav -t 10
+```
+
+Note: interrupting `tinycap2` with Ctrl+C may create a malformed WAV file that
+can't be played by `tinyplay2` later.
+
+Note: Cuttlefish web UI only captures the microphone input when its microphone
+icon is held down (it does not function as a toggle).
+
 ### Troubleshooting
 
 If tinyplay2 fails with an error similar to
