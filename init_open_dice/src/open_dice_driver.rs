@@ -1,0 +1,83 @@
+// Copyright 2024 Google LLC
+
+//! Logic for handling the DICE values and boot operations.
+
+use anyhow::{anyhow, bail, Context, Result};
+use byteorder::{NativeEndian, ReadBytesExt};
+use libc::{c_void, mmap, munmap, MAP_FAILED, MAP_PRIVATE, PROT_READ};
+use open_dice::{dice_handover_parse, DiceArtifacts, DiceHandover};
+use std::fs;
+use std::os::unix::io::AsRawFd;
+use std::path::{Path, PathBuf};
+use std::ptr::null_mut;
+use std::slice;
+
+/// Artifacts that are mapped into the process address space from the driver.
+/// Implementation that reads DICE handover from the dice driver.
+pub struct DiceDriver<'a> {
+    /// Path to the driver character device (e.g. /dev/open-dice0).
+    driver_path: PathBuf,
+    /// Address of the memory to mmap driver to.
+    mmap_addr: *mut c_void,
+    /// Size of the mmap.
+    mmap_size: usize,
+    /// DICE handover.
+    dice_handover: DiceHandover<'a>,
+}
+
+impl DiceDriver<'_> {
+    /// Expose internal DiceArtifacts
+    pub fn dice_artifacts(&self) -> &dyn DiceArtifacts {
+        &self.dice_handover
+    }
+
+    /// Creates a new dice driver from the given driver_path.
+    pub fn new(driver_path: &Path) -> Result<Self> {
+        log::info!("Creating DiceDriver backed by {driver_path:?} driver");
+
+        let mut file = fs::File::open(driver_path).context("Opening driver")?;
+        let mmap_size: usize =
+            file.read_u64::<NativeEndian>().context("Reading driver")?.try_into()?;
+        // SAFETY: It's safe to map the driver as the service will only create a single
+        // mapping per process.
+        let mmap_addr = unsafe {
+            let fd = file.as_raw_fd();
+            mmap(null_mut(), mmap_size, PROT_READ, MAP_PRIVATE, fd, 0)
+        };
+        if mmap_addr == MAP_FAILED {
+            bail!("Failed to mmap {:?}", driver_path);
+        }
+        let mmap_buf =
+        // SAFETY: The slice is created for the region of memory that was just
+        // successfully mapped into the process address space so it will be
+        // accessible and not referenced from anywhere else.
+        unsafe { slice::from_raw_parts((mmap_addr as *const u8).as_ref().unwrap(), mmap_size) };
+        let dice_handover =
+            dice_handover_parse(mmap_buf).map_err(|_| anyhow!("Failed to parse DICE Handover"))?;
+        Ok(DiceDriver {
+            driver_path: driver_path.to_path_buf(),
+            mmap_addr,
+            mmap_size,
+            dice_handover,
+        })
+    }
+
+    /// Wipes the content of the device
+    pub fn wipe(self) -> Result<()> {
+        // Writing to the device wipes the artifacts. The string is ignored by the driver, but
+        // included for documentation.
+        fs::write(&self.driver_path, "wipe").context("Wiping driver")
+    }
+}
+
+impl Drop for DiceDriver<'_> {
+    fn drop(&mut self) {
+        // SAFETY: All references to the mapped region have the same lifetime as self. Since
+        // self is being dropped, so are all the references to the mapped region meaning it's
+        // safe to unmap.
+        let ret = unsafe { munmap(self.mmap_addr, self.mmap_size) };
+        if ret != 0 {
+            log::warn!("Failed to munmap ({})", ret);
+        }
+    }
+}

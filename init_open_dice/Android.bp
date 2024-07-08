@@ -4,13 +4,86 @@ package {
     default_applicable_licenses: ["sdv_license"],
 }
 
-cc_binary {
-    name: "init_open_dice",
-    srcs: [
-        "src/init_open_dice.cpp",
+rust_bindgen {
+    name: "libsdv_open_dice_cbor_bindgen",
+    wrapper_src: "bindgen/dice.h",
+    crate_name: "sdv_open_dice_cbor_bindgen",
+    source_stem: "bindings",
+    whole_static_libs: ["libopen_dice_cbor"],
+    bindgen_flags: [
+        // Constants
+        "--allowlist-var=DICE_CDI_SIZE",
+    ],
+}
+
+rust_bindgen {
+    name: "libsdv_open_dice_android_bindgen",
+    wrapper_src: "bindgen/android.h",
+    crate_name: "sdv_open_dice_android_bindgen",
+    source_stem: "bindings",
+    rustlibs: [
+        "libsdv_open_dice_cbor_bindgen",
+    ],
+    whole_static_libs: ["libopen_dice_android"],
+    bindgen_flags: [
+        "--rustified-enum DiceResult",
+
+        // By generating only essential functions, we can make bindings concise and
+        // optimize compilation time.
+        "--allowlist-function=DiceAndroidHandoverParse",
+    ],
+}
+
+rust_library {
+    name: "libopen_dice",
+    crate_name: "open_dice",
+    defaults: [
+        "sdv@rust_defaults",
+    ],
+    srcs: ["src/open_dice.rs"],
+    whole_static_libs: [
+        "libopen_dice_cbor",
     ],
     shared_libs: [
-        "libbase",
+        "libcrypto",
+    ],
+    rustlibs: [
+        "libanyhow",
+        "libsdv_open_dice_android_bindgen",
+        "libsdv_open_dice_cbor_bindgen",
+    ],
+}
+
+rust_library {
+    name: "libopen_dice_driver",
+    crate_name: "open_dice_driver",
+    defaults: [
+        "sdv@rust_defaults",
+    ],
+    srcs: ["src/open_dice_driver.rs"],
+    prefer_rlib: true,
+    rustlibs: [
+        "libanyhow",
+        "libbyteorder",
+        "liblibc",
+        "liblog_rust",
+        "libnix",
+        "libopen_dice",
+    ],
+}
+
+rust_binary {
+    name: "init_open_dice",
+    crate_name: "init_open_dice",
+    srcs: ["src/init_open_dice.rs"],
+    defaults: [
+        "sdv@rust_defaults",
+    ],
+    rustlibs: [
+        "libanyhow",
+        "liblog_rust",
+        "libopen_dice_driver",
     ],
     system_ext_specific: true,
+    prefer_rlib: true,
 }
