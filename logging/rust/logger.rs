@@ -5,9 +5,8 @@
 mod utils;
 
 use log::{error, trace, Level};
-use std::result::Result;
+use sdv_status_rs::{SdvResult, SdvStatus, SdvStatusCode};
 use std::result::Result::{Err, Ok};
-use thiserror::Error;
 
 /// Convert a log level into matching C++ android_LogPriority.
 fn android_log_priority_from_level(level: Level) -> i32 {
@@ -25,17 +24,6 @@ extern "C" {
     fn __android_log_set_minimum_priority(priority: i32) -> i32;
 }
 
-/// Logger errors
-#[derive(Debug, Error, Eq, PartialEq)]
-pub enum LoggerError {
-    /// Logger error when initialization failed because logger for that component is already initialized.
-    #[error("Logger for '{0}' already initialized")]
-    AlreadyInitializedError(String),
-    /// Logger error when wrong tag for component name is provided for initializing the logger
-    #[error("Wrong tag for component name '{0}'")]
-    WrongTagError(String),
-}
-
 /// Initialize default logger with the provided name of the component.
 ///
 /// # Arguments
@@ -47,11 +35,14 @@ pub enum LoggerError {
 /// ```
 /// let result = init_logger("service_discovery");
 /// ```
-pub fn init_logger(component_name: &str) -> Result<(), LoggerError> {
+pub fn init_logger(component_name: &str) -> SdvResult<()> {
     if !utils::is_valid_name(component_name) {
-        let error = LoggerError::WrongTagError(String::from(component_name));
-        eprintln!("ERROR: {error}.");
-        return Err(error);
+        let status = SdvStatus::with_message(
+            SdvStatusCode::InvalidArgument,
+            format!("Invalid tag: '{component_name}'"),
+        );
+        eprintln!("ERROR: {status:?}");
+        return Err(status);
     }
     // TODO(b/274755565): add command line argument for the log level configuration
     let min_level = Level::Trace;
@@ -61,9 +52,10 @@ pub fn init_logger(component_name: &str) -> Result<(), LoggerError> {
             .with_max_level(min_level.to_level_filter()),
     );
     if !is_logger_initialized {
-        let error = LoggerError::AlreadyInitializedError(String::from(component_name));
-        eprintln!("ERROR: {error}.");
-        return Err(error);
+        let status =
+            SdvStatus::with_message(SdvStatusCode::AlreadyExists, "Logger already initialized");
+        eprintln!("ERROR: {status:?}");
+        return Err(status);
     }
     // TODO(b/274755164): this would fit better in android_logger crate, so that
     // setting log level through Config also applies to C++ logs
@@ -88,28 +80,24 @@ fn redirect_panics_to_logcat() {
 fn initialization_fails_when_called_twice() {
     // GIVEN some component to use logger
     let component_name = "update_manager";
-    assert_eq!(
-        // WHEN the 1st time logger is initialized
-        init_logger(component_name),
-        // THEN no errors
-        Ok(())
-    );
-    assert_eq!(
-        // WHEN the 2d time logger is initialized
-        init_logger(component_name),
-        // THEN LoggerError::InitializationError is returned
-        Err(LoggerError::AlreadyInitializedError(String::from(component_name)))
-    );
+    // WHEN the 1st time logger is initialized
+    let result = init_logger(component_name);
+    // THEN no errors
+    assert!(result.is_ok());
+    // WHEN the 2d time logger is initialized
+    let result = init_logger(component_name);
+    // THEN an AlreadyExists error status is returned
+    assert!(result.is_err());
+    assert_eq!(result.err().unwrap().status_code(), SdvStatusCode::AlreadyExists);
 }
 
 #[test]
 fn initialization_fails_when_called_with_invalid_component_name() {
     // GIVEN an invalid component name
     let invalid_component = ".invalid component.";
-    assert_eq!(
-        // WHEN try to initialize
-        init_logger(invalid_component),
-        // THEN LoggerError::WrongTagError is returned
-        Err(LoggerError::WrongTagError(String::from(invalid_component)))
-    );
+    // WHEN try to initialize
+    let result = init_logger(invalid_component);
+    // THEN an InvalidArgument error status is returned
+    assert!(result.is_err());
+    assert_eq!(result.err().unwrap().status_code(), SdvStatusCode::InvalidArgument);
 }
