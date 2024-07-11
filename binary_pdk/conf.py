@@ -221,6 +221,16 @@ IGNORED_DEPENDENCIES = [
   r"^libbinder_ndk_sys(\..*)?$",
 ]
 
+# These classes don't directly deploy into the target.
+# WARNING: there is a strongly typed enum for these strings in `module_info.py`,
+# though, using those here will cause a circular import as `module_info.py`
+# also imports `conf.py` (this file).
+IGNORED_CLASSES = [
+  "STATIC_LIBRARIES",     # Static libraries
+  "RLIB_LIBRARIES",       # Rust static libraries
+  "PROC_MACRO_LIBRARIES", # Rust macros, only useful at build time
+]
+
 # Extra configurations per module. The values defined here will appear in the
 # generated Android.bp file.
 SDV_MODULES_TEMPLATES = {

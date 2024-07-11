@@ -139,7 +139,8 @@ def main(args):
     base_dir.mkdir(parents=True, exist_ok=True)
 
     # Static and rust rlib libraries don't deploy anything into the target
-    if module.class_ in (Class.STATIC_LIBRARIES, Class.RLIB_LIBRARIES):
+    # Rust macros are only useful at build time
+    if module.class_.is_ignored():
       log.debug("NOT Updating module %s: class=%s", module.name, module.class_)
       continue
 

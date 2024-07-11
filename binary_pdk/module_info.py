@@ -8,8 +8,13 @@ import re
 from pathlib import Path
 import soong
 
-from conf import IGNORED_DEPENDENCIES, SDV_MODULES_TEMPLATES, \
-  DEVICE_PREBUILT_DIR, HOST_PREBUILT_DIR
+from conf import (
+  DEVICE_PREBUILT_DIR,
+  HOST_PREBUILT_DIR,
+  IGNORED_CLASSES,
+  IGNORED_DEPENDENCIES,
+  SDV_MODULES_TEMPLATES,
+)
 from dist_files import FileType
 
 SOONG_RULES_TEMPLATES = {
@@ -81,6 +86,9 @@ class Class(enum.Enum):
   ROBOLECTRIC = "ROBOLECTRIC"
   SHARED_LIBRARIES = "SHARED_LIBRARIES"
   STATIC_LIBRARIES = "STATIC_LIBRARIES"
+
+  def is_ignored(self):
+    return self.value in IGNORED_CLASSES
 
 class ModuleInfo:
   """A high-level interface for the 'module-info.json' file produced by Soong.
@@ -468,12 +476,11 @@ class Module:
     required = [
       dep
       for dep in sorted(self.data.get("dependencies", []))
-      # Ignore all the static dependencies
+      # Don't require static_libs
       if dep not in self.data.get("static_libs", []) and
-      # and also Rust rlib and modules marked as static libraries --
-      # this covers the whole_static_library case too.
-      self.parent.get_module(dep).class_ not in (Class.RLIB_LIBRARIES, Class.STATIC_LIBRARIES) and
-      # and is not an ignored dependency
+      # don't require ignored classes
+      not self.parent.get_module(dep).class_.is_ignored() and
+      # exclude explicitly ignored dependencies.
       not is_ignored_dependency(dep)
     ]
 
