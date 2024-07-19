@@ -4,7 +4,7 @@
 
 use num_traits::FromPrimitive;
 use sdv_status_sys as sys;
-use std::fmt::Debug;
+use std::fmt::{self, Debug, Display};
 
 /// SDV error status codes.
 #[derive(Copy, Clone, Debug, PartialEq, PartialOrd, Eq, Hash, num_derive::FromPrimitive)]
@@ -67,8 +67,7 @@ impl SdvStatusCode {
     /// Panics if `self` is not the same as OK value.
     pub fn expect(&self, msg: &'static str) {
         if *self != SdvStatusCode::Ok {
-            let code = *self as i32;
-            panic!("SdvStatusCode::{self:?}[{code}]: {msg}");
+            panic!("{}: {}", self, msg);
         }
     }
 
@@ -76,6 +75,13 @@ impl SdvStatusCode {
     #[inline]
     pub fn into_raw(self) -> sys::sdv_status_t {
         self as sys::sdv_status_t
+    }
+}
+
+impl Display for SdvStatusCode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let code = *self as i32;
+        write!(f, "SdvStatusCode::{self:?}({code})")
     }
 }
 
@@ -174,6 +180,33 @@ mod tests {
     }
 
     #[test]
+    fn status_code_display() {
+        let v = vec![
+            ("SdvStatusCode::Ok(0)", SdvStatusCode::Ok),
+            ("SdvStatusCode::Cancelled(1)", SdvStatusCode::Cancelled),
+            ("SdvStatusCode::Unknown(2)", SdvStatusCode::Unknown),
+            ("SdvStatusCode::InvalidArgument(3)", SdvStatusCode::InvalidArgument),
+            ("SdvStatusCode::DeadlineExceeded(4)", SdvStatusCode::DeadlineExceeded),
+            ("SdvStatusCode::NotFound(5)", SdvStatusCode::NotFound),
+            ("SdvStatusCode::AlreadyExists(6)", SdvStatusCode::AlreadyExists),
+            ("SdvStatusCode::PermissionDenied(7)", SdvStatusCode::PermissionDenied),
+            ("SdvStatusCode::ResourceExhausted(8)", SdvStatusCode::ResourceExhausted),
+            ("SdvStatusCode::FailedPrecondition(9)", SdvStatusCode::FailedPrecondition),
+            ("SdvStatusCode::Aborted(10)", SdvStatusCode::Aborted),
+            ("SdvStatusCode::OutOfRange(11)", SdvStatusCode::OutOfRange),
+            ("SdvStatusCode::Unimplemented(12)", SdvStatusCode::Unimplemented),
+            ("SdvStatusCode::Internal(13)", SdvStatusCode::Internal),
+            ("SdvStatusCode::Unavailable(14)", SdvStatusCode::Unavailable),
+            ("SdvStatusCode::DataLoss(15)", SdvStatusCode::DataLoss),
+            ("SdvStatusCode::Unauthenticated(16)", SdvStatusCode::Unauthenticated),
+        ];
+
+        for (display_str, status) in v.into_iter() {
+            assert_eq!(status.to_string(), display_str)
+        }
+    }
+
+    #[test]
     fn create_status_code_from_int_unknown() {
         let range = -100..-1;
         for status_code in range {
@@ -192,7 +225,7 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "SdvStatusCode::Unknown[2]: this will panic")]
+    #[should_panic(expected = "SdvStatusCode::Unknown(2): this will panic")]
     fn status_code_expect_does_panic() {
         SdvStatusCode::Unknown.expect("this will panic")
     }

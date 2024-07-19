@@ -8,7 +8,7 @@ use std::fmt::{self, Debug, Display};
 use crate::status_code::SdvStatusCode;
 
 /// SDV error type.
-#[derive(thiserror::Error)]
+#[derive(Debug, thiserror::Error)]
 pub struct SdvStatus {
     code: SdvStatusCode,
     message: Option<String>,
@@ -51,16 +51,10 @@ impl SdvStatus {
 
 impl Display for SdvStatus {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{:?}", self.status_code())
-    }
-}
-
-impl Debug for SdvStatus {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if let Some(message) = &self.message {
-            write!(f, "{:?}: {}", self.status_code(), message)
+            write!(f, "{}: {}", self.status_code(), message)
         } else {
-            write!(f, "{:?}", self.status_code())
+            write!(f, "{}", self.status_code())
         }
     }
 }
@@ -108,23 +102,29 @@ mod tests {
     }
 
     #[test]
-    fn test_display_trait() {
-        let status =
-            SdvStatus::with_message(SdvStatusCode::AlreadyExists, "Service already registered");
-        assert_eq!(format!("{}", status), "AlreadyExists");
+    fn test_display_trait_no_message() {
+        let status = SdvStatus::new(SdvStatusCode::AlreadyExists);
+        assert_eq!(format!("{}", status), "SdvStatusCode::AlreadyExists(6)");
     }
 
     #[test]
-    fn test_debug_trait() {
-        // ASCII encoded error message.
+    fn test_display_trait_ascii_encoded_message() {
         let status =
             SdvStatus::with_message(SdvStatusCode::AlreadyExists, "Service Foo already registered");
-        assert_eq!(format!("{:?}", status), "AlreadyExists: Service Foo already registered");
+        assert_eq!(
+            format!("{}", status),
+            "SdvStatusCode::AlreadyExists(6): Service Foo already registered"
+        );
+    }
 
-        // UTF-8 encoded error message.
+    #[test]
+    fn test_display_trait_utf8_encoded_message() {
         let status =
             SdvStatus::with_message(SdvStatusCode::AlreadyExists, "❌ Service Foo déjà enregistré");
-        assert_eq!(format!("{:?}", status), "AlreadyExists: ❌ Service Foo déjà enregistré");
+        assert_eq!(
+            format!("{}", status),
+            "SdvStatusCode::AlreadyExists(6): ❌ Service Foo déjà enregistré"
+        );
     }
 
     #[test]
