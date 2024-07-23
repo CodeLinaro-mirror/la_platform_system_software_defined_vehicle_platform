@@ -82,6 +82,7 @@ rust_library {
     srcs: ["libsdv_status_rs/lib.rs"],
     proc_macros: ["libnum_derive"],
     rustlibs: [
+        "libbinder_rs",
         "libnum_traits",
         "libsdv_status_sys",
         "libthiserror",
@@ -125,6 +126,7 @@ rust_test_host {
     srcs: ["libsdv_status_rs/lib.rs"],
     proc_macros: ["libnum_derive"],
     rustlibs: [
+        "libbinder_rs",
         "libnum_traits",
         "libsdv_status_sys",
         "libthiserror",

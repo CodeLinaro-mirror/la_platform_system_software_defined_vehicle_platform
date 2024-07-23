@@ -2,6 +2,7 @@
 
 //! SDV error Rust APIs
 
+use binder::StatusCode as BinderStatusCode;
 use sdv_status_sys as sys;
 use std::fmt::{self, Debug, Display};
 
@@ -55,6 +56,33 @@ impl Display for SdvStatus {
             write!(f, "{}: {}", self.status_code(), message)
         } else {
             write!(f, "{}", self.status_code())
+        }
+    }
+}
+
+impl From<BinderStatusCode> for SdvStatus {
+    #[inline]
+    fn from(binder_status_code: BinderStatusCode) -> SdvStatus {
+        match binder_status_code {
+            BinderStatusCode::OK => SdvStatus::new(SdvStatusCode::Ok),
+            _ => {
+                let binder_status: binder::Status = binder_status_code.into();
+                SdvStatus::from(binder_status)
+            }
+        }
+    }
+}
+
+impl From<binder::Status> for SdvStatus {
+    #[inline]
+    fn from(binder_status: binder::Status) -> SdvStatus {
+        if binder_status.is_ok() {
+            SdvStatus::new(SdvStatusCode::Ok)
+        } else {
+            SdvStatus::with_message(
+                SdvStatusCode::Internal,
+                format!("Binder Error {binder_status}"),
+            )
         }
     }
 }
@@ -125,6 +153,52 @@ mod tests {
             format!("{}", status),
             "SdvStatusCode::AlreadyExists(6): ❌ Service Foo déjà enregistré"
         );
+    }
+
+    #[test]
+    fn convert_binder_status_code_to_status_ok() {
+        let status = SdvStatus::from(BinderStatusCode::OK);
+        assert_eq!(status.to_string(), "SdvStatusCode::Ok(0)");
+    }
+    #[test]
+    fn convert_binder_status_code_to_status_error() {
+        let cases = vec![
+            (BinderStatusCode::NO_MEMORY, "NO_MEMORY: "),
+            (BinderStatusCode::INVALID_OPERATION, "INVALID_OPERATION: "),
+            (BinderStatusCode::BAD_VALUE, "BAD_VALUE: "),
+            (BinderStatusCode::BAD_TYPE, "BAD_TYPE: "),
+            (BinderStatusCode::NAME_NOT_FOUND, "NAME_NOT_FOUND: "),
+            (BinderStatusCode::PERMISSION_DENIED, "PERMISSION_DENIED: "),
+            (BinderStatusCode::NO_INIT, "NO_INIT: "),
+            (BinderStatusCode::ALREADY_EXISTS, "ALREADY_EXISTS: "),
+            (BinderStatusCode::DEAD_OBJECT, "DEAD_OBJECT: "),
+            (BinderStatusCode::FAILED_TRANSACTION, "FAILED_TRANSACTION: "),
+            (BinderStatusCode::BAD_INDEX, "BAD_INDEX: "),
+            (BinderStatusCode::NOT_ENOUGH_DATA, "NOT_ENOUGH_DATA: "),
+            (BinderStatusCode::WOULD_BLOCK, "WOULD_BLOCK: "),
+            (BinderStatusCode::TIMED_OUT, "TIMED_OUT: "),
+            (BinderStatusCode::UNKNOWN_TRANSACTION, "UNKNOWN_TRANSACTION: "),
+            (BinderStatusCode::FDS_NOT_ALLOWED, "FDS_NOT_ALLOWED: "),
+            (BinderStatusCode::UNEXPECTED_NULL, "UNEXPECTED_NULL: "),
+        ];
+
+        for (binder_status_code, status_code_str) in cases {
+            let status = SdvStatus::from(binder_status_code);
+            assert_eq!(status.to_string(), format!("SdvStatusCode::Internal(13): Binder Error Status(-129, EX_TRANSACTION_FAILED): '{status_code_str}'"));
+        }
+    }
+
+    #[test]
+    fn convert_binder_status_to_status_ok() {
+        let status = SdvStatus::from(::binder::Status::ok());
+        assert_eq!(status.to_string(), "SdvStatusCode::Ok(0)");
+    }
+
+    #[test]
+    fn convert_binder_status_to_status_err() {
+        let binder_status = ::binder::Status::new_service_specific_error_str(-2, Some("foo bar"));
+        let status = SdvStatus::from(binder_status);
+        assert_eq!(status.to_string(), "SdvStatusCode::Internal(13): Binder Error Status(-8, EX_SERVICE_SPECIFIC): '-2: foo bar'");
     }
 
     #[test]
