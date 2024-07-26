@@ -37,6 +37,7 @@ rust_ffi_shared {
         "sdv@rust_defaults",
     ],
     prefer_rlib: true,
+    host_supported: true,
     srcs: ["libsdv_status/lib.rs"],
     export_include_dirs: ["include_c_abi"],
 }
