@@ -143,8 +143,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     "vhal_proxy/proto/**/*": [
       r"^libvhal_proxy_proto_(cpp|rust)$",
     ],
-    # SDV Gateway headers
-    "sdv_gateway/libsdvgateway/include/**/*": [],
 
     # open source
     "service_authn/third_party/**/*": [
@@ -242,8 +240,4 @@ SDV_MODULES_TEMPLATES = {
   "libsdv_dt_core": {
     "export_include_dirs": ["libsdv_dt_core/include"]
   },
-  # libsdvgateway
-  "libsdvgateway": {
-    "export_include_dirs": ["libsdvgateway/include"]
-  }
 }
