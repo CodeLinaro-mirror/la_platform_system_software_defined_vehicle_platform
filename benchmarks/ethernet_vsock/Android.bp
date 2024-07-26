@@ -1,0 +1,54 @@
+// Copyright 2024 Google LLC
+
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+cc_defaults {
+    name: "sdv_benchmark_ethernet_vsock@defaults",
+    defaults: [
+        "sdv@cc_defaults",
+        "sdv_tracing@cc_defaults",
+    ],
+    shared_libs: [
+        "libbase",
+        "libutils",
+        "libprotobuf-cpp-full",
+    ],
+    static_libs: [
+        "lib-benchmark_ethernet_vsock-proto",
+    ],
+    apex_available: [
+        "com.android.sdv.benchmarks.ethernet_vsock",
+    ],
+    product_specific: true,
+}
+
+cc_library {
+    name: "lib-benchmark_ethernet_vsock-proto",
+    proto: {
+        export_proto_headers: true,
+        type: "full",
+        canonical_path_from_root: false,
+    },
+    srcs: [
+        "benchmark.proto",
+    ],
+    product_specific: true,
+}
+
+cc_binary {
+    name: "sdv_benchmark_ethernet_vsock_client",
+    defaults: ["sdv_benchmark_ethernet_vsock@defaults"],
+    srcs: [
+        "client.cpp",
+    ],
+}
+
+cc_binary {
+    name: "sdv_benchmark_ethernet_vsock_server",
+    defaults: ["sdv_benchmark_ethernet_vsock@defaults"],
+    srcs: [
+        "server.cpp",
+    ],
+}
