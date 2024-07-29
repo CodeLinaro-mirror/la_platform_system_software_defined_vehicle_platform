@@ -1,0 +1,28 @@
+// Copyright 2024 Google LLC
+
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+cc_library {
+    name: "libsqlite_cpp_sample_service_bundle",
+    srcs: [
+        "src/sqlite_sample_service_bundle.cpp",
+        "src/sqlite_utils.cpp",
+        "src/user_repository.cpp",
+    ],
+    shared_libs: [
+        "libbase",
+        "liblog",
+        "libsdv_log",
+        "libsqlite",
+    ],
+    whole_static_libs: [
+        // Service bundle lifecycle API
+        "libsdv_lifecycle_client_cpp",
+    ],
+    apex_available: [
+        "//apex_available:anyapex",
+    ],
+    product_specific: true,
+}
