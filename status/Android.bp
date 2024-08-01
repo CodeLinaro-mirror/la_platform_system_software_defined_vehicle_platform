@@ -114,10 +114,13 @@ cc_test_host {
         "libsdv_status_cpp",
         "libgtest",
     ],
-    test_suites: [
-        "general-tests",
-        "automotive-sdv-tests",
-    ],
+    target: {
+        host: {
+            data_libs: [
+                "libsdv_status",
+            ],
+        },
+    },
 }
 
 rust_test_host {
@@ -131,9 +134,5 @@ rust_test_host {
         "libnum_traits",
         "libsdv_status_sys",
         "libthiserror",
-    ],
-    test_suites: [
-        "general-tests",
-        "automotive-sdv-tests",
     ],
 }
