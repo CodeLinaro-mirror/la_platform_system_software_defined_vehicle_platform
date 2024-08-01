@@ -4,29 +4,61 @@
 
 use binder::StatusCode as BinderStatusCode;
 use sdv_status_sys as sys;
+use std::error::Error;
 use std::fmt::{self, Debug, Display};
 
 use crate::status_code::SdvStatusCode;
+
+/// Creates a mapper function for use in `Result::map_err()` that derives a
+/// [SdvStatus] from the causal [SdvStatus].
+#[macro_export]
+macro_rules! derive {
+    ($code:expr) => {
+        |status| $crate::SdvStatus::with_cause($code, status)
+    };
+    ($code:expr, $message:expr) => {
+        |status| $crate::SdvStatus::with_cause_and_message($code, status, $message)
+    };
+}
 
 /// SDV error type.
 #[derive(Debug, thiserror::Error)]
 pub struct SdvStatus {
     code: SdvStatusCode,
+    cause: Option<Box<dyn Error + Send + Sync>>,
     message: Option<String>,
 }
 
 impl SdvStatus {
     /// Creates a new `SdvStatus` without an error message.
     pub fn new(code: SdvStatusCode) -> Self {
-        Self { code, message: None }
+        Self { code, cause: None, message: None }
     }
 
-    /// Creates a new SdvStatus with a human readable error message from the provided raw `sdv_status_t`.
+    /// Creates a new SdvStatus with a human readable error message from the
+    /// provided [SdvStatusCode].
     pub fn with_message(code: SdvStatusCode, message: impl Into<String>) -> Self {
-        Self { code, message: Some(message.into()) }
+        Self { code, cause: None, message: Some(message.into()) }
     }
 
-    /// Creates a new `SdvStatus` without an error message from the provided raw `sdv_status_t`.
+    /// Creates a new SdvStatus from the provided [SdvStatusCode] and a causal
+    /// [Error] error.
+    pub fn with_cause(code: SdvStatusCode, cause: impl Error + Send + Sync + 'static) -> Self {
+        Self { code, cause: Some(Box::new(cause)), message: None }
+    }
+
+    /// Creates a new SdvStatus with a human readable error message from the
+    /// provided [SdvStatusCode] and a causal [SdvStatus] error.
+    pub fn with_cause_and_message(
+        code: SdvStatusCode,
+        cause: impl Error + Send + Sync + 'static,
+        message: impl Into<String>,
+    ) -> Self {
+        Self { code, cause: Some(Box::new(cause)), message: Some(message.into()) }
+    }
+
+    /// Creates a new `SdvStatus` without an error message from the provided raw
+    /// `sdv_status_t`.
     pub fn from_raw_code(code: sys::sdv_status_t) -> SdvStatus {
         Self::new(code.into())
     }
@@ -48,15 +80,26 @@ impl SdvStatus {
     pub fn status_code(&self) -> SdvStatusCode {
         self.code
     }
+
+    /// Returns whether this [SdvStatus] has a causal [SdvStatus] error set.
+    pub fn has_cause(&self) -> bool {
+        self.cause.is_some()
+    }
 }
 
 impl Display for SdvStatus {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if let Some(message) = &self.message {
-            write!(f, "{}: {}", self.status_code(), message)
+            write!(f, "{}: {}", self.status_code(), message)?;
         } else {
-            write!(f, "{}", self.status_code())
+            write!(f, "{}", self.status_code())?;
         }
+
+        if let Some(cause) = &self.cause {
+            write!(f, " (caused by {})", cause)?;
+        }
+
+        Ok(())
     }
 }
 
@@ -130,6 +173,38 @@ mod tests {
     }
 
     #[test]
+    fn create_status_with_cause() {
+        let cause = SdvStatus::new(SdvStatusCode::AlreadyExists);
+
+        let status = SdvStatus::with_cause(SdvStatusCode::Internal, cause);
+
+        assert_eq!(SdvStatusCode::Internal, status.status_code());
+        assert!(status.has_cause());
+        assert_eq!(
+            status.to_string(),
+            "SdvStatusCode::Internal(13) (caused by SdvStatusCode::AlreadyExists(6))"
+        );
+    }
+
+    #[test]
+    fn create_status_with_cause_and_message() {
+        let cause = SdvStatus::new(SdvStatusCode::AlreadyExists);
+
+        let status = SdvStatus::with_cause_and_message(
+            SdvStatusCode::Internal,
+            cause,
+            "Internal error occurred",
+        );
+
+        assert_eq!(SdvStatusCode::Internal, status.status_code());
+        assert!(status.has_cause());
+        assert_eq!(
+            status.to_string(),
+            "SdvStatusCode::Internal(13): Internal error occurred (caused by SdvStatusCode::AlreadyExists(6))"
+        );
+    }
+
+    #[test]
     fn test_display_trait_no_message() {
         let status = SdvStatus::new(SdvStatusCode::AlreadyExists);
         assert_eq!(format!("{}", status), "SdvStatusCode::AlreadyExists(6)");
@@ -184,7 +259,12 @@ mod tests {
 
         for (binder_status_code, status_code_str) in cases {
             let status = SdvStatus::from(binder_status_code);
-            assert_eq!(status.to_string(), format!("SdvStatusCode::Internal(13): Binder Error Status(-129, EX_TRANSACTION_FAILED): '{status_code_str}'"));
+            assert_eq!(
+                status.to_string(),
+                format!(
+                    "SdvStatusCode::Internal(13): Binder Error Status(-129, EX_TRANSACTION_FAILED): '{status_code_str}'"
+                )
+            );
         }
     }
 
@@ -198,7 +278,10 @@ mod tests {
     fn convert_binder_status_to_status_err() {
         let binder_status = ::binder::Status::new_service_specific_error_str(-2, Some("foo bar"));
         let status = SdvStatus::from(binder_status);
-        assert_eq!(status.to_string(), "SdvStatusCode::Internal(13): Binder Error Status(-8, EX_SERVICE_SPECIFIC): '-2: foo bar'");
+        assert_eq!(
+            status.to_string(),
+            "SdvStatusCode::Internal(13): Binder Error Status(-8, EX_SERVICE_SPECIFIC): '-2: foo bar'"
+        );
     }
 
     #[test]
