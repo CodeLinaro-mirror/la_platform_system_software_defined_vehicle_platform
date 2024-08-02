@@ -1,8 +1,11 @@
 # Copyright 2024 Google LLC
+from __future__ import annotations
 
 import datetime
+import json
 from pathlib import Path
-
+import dataclasses
+import log
 # Copyright header to be injected in the generated Android.bp files
 COPYRIGHT_HEADER = f"""// Copyright(C) {datetime.date.today().year} Google LLC.
 // This file is auto-generated do not manually modify.
@@ -41,7 +44,21 @@ IVI_MODULES = [
   "IVI_TELEMETRY",
 ]
 
-def module_list(module_list, suffix=None):
+@dataclasses.dataclass
+class AdditionalModulesConfig:
+  device_modules: list[str] = dataclasses.field(default_factory=lambda: [ "^sdv_ivi_(arm64|cf)$" ])
+  device_samples: list[str] = dataclasses.field(default_factory=lambda: [ "^sdv_ivi_(arm64|cf)$" ])
+  host_modules: list[str] = dataclasses.field(default_factory=lambda: [ "^sdv_ivi_(arm64|cf)$" ])
+  host_samples: list[str] = dataclasses.field(default_factory=lambda: [ "^sdv_ivi_(arm64|cf)$" ])
+
+  @classmethod
+  def read(cls, config_path: Path) -> AdditionalModulesConfig:
+    """Raises FileNotFoundError or JSONDecodeError on configuration problems"""
+    config_text = config_path.read_text(encoding="utf8")
+    config_json = json.loads(config_text)
+    return AdditionalModulesConfig(**config_json)
+
+def module_list(module_list, suffix=None) -> list[str]:
   if suffix is None:
     template = "SDV_{0}_PACKAGES.txt"
   else:

@@ -19,3 +19,19 @@ python_binary_host {
         },
     ],
 }
+
+python_test_host {
+    name: "binary_pdk_collector_tests",
+    main: "conf_test.py",
+    srcs: [
+        "*.py",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+    version: {
+        py3: {
+            embedded_launcher: true,
+        },
+    },
+}

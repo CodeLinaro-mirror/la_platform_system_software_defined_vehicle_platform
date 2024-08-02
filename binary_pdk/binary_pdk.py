@@ -23,7 +23,7 @@ from module_info import Class, ModuleInfo
 from soong import AndroidBP
 
 
-def extract_modules(base_dir, module_files, target_name):
+def extract_modules(base_dir: Path, module_files: dict[str, list[str]], target_name: str) -> list[str]:
   output = []
   relevant_files = []
 
@@ -79,6 +79,22 @@ def recursive_copy(base_dir, glob, destination_dir):
     elif source.is_dir():
       shutil.copytree(source, destination_path, dirs_exist_ok=True)
 
+def load_modules_of_interest(packages_dir: Path, target_name: str) -> list[str]:
+  # load modules of interest
+  device_modules = extract_modules(packages_dir, DEVICE_MODULES_FILES, target_name)
+  log.debug("Device modules list %s", device_modules)
+
+  device_samples = extract_modules(packages_dir, DEVICE_SAMPLES_FILES, target_name)
+  log.debug("Device samples list %s", device_samples)
+
+  host_modules = extract_modules(packages_dir, HOST_MODULES_FILES, target_name)
+  log.debug("Host modules list %s", host_modules)
+
+  host_samples = extract_modules(packages_dir, HOST_SAMPLES_FILES, target_name)
+  log.debug("Host samples list %s", host_samples)
+
+  return device_modules + device_samples + host_modules + host_samples
+
 def main(args):
   product_out_dir = args.out_dir / "target/product" / args.target_name
   host_files = args.out_dir / "host"
@@ -93,24 +109,12 @@ def main(args):
       recursive_copy(src_dir, glob, dest_dir)
 
   packages_dir = product_out_dir / SDV_BINARY_PDK_DIR / "packages"
-
-  # load modules of interest
-  device_modules = extract_modules(packages_dir, DEVICE_MODULES_FILES, args.target_name)
-  log.debug("Device modules list %s", device_modules)
-
-  device_samples = extract_modules(packages_dir, DEVICE_SAMPLES_FILES, args.target_name)
-  log.debug("Device samples list %s", device_samples)
-
-  host_modules = extract_modules(packages_dir, HOST_MODULES_FILES, args.target_name)
-  log.debug("Host modules list %s", host_modules)
-
-  host_samples = extract_modules(packages_dir, HOST_SAMPLES_FILES, args.target_name)
-  log.debug("Host samples list %s", host_samples)
+  modules_of_interest = load_modules_of_interest(packages_dir, args.target_name)
 
   # Let's figure out all the dependencies living in the SDV repositories
   required_modules = set()
   log.info("Starting to find dependencies")
-  for module in device_modules + device_samples + host_modules + host_samples:
+  for module in modules_of_interest:
     log.debug("  Finding dependencies for %s", module)
     required_modules.add(module)
     for dep in module_info.get_sdv_dependencies(module):
