@@ -23,6 +23,7 @@ python_binary_host {
 python_test_host {
     name: "binary_pdk_collector_tests",
     main: "conf_test.py",
+    team: "trendy_team_automotive",
     srcs: [
         "*.py",
     ],
