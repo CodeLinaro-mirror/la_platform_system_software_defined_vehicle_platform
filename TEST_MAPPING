@@ -36,27 +36,5 @@
     // test here:
     // 1. Activate this test on go/atp
     // 2. Remove this comment
-  ],
-  "sdv_media_tests_presubmit": [
-    {
-      "name": "sdv_media_device_nodes_test"
-    },
-    {
-      "name": "sdv_media_audio_playback_test"
-    },
-    {
-      "name": "sdv_tombstone_collection_tests"
-    }
-  ],
-  "sdv_media_tests_postsubmit": [
-    // Empty test suites get auto-suspended on go/atp. When adding the first
-    // test here:
-    // 1. Activate this test on go/atp
-    // 2. Remove this comment
-  ],
-  "sdv_media_integration_tests_presubmit": [
-    {
-      "name": "sdv_tracing_integration_tests"
-    }
   ]
 }
