@@ -87,6 +87,9 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     "concal/vsidl/**/*": [
       r"^libconcal_api.*$",
     ],
+    "diagnostics/middleware_extension/**/*": [
+      r"^libsdv_middleware_extension_diagnostics.*$",
+    ],
     "diagnostics/README.md": [],
     "diagnostics/serde/**/": [
       r"^libsdv_uds_serde.*$",
