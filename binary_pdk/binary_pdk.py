@@ -86,10 +86,12 @@ def main(args):
     glob_once(product_out_dir, "module-info.json"), args.target_name
   )
 
+  log.info("Archiving modules")
   for base_dir, globs in ARCHIVED_MODULES.items():
     src_dir = args.src_dir / SDV_SRC_DIR / base_dir
     dest_dir = args.binary_dir / SDV_BIN_DIR / base_dir
     for glob in globs.keys():
+      log.debug("   %s/%s", base_dir, glob)
       recursive_copy(src_dir, glob, dest_dir)
 
   packages_dir = product_out_dir / SDV_BINARY_PDK_DIR / "packages"
