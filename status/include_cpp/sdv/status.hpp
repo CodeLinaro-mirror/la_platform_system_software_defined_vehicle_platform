@@ -6,6 +6,7 @@
 
 #include <sdv/status.h>
 
+#include <expected>
 #include <ostream>
 #include <string>
 
@@ -145,5 +146,8 @@ private:
  * Prints a human readable representation of SdvStatus.
  */
 std::ostream& operator<<(std::ostream&, const SdvStatus&);
+
+template <typename T>
+using SdvResult = std::expected<T, SdvStatus>;
 
 }  // namespace sdv
