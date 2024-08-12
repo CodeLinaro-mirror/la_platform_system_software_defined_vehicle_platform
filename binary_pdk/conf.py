@@ -1,8 +1,11 @@
 # Copyright 2024 Google LLC
+from __future__ import annotations
 
 import datetime
+import json
 from pathlib import Path
-
+import dataclasses
+import log
 # Copyright header to be injected in the generated Android.bp files
 COPYRIGHT_HEADER = f"""// Copyright(C) {datetime.date.today().year} Google LLC.
 // This file is auto-generated do not manually modify.
@@ -41,7 +44,24 @@ IVI_MODULES = [
   "IVI_TELEMETRY",
 ]
 
-def module_list(module_list, suffix=None):
+TargetNameRegex = str
+ModuleList = list[str]
+
+@dataclasses.dataclass
+class AdditionalModulesConfig:
+  device_modules: ModuleList = dataclasses.field(default_factory=lambda: [ "^sdv_ivi_(arm64|cf)$" ])
+  device_samples: ModuleList = dataclasses.field(default_factory=lambda: [ "^sdv_ivi_(arm64|cf)$" ])
+  host_modules: ModuleList = dataclasses.field(default_factory=lambda: [ "^sdv_ivi_(arm64|cf)$" ])
+  host_samples: ModuleList = dataclasses.field(default_factory=lambda: [ "^sdv_ivi_(arm64|cf)$" ])
+
+  @classmethod
+  def read(cls, config_path: Path) -> AdditionalModulesConfig:
+    """Raises FileNotFoundError or JSONDecodeError on configuration problems"""
+    config_text = config_path.read_text(encoding="utf8")
+    config_json = json.loads(config_text)
+    return AdditionalModulesConfig(**config_json)
+
+def module_list(module_list, suffix=None) -> ModuleList:
   if suffix is None:
     template = "SDV_{0}_PACKAGES.txt"
   else:
@@ -49,30 +69,41 @@ def module_list(module_list, suffix=None):
 
   return [template.format(module_type) for module_type in module_list]
 
+
+@dataclasses.dataclass
+class TargetModuleMapping:
+  suffix: str | None = None
+  ivi_targets: ModuleList = dataclasses.field(default_factory=lambda: [ "^sdv_ivi_(arm64|cf)$" ])
+
+  @property
+  def target_module_mapping(self) -> dict[TargetNameRegex, ModuleList]:
+    """
+    Here we create a mapping from the target name (e.g., sdv_core_cf) to the files with
+    the module names (our interface to the build system; those files are also called
+    "module files") we want to include.
+    """
+    mapping = {
+      r"^.*$": module_list(CORE_MODULES, suffix=self.suffix),
+    }
+
+    for target in self.ivi_targets:
+      mapping[target] = module_list(IVI_MODULES, suffix=self.suffix)
+
+    return mapping
+
+
 # In the dictionaries below, the key is a regex for the target name.
 # List of files describing modules for the device.
-DEVICE_MODULES_FILES = {
-  r"^.*$": module_list(CORE_MODULES),
-  r"^sdv_ivi_(arm64|cf)$": module_list(IVI_MODULES),
-}
+DEVICE_MODULES_FILES = TargetModuleMapping().target_module_mapping
 
 # List of files describing samples for the device.
-DEVICE_SAMPLES_FILES = {
-  r"^.*$": module_list(CORE_MODULES, "SAMPLES"),
-  r"^sdv_ivi_(arm64|cf)$": module_list(IVI_MODULES, "SAMPLES"),
-}
+DEVICE_SAMPLES_FILES = TargetModuleMapping(suffix="SAMPLES").target_module_mapping
 
 # List of files describing modules for the host.
-HOST_MODULES_FILES = {
-  r"^.*$": module_list(CORE_MODULES, "HOST"),
-  r"^sdv_ivi_(arm64|cf)$": module_list(IVI_MODULES, "HOST"),
-}
+HOST_MODULES_FILES = TargetModuleMapping(suffix="HOST").target_module_mapping
 
 # List of files describing samples for the device.
-HOST_SAMPLES_FILES = {
-  r"^.*$": module_list(CORE_MODULES, "HOST_SAMPLES"),
-  r"^sdv_ivi_(arm64|cf)$": module_list(IVI_MODULES, "HOST_SAMPLES"),
-}
+HOST_SAMPLES_FILES = TargetModuleMapping(suffix="HOST_SAMPLES").target_module_mapping
 
 # A dictionary with code to be archived. The structure is as follows:
 # <base_directory>:
