@@ -276,4 +276,16 @@ SDV_MODULES_TEMPLATES = {
   "libsdv_dt_core": {
     "export_include_dirs": ["libsdv_dt_core/include"]
   },
+  # telemetry sample app on the vendor partition
+  "telemetry_java_sample_ivi_publisher": {
+    "privileged": True,
+    "presigned": True,
+    "preprocessed": True,
+  },
+  # for the telemetry sample app on the product partition
+  "telemetry_java_sample_ivi_publisher_prod": {
+    "privileged": True,
+    "presigned": True,
+    "preprocessed": True,
+  },
 }
