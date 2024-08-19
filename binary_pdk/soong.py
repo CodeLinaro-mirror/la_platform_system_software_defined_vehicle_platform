@@ -14,7 +14,6 @@ class RuleType(enum.Enum):
   PREBUILT_APEX = "prebuilt_apex"
   CC_PREBUILT_BINARY = "cc_prebuilt_binary"
   CC_PREBUILT_LIBRARY_SHARED = "cc_prebuilt_library_shared"
-  ANDROID_APP_IMPORT = "android_app_import"
 
   def __str__(self):
     return self.value
