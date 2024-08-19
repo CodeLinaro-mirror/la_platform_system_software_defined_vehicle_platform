@@ -15,7 +15,6 @@
 
 #include <stdbool.h>
 #include <stdint.h>
-#include <sys/types.h>
 
 /**
  * OK does not indicate an error; this value is returned on success. It is

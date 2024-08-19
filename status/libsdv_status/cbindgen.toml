@@ -8,7 +8,7 @@ language = "C"
 cpp_compat = true
 pragma_once = true
 no_includes = true
-sys_includes = ["stdbool.h", "stdint.h", "sys/types.h"]
+sys_includes = ["stdbool.h", "stdint.h"]
 header = """
 /*
  * Copyright 2024 Google LLC
