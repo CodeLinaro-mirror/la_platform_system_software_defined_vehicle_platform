@@ -7,116 +7,26 @@
 #include <android-base/logging.h>
 #include <log/log_event_list.h>
 
-namespace android::sdv::internal {
+namespace android::sdv {
 
-/// An RAII wrapper that writes the log in destructor.
+/// An android_log_event_list RAII wrapper that writes the log in destructor.
 ///
 /// Use the `STRUCTURED_LOG` macro instead of referencing this directly.
-///
-/// Note: this class is API-compatible with liblog's android_log_event_list,
-/// which is not available to vendor/product code.
-class StructuredLog {
+class StructuredLog : public android_log_event_list {
 public:
-    /// @param tag is a numeric tag ID attached to the log message. It will be
-    ///            mapped to a tag name (string) using /system/etc/event-log-tags
-    ///            file. To add a custom mapping, use the "logtags:" entry in
-    ///            Android.bp file.
-    explicit StructuredLog(int tag) { ctx = create_android_logger(static_cast<uint32_t>(tag)); }
-    ~StructuredLog() {
-        if (write(LOG_ID_EVENTS) < 0) {
-            LOG(ERROR) << "Failed to write structured log";
-        }
-        android_log_destroy(&ctx);
+  /// @param tag is a numeric tag ID attached to the log message. It will be
+  ///            mapped to a tag name (string) using /system/etc/event-log-tags
+  ///            file. To add a custom mapping, use the "logtags:" entry in
+  ///            Android.bp file.
+  StructuredLog(int tag) : android_log_event_list(tag) {}
+  ~StructuredLog() {
+    if (write(LOG_ID_EVENTS) < 0) {
+      LOG(ERROR) << "Failed to write structured log";
     }
-
-    /* return errors or transmit status */
-    int status() const { return ret; }
-
-    int begin() {
-        int retval = android_log_write_list_begin(ctx);
-        if (retval < 0) ret = retval;
-        return ret;
-    }
-    int end() {
-        int retval = android_log_write_list_end(ctx);
-        if (retval < 0) ret = retval;
-        return ret;
-    }
-
-    StructuredLog& operator<<(int32_t value) {
-        int retval = android_log_write_int32(ctx, value);
-        if (retval < 0) ret = retval;
-        return *this;
-    }
-
-    StructuredLog& operator<<(uint32_t value) {
-        int retval = android_log_write_int32(ctx, static_cast<int32_t>(value));
-        if (retval < 0) ret = retval;
-        return *this;
-    }
-
-    StructuredLog& operator<<(bool value) {
-        int retval = android_log_write_int32(ctx, value ? 1 : 0);
-        if (retval < 0) ret = retval;
-        return *this;
-    }
-
-    StructuredLog& operator<<(int64_t value) {
-        int retval = android_log_write_int64(ctx, value);
-        if (retval < 0) ret = retval;
-        return *this;
-    }
-
-    StructuredLog& operator<<(uint64_t value) {
-        int retval = android_log_write_int64(ctx, static_cast<int64_t>(value));
-        if (retval < 0) ret = retval;
-        return *this;
-    }
-
-    StructuredLog& operator<<(const char* value) {
-        int retval = android_log_write_string8(ctx, value);
-        if (retval < 0) ret = retval;
-        return *this;
-    }
-
-    StructuredLog& operator<<(const std::string& value) {
-        int retval = android_log_write_string8_len(ctx, value.data(), value.length());
-        if (retval < 0) ret = retval;
-        return *this;
-    }
-
-    StructuredLog& operator<<(float value) {
-        int retval = android_log_write_float32(ctx, value);
-        if (retval < 0) ret = retval;
-        return *this;
-    }
-
-    int operator<<(log_id_t id) {
-        write(id);
-        android_log_destroy(&ctx);
-        return ret;
-    }
-
-private:
-    int write(log_id_t id = LOG_ID_EVENTS) {
-        /* facilitate -EBUSY retry */
-        if ((ret == -EBUSY) || (ret > 0)) ret = 0;
-        int retval = android_log_write_list(ctx, id);
-        /* existing errors trump transmission errors */
-        if (!ret) ret = retval;
-        return ret;
-    }
-
-    android_log_context ctx;
-    int ret = 0;
-
-    StructuredLog(const StructuredLog&) = delete;
-    StructuredLog& operator=(const StructuredLog&) = delete;
-    StructuredLog(StructuredLog&&) = delete;
-    StructuredLog& operator=(StructuredLog&&) = delete;
+  }
 };
 
-}  // namespace android::sdv::internal
+} // namespace android::sdv
 
 #ifndef SDV_LOG_MINIMUM_COMPILE_TIME_SEVERITY
 #define SDV_LOG_MINIMUM_COMPILE_TIME_SEVERITY VERBOSE
@@ -129,6 +39,7 @@ private:
 ///
 ///    constexpr int kTag = 1000000;
 ///    STRUCTURED_LOG(kTag) << 1 << "foo";
-#define STRUCTURED_LOG(tag)                                                                        \
-    if constexpr (SEVERITY_LAMBDA(SDV_LOG_MINIMUM_COMPILE_TIME_SEVERITY) <= ::android::base::INFO) \
-    ::android::sdv::internal::StructuredLog(tag)
+#define STRUCTURED_LOG(tag)                                                    \
+  if constexpr (SEVERITY_LAMBDA(SDV_LOG_MINIMUM_COMPILE_TIME_SEVERITY) <=      \
+                ::android::base::INFO)                                         \
+  ::android::sdv::StructuredLog(tag)
