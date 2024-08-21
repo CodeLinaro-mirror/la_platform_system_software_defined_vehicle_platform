@@ -8,18 +8,16 @@ from pathlib import Path
 import log
 from conf import (
   ARCHIVED_MODULES,
-  DEVICE_MODULES_FILES,
   DEVICE_PREBUILT_DIR,
-  DEVICE_SAMPLES_FILES,
-  HOST_MODULES_FILES,
   HOST_PREBUILT_DIR,
-  HOST_SAMPLES_FILES,
   SDV_BIN_DIR,
   SDV_BINARY_PDK_DIR,
   SDV_SRC_DIR,
+  AdditionalModulesConfig,
+  ModuleFiles,
 )
 from dist_files import FileType, OutFiles
-from module_info import Class, ModuleInfo
+from module_info import ModuleInfo
 from soong import AndroidBP
 
 
@@ -79,18 +77,24 @@ def recursive_copy(base_dir, glob, destination_dir):
     elif source.is_dir():
       shutil.copytree(source, destination_path, dirs_exist_ok=True)
 
-def load_modules_of_interest(packages_dir: Path, target_name: str) -> list[str]:
-  # load modules of interest
-  device_modules = extract_modules(packages_dir, DEVICE_MODULES_FILES, target_name)
+def load_modules_of_interest(packages_dir: Path, target_name: str, target_override_path: Path | None = None) -> list[str]:
+  override_modules = None
+  if target_override_path is not None:
+    override_modules = AdditionalModulesConfig.read(target_override_path)
+  else:
+    override_modules = AdditionalModulesConfig()
+  modules = ModuleFiles(override_modules=override_modules)
+
+  device_modules = extract_modules(packages_dir, modules.device_modules_files, target_name)
   log.debug("Device modules list %s", device_modules)
 
-  device_samples = extract_modules(packages_dir, DEVICE_SAMPLES_FILES, target_name)
+  device_samples = extract_modules(packages_dir, modules.device_samples_files, target_name)
   log.debug("Device samples list %s", device_samples)
 
-  host_modules = extract_modules(packages_dir, HOST_MODULES_FILES, target_name)
+  host_modules = extract_modules(packages_dir, modules.host_modules_files, target_name)
   log.debug("Host modules list %s", host_modules)
 
-  host_samples = extract_modules(packages_dir, HOST_SAMPLES_FILES, target_name)
+  host_samples = extract_modules(packages_dir, modules.host_samples_files, target_name)
   log.debug("Host samples list %s", host_samples)
 
   return device_modules + device_samples + host_modules + host_samples
@@ -111,7 +115,7 @@ def main(args):
       recursive_copy(src_dir, glob, dest_dir)
 
   packages_dir = product_out_dir / SDV_BINARY_PDK_DIR / "packages"
-  modules_of_interest = load_modules_of_interest(packages_dir, args.target_name)
+  modules_of_interest = load_modules_of_interest(packages_dir, args.target_name, args.target_overrides)
 
   # Let's figure out all the dependencies living in the SDV repositories
   required_modules = set()

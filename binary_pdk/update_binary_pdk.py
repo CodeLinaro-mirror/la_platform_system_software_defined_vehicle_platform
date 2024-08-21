@@ -20,6 +20,7 @@ def parse_args():
     "--target-name",
     help="The target name which is being updated. Do not include the build type (i.e userdebug, eng, etc.)",
     required=True,
+    type=str,
   )
   parser.add_argument(
     "--src-dir",
@@ -31,6 +32,13 @@ def parse_args():
     "--out-dir",
     help="Path to the 'out/' directory of the Android build system.",
     required=False,
+    type=Path,
+  )
+  parser.add_argument(
+    "--target-overrides",
+    help="Path to a JSON file that specifies target names which should be used when collecting modules.",
+    required=False,
+    default=None,
     type=Path,
   )
 
