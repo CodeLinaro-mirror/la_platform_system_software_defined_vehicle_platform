@@ -5,7 +5,7 @@
 use anyhow::{anyhow, bail, Context, Result};
 use byteorder::{NativeEndian, ReadBytesExt};
 use libc::{c_void, mmap, munmap, MAP_FAILED, MAP_PRIVATE, PROT_READ};
-use open_dice::{dice_handover_parse, DiceArtifacts, DiceHandover};
+use open_dice::{dice_handover_parse, DiceArtifacts, SdvDiceHandover};
 use std::fs;
 use std::os::unix::io::AsRawFd;
 use std::path::{Path, PathBuf};
@@ -22,7 +22,7 @@ pub struct DiceDriver<'a> {
     /// Size of the mmap.
     mmap_size: usize,
     /// DICE handover.
-    dice_handover: DiceHandover<'a>,
+    dice_handover: SdvDiceHandover<'a>,
 }
 
 impl DiceDriver<'_> {

@@ -28,23 +28,23 @@ pub trait DiceArtifacts {
     fn cdi_seal(&self) -> &Cdi;
 
     /// Returns a reference to the Boot Certificate Chain, if present.
-    fn dice_chain(&self) -> Option<&[u8]>;
+    fn dice_chain(&self) -> &[u8];
 }
 
 /// An Android DICE handover object combines the DICE chain and CDIs in a single CBOR object.
 /// This struct is used as return of the function `android_dice_handover_parse`, its lifetime is
 /// tied to the lifetime of the raw handover slice.
 #[derive(Debug)]
-pub struct DiceHandover<'a> {
+pub struct SdvDiceHandover<'a> {
     /// Attestation CDI.
     cdi_attest: &'a Cdi,
     /// Sealing CDI.
     cdi_seal: &'a Cdi,
     /// DICE chain.
-    dice_chain: Option<&'a [u8]>,
+    dice_chain: &'a [u8],
 }
 
-impl<'a> DiceArtifacts for DiceHandover<'a> {
+impl<'a> DiceArtifacts for SdvDiceHandover<'a> {
     fn cdi_attest(&self) -> &Cdi {
         self.cdi_attest
     }
@@ -53,14 +53,14 @@ impl<'a> DiceArtifacts for DiceHandover<'a> {
         self.cdi_seal
     }
 
-    fn dice_chain(&self) -> Option<&[u8]> {
+    fn dice_chain(&self) -> &[u8] {
         self.dice_chain
     }
 }
 
 /// This function parses the `handover` to extracts the DICE chain and CDIs.
 /// The lifetime of the returned `DiceAndroidHandover` is tied to the given `handover` slice.
-pub fn dice_handover_parse(handover: &[u8]) -> Result<DiceHandover> {
+pub fn dice_handover_parse(handover: &[u8]) -> Result<SdvDiceHandover> {
     let mut cdi_attest: *const u8 = ptr::null();
     let mut cdi_seal: *const u8 = ptr::null();
     let mut chain: *const u8 = ptr::null();
@@ -82,8 +82,8 @@ pub fn dice_handover_parse(handover: &[u8]) -> Result<DiceHandover> {
     )?;
     let cdi_attest = sub_slice(handover, cdi_attest, CDI_SIZE)?;
     let cdi_seal = sub_slice(handover, cdi_seal, CDI_SIZE)?;
-    let dice_chain = sub_slice(handover, chain, chain_size).ok();
-    Ok(DiceHandover {
+    let dice_chain = sub_slice(handover, chain, chain_size)?;
+    Ok(SdvDiceHandover {
         cdi_attest: cdi_attest.try_into()?,
         cdi_seal: cdi_seal.try_into()?,
         dice_chain,
