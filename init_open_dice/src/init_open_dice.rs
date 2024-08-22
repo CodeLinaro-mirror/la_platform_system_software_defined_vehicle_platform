@@ -4,7 +4,10 @@
 //! which contains the DICE chain and CDI secrets of the Android high level operating system, and
 //! pass it to Service Discovery.
 
+mod dice_chain_verifier;
+
 use anyhow::Result;
+use dice_chain_verifier::verify_sdv_dice_chain_cbor;
 use open_dice_driver::DiceDriver;
 use std::path::Path;
 
@@ -42,6 +45,12 @@ fn main() -> Result<()> {
         }
     };
     log::info!("{device_path} successfully parsed");
+
+    match verify_sdv_dice_chain_cbor(dice_driver.dice_artifacts().dice_chain()) {
+        Ok(()) => log::info!("DICE chain successfully verified"),
+        Err(e) => log::error!("Failed to verify the DICE chain: {e:?}"),
+    }
+
     match dice_driver.wipe() {
         Ok(()) => (),
         Err(e) => {
