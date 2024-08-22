@@ -32,6 +32,18 @@ def is_ignored_dependency(dep_name):
     map(lambda regex: re.search(regex, dep_name), IGNORED_DEPENDENCIES)
   )
 
+# TODO(b/361473297): After we investigated how we can deal with the comms_stubs and why they
+# are not part of the module_info.json
+# we should remove this function and replace it by something better / with the real solution
+
+COMM_STUB = ("libsdv_comms_ctx_stub", "libsdv_comms_dt_stub", "libsdv_comms_id_stub", "libsdv_comms_sd_stub")
+
+@functools.cache
+def is_comms_stub(dep_name: str) -> bool:
+  return any(
+    map(lambda prefix: dep_name.startswith(prefix), COMM_STUB)
+  )
+
 class Mutations(enum.Enum):
   """List of mutations that Soong can perform.
 
@@ -143,6 +155,9 @@ class ModuleInfo:
     def recurse_deps(dep, dep_list):
       module_data = self.data[dep]
       for dep in module_data.get("dependencies", []) + module_data.get("required", []):
+        if is_comms_stub(dep):
+          continue
+
         self.assert_module(dep)
 
         if (
@@ -478,6 +493,8 @@ class Module:
       for dep in sorted(self.data.get("dependencies", []))
       # Don't require static_libs
       if dep not in self.data.get("static_libs", []) and
+      # is not a comms stub class
+      not is_comms_stub(dep) and
       # don't require ignored classes
       not self.parent.get_module(dep).class_.is_ignored() and
       # exclude explicitly ignored dependencies.
@@ -499,6 +516,8 @@ class Module:
 
     # And finally the original "required" modules...
     for dep in sorted(self.data.get("required", [])):
+      if is_comms_stub(dep):
+        continue
 
       # ..that aren't within APEXes...
       if self.parent.get_module(dep).within_apex:
