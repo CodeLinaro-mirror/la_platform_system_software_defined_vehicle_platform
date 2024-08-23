@@ -82,6 +82,7 @@ rust_binary {
     rustlibs: [
         "libanyhow",
         "liblog_rust",
+        "libhwtrust",
         "libopen_dice_driver",
     ],
     system_ext_specific: true,
