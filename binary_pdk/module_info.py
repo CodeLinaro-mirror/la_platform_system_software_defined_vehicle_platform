@@ -312,6 +312,9 @@ class Module:
 
         raise RuntimeError("Unsupported")
 
+      elif self.installed_files[FileType.VINTF_FRAGMENT]:
+        return soong.RuleType.VINTF_FRAGMENT
+
       else:
         raise KeyError("No valid files found")
 
@@ -401,6 +404,10 @@ class Module:
 
       if relative_install_path:
         module["relative_install_path"] = str(relative_install_path.parent)
+
+    elif self.soong_rule is soong.RuleType.VINTF_FRAGMENT:
+      installed_file = Path(vintf_fragments[0])
+      module["src"] = str(DEVICE_PREBUILT_DIR / installed_file)
 
     else:
       if target_files:
