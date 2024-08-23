@@ -72,6 +72,20 @@ rust_library {
     ],
 }
 
+rust_library {
+    name: "libdice_chain_verifier",
+    crate_name: "dice_chain_verifier",
+    defaults: [
+        "sdv@rust_defaults",
+    ],
+    srcs: ["src/dice_chain_verifier.rs"],
+    prefer_rlib: true,
+    rustlibs: [
+        "libanyhow",
+        "libhwtrust",
+    ],
+}
+
 rust_binary {
     name: "init_open_dice",
     crate_name: "init_open_dice",
@@ -81,10 +95,33 @@ rust_binary {
     ],
     rustlibs: [
         "libanyhow",
+        "libdice_chain_verifier",
         "liblog_rust",
-        "libhwtrust",
         "libopen_dice_driver",
     ],
     system_ext_specific: true,
     prefer_rlib: true,
+}
+
+// A test that creates a sample SDV DICE handover as a file
+rust_test {
+    name: "create_sample_dice_handover_test",
+    team: "trendy_team_automotive",
+    crate_name: "create_sample_dice_handover_test",
+    srcs: ["sample_dice_handover/sample_dice_handover.rs"],
+    defaults: [
+        "sdv@rust_defaults",
+    ],
+    proc_macros: ["libserde_derive"],
+    rustlibs: [
+        "libanyhow",
+        "libdice_chain_verifier",
+        "libdiced_sample_inputs",
+        "libciborium",
+        "libcoset",
+        "libopen_dice",
+        "libserde_cbor",
+        "libtempfile",
+        "libzeroize",
+    ],
 }

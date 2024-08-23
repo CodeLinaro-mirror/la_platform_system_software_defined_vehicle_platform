@@ -4,8 +4,6 @@
 //! which contains the DICE chain and CDI secrets of the Android high level operating system, and
 //! pass it to Service Discovery.
 
-mod dice_chain_verifier;
-
 use anyhow::Result;
 use dice_chain_verifier::verify_sdv_dice_chain_cbor;
 use open_dice_driver::DiceDriver;
