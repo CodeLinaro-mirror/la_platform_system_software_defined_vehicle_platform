@@ -67,6 +67,11 @@ impl Framebuffer {
         egl_display: &gl::Display,
         resolution: &Resolution,
     ) -> Result<Self> {
+        let mut flags = BufferObjectFlags::SCANOUT | BufferObjectFlags::RENDERING;
+        if !std::env::var("GBM_USE_LINEAR").unwrap_or("".to_owned()).is_empty() {
+            info!("GBM_USE_LINEAR set, allocating linear GBM BO");
+            flags |= BufferObjectFlags::LINEAR;
+        }
         // Rc, because it's reused between DRM and GL
         let gbm_bo = Rc::new(
             device
@@ -74,7 +79,7 @@ impl Framebuffer {
                     resolution.width.into(),
                     resolution.height.into(),
                     Format::Argb8888,
-                    BufferObjectFlags::SCANOUT | BufferObjectFlags::RENDERING,
+                    flags,
                 )
                 .context("failed to create gbm bo")?,
         );
