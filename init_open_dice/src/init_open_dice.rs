@@ -18,20 +18,20 @@ impl log::Log for SimpleLogger {
     }
 
     fn log(&self, record: &log::Record) {
-        std::println!("init open-dice rust: {} - {}", record.level(), record.args());
+        std::println!("init open-dice: {} - {}", record.level(), record.args());
     }
 
     fn flush(&self) {}
 }
 
 fn main() -> Result<()> {
-    println!("init open-dice rust started");
+    println!("init open-dice started");
 
     // logd is not available when init_open_dice is run, so it logs to stdio which is redirected to
     // kmesg in the init service configuration.
     log::set_logger(&LOGGER)?;
     log::set_max_level(log::LevelFilter::Info);
-    log::info!("init open-dice rust logger initialized");
+    log::info!("init open-dice logger initialized");
 
     let device_path = "/dev/open-dice0";
     let res = DiceDriver::new(Path::new(&device_path));
