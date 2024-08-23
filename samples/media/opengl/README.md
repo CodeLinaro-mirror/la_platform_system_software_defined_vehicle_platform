@@ -16,6 +16,10 @@ render graphics to a screen.
   androidboot.hardware.vulkan=ranchu
   ```
 
+  See the [Virtualized Vulkan](#virtualized-vulkan) section for more information
+  about using this mode with Cuttlefish and known limitations of the reference
+  implementation.
+
 * If the device supports `virgl` protocol over virtio-gpu:
 
   ```
@@ -117,3 +121,38 @@ See the `null_platform_sample` code for details.
    c. Display the frame on a screen: use Linux DRM API (`drmModeAtomicCommit()`)
       to send a `DRM_MODE_PAGE_FLIP_EVENT` with the DMA-BUF file descriptor used
       by the currently bound GL framebuffer.
+
+## Virtualized Vulkan
+
+The reference implementation of SDV Media provides **experimental** support for
+virtualized Vulkan. To enable it, start `sdv_media_cf` target with an extra
+`--gpu_mode=gfxstream_guest_angle` command line argument:
+
+```bash
+cvd start --gpu_mode=gfxstream_guest_angle
+```
+
+This makes SDV Media provide support for virtualized Vulkan, and translate EGL /
+OpenGL ES calls to Vulkan using the [ANGLE] library.
+
+[ANGLE]: https://github.com/google/angle
+
+### Known limitations
+
+The behavior on the SDV reference target varies depending on the host GPU.
+
+* NVIDIA graphics cards (including Google Cloud machines) are not supported yet.
+
+* Intel graphics cards require applications to allocate their GPU buffers with
+  [`GBM_BO_USE_LINEAR`][gbm-bo-linear] flag to avoid incorrect rendering.
+  When using the `sdv_multi_display_sample_rust`, set the `GBM_USE_LINEAR`
+  environment variable to force the sample to use this flag:
+
+  ```bash
+  GBM_USE_LINEAR=1 sdv_multi_display_sample_rust
+  ```
+
+* AMD graphics cards are not supported yet due to an open [kernel bug][AMD-bug].
+
+[gbm-bo-linear]: https://cs.android.com/android/platform/superproject/main/+/main:external/minigbm/gbm.h;l=242;drc=fd19358a2502c68e6894188f09a6c93ab64b0806
+[AMD-bug]: https://lore.kernel.org/all/20240229025759.1187910-1-stevensd@google.com/
