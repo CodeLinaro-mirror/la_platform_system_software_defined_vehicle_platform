@@ -124,4 +124,8 @@ rust_test {
         "libtempfile",
         "libzeroize",
     ],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
 }
