@@ -14,6 +14,7 @@ class RuleType(enum.Enum):
   PREBUILT_APEX = "prebuilt_apex"
   CC_PREBUILT_BINARY = "cc_prebuilt_binary"
   CC_PREBUILT_LIBRARY_SHARED = "cc_prebuilt_library_shared"
+  VINTF_FRAGMENT = "vintf_fragment"
 
   def __str__(self):
     return self.value
