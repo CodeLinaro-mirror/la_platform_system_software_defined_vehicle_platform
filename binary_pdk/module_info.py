@@ -174,7 +174,7 @@ class ModuleInfo:
     # Return a copy of the dependency list
     return output
 
-  def get_module(self, module_name):
+  def get_module(self, module_name) -> "Module":
     self.assert_module(module_name)
 
     return Module(self.data[module_name], self)
@@ -226,7 +226,7 @@ class Module:
     return False
 
   @property
-  def installed_files(self):
+  def installed_files(self) -> dict[FileType, list[Path]]:
     output = { type_: [] for type_ in FileType }
 
     for file in map(Path, sorted(self.data.get("installed", []))):
@@ -333,6 +333,9 @@ class Module:
       else:
         raise KeyError("No valid files found")
 
+    if self.class_ == Class.APPS:
+      return soong.RuleType.ANDROID_APP_IMPORT
+
     raise RuntimeError("Unsupported class", self.class_)
 
   @staticmethod
@@ -423,6 +426,15 @@ class Module:
     elif self.soong_rule is soong.RuleType.VINTF_FRAGMENT:
       installed_file = Path(vintf_fragments[0])
       module["src"] = str(DEVICE_PREBUILT_DIR / installed_file)
+
+    elif self.soong_rule is soong.RuleType.ANDROID_APP_IMPORT:
+      apk_path = None
+      for file_path in target_files:
+        if file_path.suffix == ".apk":
+          apk_path = file_path
+          break
+
+      module["apk"] = str(DEVICE_PREBUILT_DIR / apk_path)
 
     else:
       if target_files:
