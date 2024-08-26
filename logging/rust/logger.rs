@@ -28,8 +28,8 @@ extern "C" {
 ///
 /// # Arguments
 /// * `component_name` - A string slice with the Core component name to be printed by logger.
-/// The string cannot be empty, and it allows only alphanumeric characters and the special characters: '.', '-', '_', '@' or ':'.
-/// It cannot contain two consecutive dots "..", nor start or end with a dot '.'.
+///   The string cannot be empty, and it allows only alphanumeric characters and the special characters: '.', '-', '_', '@' or ':'.
+///   It cannot contain two consecutive dots "..", nor start or end with a dot '.'.
 ///
 /// # Examples
 /// ```
