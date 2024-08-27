@@ -581,8 +581,8 @@ pub fn render_frames(frame_function: &dyn Fn(u32, i32)) -> Result<()> {
 ///
 /// # Arguments
 /// * `helper` - See the 'SampleHelper' trait.  This contains methods for
-/// managing the lifecycle of a sample application easily. It also allows
-/// to encapsulate application data so as to avoid mutating any globals.
+///   managing the lifecycle of a sample application easily. It also allows
+///   to encapsulate application data so as to avoid mutating any globals.
 pub fn render_frame_helper(helper: &mut dyn SampleHelper) -> Result<()> {
     let mut sample_state = SampleRenderState {
         frame_function: None::<&dyn Fn(u32, i32)>,
