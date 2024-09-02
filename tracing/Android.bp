@@ -49,7 +49,7 @@ rust_defaults {
     name: "sdv_tracing@rust_defaults",
     defaults: [
         // By default we leave the tracing macros enabled. We will probably want to
-        // replace this in the future to change the behavior based on conditioons such
+        // replace this in the future to change the behavior based on conditions such
         // as release vs debug builds.
         // Can be changed manually to enable or disable tracing across SDV projects.
         "sdv_tracing@enabled_rust_defaults",
