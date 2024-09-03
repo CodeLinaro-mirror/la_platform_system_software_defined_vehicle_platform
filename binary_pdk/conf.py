@@ -247,9 +247,10 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     ],
     # This is the Android.bp for the vsidl/protos which is archived in the next key
     "vsidl/Android.bp": [
-      r"^libvsidl_syntax_cpp.*$",
-      r"^libvsidl_syntax.*$",
       r"^libvsidl_reflection.*$",
+      r"^libvsidl_syntax.*$",
+      r"^libvsidl_syntax_cpp.*$",
+      r"^libvsidl_v1_proto_rs.*$",
     ],
     "vsidl/protos/**/*": [],
     # OEM-overrideable config files
