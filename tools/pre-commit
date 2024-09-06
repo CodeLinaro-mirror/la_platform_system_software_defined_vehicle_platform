@@ -72,19 +72,19 @@ format() {
   FILES="$(get_git_staged_files)"
 
   echo "Formatting rust files..."
-  RUST_FILES="$(echo "$FILES" | grep .rs)"
+  RUST_FILES="$(echo "$FILES" | grep '\.rs$')"
   format_rust_code $RUST_FILES
 
   echo "Formatting aidl files..."
-  AIDL_FILES="$(echo "$FILES" | grep .aidl)"
+  AIDL_FILES="$(echo "$FILES" | grep '\.aidl$')"
   format_aidl_files $AIDL_FILES
 
   echo "Formatting bp files..."
-  BP_FILES="$(echo "$FILES" | grep .bp)"
+  BP_FILES="$(echo "$FILES" | grep '\.bp$')"
   format_bp_files $BP_FILES
 
   echo "Formatting md files..."
-  MD_FILES="$(echo "$FILES" | grep .md)"
+  MD_FILES="$(echo "$FILES" | grep '\.md$')"
   format_md_files $MD_FILES
 }
 
