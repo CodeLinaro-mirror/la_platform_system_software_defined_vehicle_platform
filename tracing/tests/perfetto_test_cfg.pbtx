@@ -1,3 +1,5 @@
+# Copyright 2024 Google LLC
+
 # We don't expect the trace to run for the full 10 sec, since the test stops Perfetto by itself.
 # The timeout is just so that we don't freeze indefinitely if something goes wrong.
 duration_ms: 30000

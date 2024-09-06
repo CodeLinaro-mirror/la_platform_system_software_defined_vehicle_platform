@@ -1,5 +1,4 @@
 #!/bin/bash
-
 # Copyright 2024 Google LLC
 
 # This is a script to aid with testing this sample.

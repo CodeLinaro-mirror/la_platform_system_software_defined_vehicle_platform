@@ -7,7 +7,7 @@ from pathlib import Path
 import dataclasses
 import log
 # Copyright header to be injected in the generated Android.bp files
-COPYRIGHT_HEADER = f"""// Copyright(C) {datetime.date.today().year} Google LLC.
+COPYRIGHT_HEADER = f"""// Copyright {datetime.date.today().year} Google LLC
 // This file is auto-generated do not manually modify.
 
 """

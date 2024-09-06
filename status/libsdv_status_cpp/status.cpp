@@ -1,6 +1,4 @@
-/*
- * Copyright 2024 Google LLC
- */
+// Copyright 2024 Google LLC
 
 #include "sdv/status.h"
 

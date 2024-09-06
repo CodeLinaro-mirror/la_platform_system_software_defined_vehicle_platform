@@ -1,6 +1,6 @@
+// Copyright 2024 Google LLC
+
 /*
- * Copyright 2024 Google LLC
- *
  * Helper tool for reading and wiping the content of the /dev/open-dice0 device exposed by the
  * open-dice kernel driver.
  */

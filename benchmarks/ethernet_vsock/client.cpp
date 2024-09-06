@@ -1,6 +1,4 @@
-/*
- * Copyright (C) 2024 Google Inc. All Rights Reserved.
- */
+// Copyright 2024 Google LLC
 #include "android-base/unique_fd.h"
 #include "benchmark.h"
 

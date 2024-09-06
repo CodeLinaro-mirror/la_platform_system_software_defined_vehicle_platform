@@ -1,6 +1,4 @@
-/*
- * Copyright 2024 Google LLC
- */
+// Copyright 2024 Google LLC
 
 #define GL_GLEXT_PROTOTYPES
 #define EGL_EGLEXT_PROTOTYPES

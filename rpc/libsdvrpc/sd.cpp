@@ -1,6 +1,4 @@
-/*
- * Copyright (C) 2023 Google Inc. All Rights Reserved.
- */
+// Copyright 2023 Google LLC
 
 #include "sd-internal.h"
 

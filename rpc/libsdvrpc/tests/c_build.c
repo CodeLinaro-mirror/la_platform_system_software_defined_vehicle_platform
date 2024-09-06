@@ -1,6 +1,4 @@
-/*
- * Copyright (C) 2023 Google Inc. All Rights Reserved.
- */
+// Copyright 2023 Google LLC
 
 // Test if this library compiles with plain C.
 #include <libsdvrpc/libsdvrpc.h>

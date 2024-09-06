@@ -1,6 +1,4 @@
-/*
- * Copyright 2023 Google LLC
- */
+// Copyright 2023 Google LLC
 
 #include <optional>
 #include <string>

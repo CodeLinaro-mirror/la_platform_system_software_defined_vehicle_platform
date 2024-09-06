@@ -1,6 +1,6 @@
+// Copyright 2024 Google LLC
+
 /*
- * Copyright 2024 Google LLC
- *
  * NOTE: This source code file is intended for demonstration purposes only.
  *       it is neither an optimized nor complete V4L2 camera integration API.
  *
