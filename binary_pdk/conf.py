@@ -253,8 +253,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libvsidl_v1_proto_rs.*$",
     ],
     "vsidl/protos/**/*": [],
-    # OEM-overrideable config files
-    "service_discovery/sdv_sd_agent/configs/vvm_config.textproto": [],
   },
   "platform": {
     "tracing/**/*": [
