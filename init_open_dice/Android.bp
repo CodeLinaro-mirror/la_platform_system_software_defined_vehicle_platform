@@ -116,13 +116,10 @@ rust_test {
     rustlibs: [
         "libanyhow",
         "libdice_chain_verifier",
+        "libdiced_open_dice",
         "libdiced_sample_inputs",
         "libciborium",
         "libcoset",
-        "libopen_dice",
-        "libserde_cbor",
-        "libtempfile",
-        "libzeroize",
     ],
     test_suites: [
         "automotive-sdv-tests",
