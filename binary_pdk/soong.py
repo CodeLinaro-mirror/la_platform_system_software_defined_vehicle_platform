@@ -15,6 +15,7 @@ class RuleType(enum.Enum):
   CC_PREBUILT_BINARY = "cc_prebuilt_binary"
   CC_PREBUILT_LIBRARY_SHARED = "cc_prebuilt_library_shared"
   ANDROID_APP_IMPORT = "android_app_import"
+  VINTF_FRAGMENT = "vintf_fragment"
 
   def __str__(self):
     return self.value

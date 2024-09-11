@@ -194,7 +194,7 @@ class Module:
 
   @property
   def partition(self):
-    target_files = self.installed_files[FileType.TARGET_FILE]
+    target_files = self.installed_files[FileType.TARGET_FILE] or self.installed_files[FileType.VINTF_FRAGMENT]
     if target_files:
       return target_files[0].parts[0]
 
@@ -327,6 +327,9 @@ class Module:
 
         raise RuntimeError("Unsupported")
 
+      elif self.installed_files[FileType.VINTF_FRAGMENT]:
+        return soong.RuleType.VINTF_FRAGMENT
+
       else:
         raise KeyError("No valid files found")
 
@@ -428,6 +431,9 @@ class Module:
           break
 
       module["apk"] = str(DEVICE_PREBUILT_DIR / apk_path)
+    elif self.soong_rule is soong.RuleType.VINTF_FRAGMENT:
+      installed_file = Path(vintf_fragments[0])
+      module["src"] = str(DEVICE_PREBUILT_DIR / installed_file)
 
     else:
       if target_files:
