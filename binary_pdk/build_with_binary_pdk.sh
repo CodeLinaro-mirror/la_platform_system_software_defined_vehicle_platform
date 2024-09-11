@@ -150,7 +150,7 @@ inject_binary_pdk
 # Cleaning up
 echo "======================================="
 log_info "Cleaning up"
-soong_ui_bash installclean
+soong_ui_bash clean
 
 # Build with binary PDK
 echo "======================================="
