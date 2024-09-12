@@ -187,7 +187,10 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     ],
     "samples/user_preferences/catalog/**/*": [
       r"^libuser_preferences_sample.*$"
-    ]
+    ],
+    "vpm/vsidl/**/*": [
+      r"^libsdv_vpm_api.*$",
+    ],
   },
   "core_services": {
     # RPC agent interfaces
