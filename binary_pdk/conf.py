@@ -156,9 +156,11 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     "diagnostics/README.md": [],
     "diagnostics/serde/**/": [
       r"^libsdv_uds_serde.*$",
+      r"^libsdv_v1_uds_serde.*$",
     ],
     "diagnostics/vsidl/**/*": [
       r"^libdiagnostics_api.*$",
+      r"^libdiagnostics_v1_api.*$",
     ],
     "samples/user_preferences/generated/sdv/user_preferences/user_controllable/user_controllable_service/**/*":[
       r"libsdvgenerated_rpc_sdv_user_preferences_user_controllable_user_controllable_service.*$",
