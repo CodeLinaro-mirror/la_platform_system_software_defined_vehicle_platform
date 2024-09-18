@@ -1,0 +1,15 @@
+# Copyright 2024 Google LLC
+# A list of allowed dependencies for all updatable modules.
+#
+# The list tracks all direct and transitive dependencies that end up within any
+# of the updatable sdv binaries; specifically excluding mainline and external dependencies
+# required to compile those binaries. This prevents potential regressions in
+# case a new dependency is not aware of the different functional and
+# non-functional requirements being part of an updatable module, for example
+# setting correct min_sdk_version.
+#
+#
+libsdv_log_rust(minSdkVersion:34)
+libsdv_status(minSdkVersion:34)
+libsdv_status_rs(minSdkVersion:34)
+libsdv_status_sys(minSdkVersion:34)

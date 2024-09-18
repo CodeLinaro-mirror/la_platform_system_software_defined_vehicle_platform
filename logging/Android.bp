@@ -137,6 +137,7 @@ rust_library {
         "//apex_available:platform",
         "//apex_available:anyapex",
     ],
+    min_sdk_version: "34",
 }
 
 rust_test_host {

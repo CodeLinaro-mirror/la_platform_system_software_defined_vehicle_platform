@@ -40,6 +40,7 @@ rust_ffi_shared {
     host_supported: true,
     srcs: ["libsdv_status/lib.rs"],
     export_include_dirs: ["include_c_abi"],
+    min_sdk_version: "34",
 }
 
 rust_bindgen {
@@ -63,6 +64,7 @@ rust_bindgen {
     visibility: [
         "//system/software_defined_vehicle:__subpackages__",
     ],
+    min_sdk_version: "34",
 }
 
 cc_library_headers {
@@ -88,6 +90,7 @@ rust_library {
         "libsdv_status_sys",
         "libthiserror",
     ],
+    min_sdk_version: "34",
 }
 
 cc_library {
