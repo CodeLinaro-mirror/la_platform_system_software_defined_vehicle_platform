@@ -117,7 +117,6 @@ rust_test {
         "libanyhow",
         "libdice_chain_verifier",
         "libdiced_open_dice",
-        "libdiced_sample_inputs",
         "libciborium",
         "libcoset",
     ],
