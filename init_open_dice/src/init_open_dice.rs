@@ -11,6 +11,11 @@ use std::path::Path;
 
 struct SimpleLogger;
 static LOGGER: SimpleLogger = SimpleLogger;
+static DEVICE_PATH: &str = if cfg!(feature = "from_file") {
+    "/product/etc/sample_dice_handover_file"
+} else {
+    "/dev/open-dice0"
+};
 
 impl log::Log for SimpleLogger {
     fn enabled(&self, _metadata: &log::Metadata) -> bool {
@@ -33,16 +38,15 @@ fn main() -> Result<()> {
     log::set_max_level(log::LevelFilter::Info);
     log::info!("init open-dice logger initialized");
 
-    let device_path = "/dev/open-dice0";
-    let res = DiceDriver::new(Path::new(&device_path));
+    let res = DiceDriver::new(Path::new(&DEVICE_PATH));
     let dice_driver = match res {
         Ok(dice_driver) => dice_driver,
         Err(e) => {
-            log::error!("Failed to open and parse {device_path}: {e:?}");
+            log::error!("Failed to open and parse {DEVICE_PATH}: {e:?}");
             return Err(e);
         }
     };
-    log::info!("{device_path} successfully parsed");
+    log::info!("{DEVICE_PATH} successfully parsed");
 
     match verify_sdv_dice_chain_cbor(dice_driver.dice_artifacts().dice_chain()) {
         Ok(()) => log::info!("DICE chain successfully verified"),
@@ -52,10 +56,10 @@ fn main() -> Result<()> {
     match dice_driver.wipe() {
         Ok(()) => (),
         Err(e) => {
-            log::error!("Failed to wipe {device_path}: {e:?}");
+            log::error!("Failed to wipe {DEVICE_PATH}: {e:?}");
             return Err(e);
         }
     };
-    log::info!("{device_path} wiped");
+    log::info!("{DEVICE_PATH} wiped");
     Ok(())
 }
