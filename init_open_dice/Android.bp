@@ -103,6 +103,29 @@ rust_binary {
     prefer_rlib: true,
 }
 
+rust_test_host {
+    name: "libdice_chain_verifier_tests",
+    crate_name: "libdice_chain_verifier_tests",
+    srcs: [
+        "src/dice_chain_verifier.rs",
+    ],
+    defaults: [
+        "sdv@rust_defaults",
+    ],
+    team: "trendy_team_automotive",
+    rustlibs: [
+        "libanyhow",
+        "libhwtrust",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+}
+
 // A test that creates a sample SDV DICE handover as a file
 rust_test {
     name: "create_sample_dice_handover_test",
