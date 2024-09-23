@@ -37,10 +37,10 @@ rust_bindgen {
 rust_library {
     name: "libopen_dice",
     crate_name: "open_dice",
+    srcs: ["src/open_dice.rs"],
     defaults: [
         "sdv@rust_defaults",
     ],
-    srcs: ["src/open_dice.rs"],
     whole_static_libs: [
         "libopen_dice_cbor",
     ],
@@ -54,13 +54,13 @@ rust_library {
     ],
 }
 
-rust_library {
-    name: "libopen_dice_driver",
+rust_defaults {
+    name: "libopen_dice_driver@rust_defaults",
     crate_name: "open_dice_driver",
+    srcs: ["src/open_dice_driver.rs"],
     defaults: [
         "sdv@rust_defaults",
     ],
-    srcs: ["src/open_dice_driver.rs"],
     prefer_rlib: true,
     rustlibs: [
         "libanyhow",
@@ -73,21 +73,41 @@ rust_library {
 }
 
 rust_library {
+    name: "libopen_dice_driver",
+    defaults: [
+        "libopen_dice_driver@rust_defaults",
+    ],
+}
+
+rust_library {
+    name: "libopen_dice_driver_from_file",
+    defaults: [
+        "libopen_dice_driver@rust_defaults",
+    ],
+    features: [
+        // The DICE chain is read from a regular file on the filesystem
+        // TODO: b/369046538 - use `cfgs` instead of `features`
+        "from_file",
+    ],
+}
+
+rust_library {
     name: "libdice_chain_verifier",
     crate_name: "dice_chain_verifier",
+    srcs: ["src/dice_chain_verifier.rs"],
     defaults: [
         "sdv@rust_defaults",
     ],
-    srcs: ["src/dice_chain_verifier.rs"],
     prefer_rlib: true,
     rustlibs: [
         "libanyhow",
         "libhwtrust",
+        "liblog_rust",
     ],
 }
 
-rust_binary {
-    name: "init_open_dice",
+rust_defaults {
+    name: "init_open_dice@rust_defaults",
     crate_name: "init_open_dice",
     srcs: ["src/init_open_dice.rs"],
     defaults: [
@@ -97,10 +117,41 @@ rust_binary {
         "libanyhow",
         "libdice_chain_verifier",
         "liblog_rust",
-        "libopen_dice_driver",
     ],
     system_ext_specific: true,
     prefer_rlib: true,
+}
+
+rust_binary {
+    name: "init_open_dice",
+    defaults: [
+        "init_open_dice@rust_defaults",
+    ],
+    rustlibs: [
+        "libopen_dice_driver",
+    ],
+}
+
+rust_binary {
+    name: "init_open_dice_from_file",
+    defaults: [
+        "init_open_dice@rust_defaults",
+    ],
+    features: [
+        // The DICE chain is read from a regular file on the filesystem
+        // TODO: b/369046538 - use `cfgs` instead of `features`
+        "from_file",
+    ],
+    rustlibs: [
+        "libopen_dice_driver_from_file",
+    ],
+}
+
+prebuilt_etc {
+    name: "sample_dice_handover_file",
+    // The sample_dice_handover_file is created using the create_sample_dice_handover_test
+    src: "sample_dice_handover/sample_sdv_dice_handover.raw",
+    product_specific: true,
 }
 
 rust_test_host {
@@ -126,7 +177,7 @@ rust_test_host {
     ],
 }
 
-// A test that creates a sample SDV DICE handover as a file
+// A test that creates a sample SDV DICE handover as a file. See sample_dice_handover/README.md
 rust_test {
     name: "create_sample_dice_handover_test",
     team: "trendy_team_automotive",

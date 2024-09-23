@@ -2,7 +2,8 @@
 
 //! Logic for handling the DICE values and boot operations.
 
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{bail, Context, Result};
+#[cfg(not(feature = "from_file"))]
 use byteorder::{NativeEndian, ReadBytesExt};
 use libc::{c_void, mmap, munmap, MAP_FAILED, MAP_PRIVATE, PROT_READ};
 use open_dice::{dice_handover_parse, DiceArtifacts, SdvDiceHandover};
@@ -36,8 +37,7 @@ impl DiceDriver<'_> {
         log::info!("Creating DiceDriver backed by {driver_path:?} driver");
 
         let mut file = fs::File::open(driver_path).context("Opening driver")?;
-        let mmap_size: usize =
-            file.read_u64::<NativeEndian>().context("Reading driver")?.try_into()?;
+        let mmap_size = Self::open_dice_driver_file_size(&mut file)?;
         // SAFETY: It's safe to map the driver as the service will only create a single
         // mapping per process.
         let mmap_addr = unsafe {
@@ -53,13 +53,23 @@ impl DiceDriver<'_> {
         // accessible and not referenced from anywhere else.
         unsafe { slice::from_raw_parts((mmap_addr as *const u8).as_ref().unwrap(), mmap_size) };
         let dice_handover =
-            dice_handover_parse(mmap_buf).map_err(|_| anyhow!("Failed to parse DICE Handover"))?;
+            dice_handover_parse(mmap_buf).context("Failed to parse DICE Handover")?;
         Ok(DiceDriver {
             driver_path: driver_path.to_path_buf(),
             mmap_addr,
             mmap_size,
             dice_handover,
         })
+    }
+
+    #[cfg(not(feature = "from_file"))]
+    fn open_dice_driver_file_size(open_dice_file: &mut fs::File) -> Result<usize> {
+        open_dice_file.read_u64::<NativeEndian>()?.try_into().context("Reading driver")
+    }
+
+    #[cfg(feature = "from_file")]
+    fn open_dice_driver_file_size(open_dice_file: &mut fs::File) -> Result<usize> {
+        open_dice_file.metadata()?.len().try_into().context("Getting file size")
     }
 
     /// Wipes the content of the device
