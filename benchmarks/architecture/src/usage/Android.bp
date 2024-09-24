@@ -1,0 +1,26 @@
+// Copyright 2024 Google LLC
+
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+cc_defaults {
+    name: "sdv_benchmark_usage@defaults",
+    defaults: [
+        "sdv@cc_defaults",
+        "sdv_tracing@cc_defaults",
+    ],
+    shared_libs: [
+        "libbase",
+        "libutils",
+    ],
+    product_specific: true,
+}
+
+cc_binary {
+    name: "sdv_benchmark_usage",
+    defaults: ["sdv_benchmark_usage@defaults"],
+    srcs: [
+        "main.cpp",
+    ],
+}

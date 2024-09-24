@@ -1,0 +1,35 @@
+# Copyright 2024 Google LLC
+# proto-file: //system/software_defined_vehicle/core_services/vsidl/protos/syntax/vsidl.proto
+# proto-message: VsidlEntry
+
+package: "sdv.benchmark"
+
+sdv_service_bundle {
+    name: "BenchmarkSupplier"
+    server: "BenchmarkService"
+}
+
+sdv_service_bundle {
+    name: "BenchmarkConsumer"
+    client: "BenchmarkService"
+}
+
+sdv_service_bundle {
+    name: "BenchmarkPublisher"
+%s
+}
+
+sdv_service_bundle {
+    name: "BenchmarkSubscriber"
+%s
+}
+
+sdv_service_bundle {
+    name: "BenchmarkPublisherLatency"
+%s
+}
+
+sdv_service_bundle {
+    name: "BenchmarkSubscriberLatency"
+%s
+}

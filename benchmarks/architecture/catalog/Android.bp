@@ -1,0 +1,28 @@
+// Copyright 2024 Google LLC
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+rust_protobuf {
+    name: "libbenchmark_messages_catalog",
+    crate_name: "benchmark_messages_catalog",
+    protos: [
+        "*.proto",
+        ":libconcal_protos",
+    ],
+    source_stem: "benchmark_messages_catalog_source",
+    rustlibs: ["libvsidl_syntax"],
+    proto_flags: [
+        "-I external/protobuf/src",
+    ],
+    vendor_available: true,
+    product_available: true,
+}
+
+filegroup {
+    name: "vsidl_catalog_benchmark_protos",
+    srcs: [
+        "*.proto",
+        "*.vsidl",
+    ],
+}
