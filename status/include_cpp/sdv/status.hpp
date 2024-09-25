@@ -2,9 +2,9 @@
 
 #pragma once
 
+#include <android-base/expected.h>
 #include <sdv/status.h>
 
-#include <expected>
 #include <ostream>
 #include <string>
 
@@ -146,6 +146,6 @@ private:
 std::ostream& operator<<(std::ostream&, const SdvStatus&);
 
 template <typename T>
-using SdvResult = std::expected<T, SdvStatus>;
+using SdvResult = android::base::expected<T, SdvStatus>;
 
 }  // namespace sdv
