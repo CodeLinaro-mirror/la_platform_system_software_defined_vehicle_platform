@@ -6,9 +6,15 @@
 
 use anyhow::{Context, Result};
 use dice_chain_verifier::verify_sdv_dice_chain_cbor;
+use google_sdv_init_open_dice::aidl::google::sdv::init_open_dice::IDiceChainProvider::{
+    BnDiceChainProvider, BpDiceChainProvider, IDiceChainProvider,
+};
+use google_sdv_init_open_dice::binder;
 use open_dice_driver::DiceDriver;
 use rustutils::system_properties;
 use std::path::Path;
+mod dice_chain_provider;
+use dice_chain_provider::DiceChainProvider;
 
 mod simple_logger;
 use simple_logger::LOGGER;
@@ -48,6 +54,10 @@ fn run() -> Result<()> {
         Err(e) => log::error!("Failed to verify the DICE chain: {e:?}"),
     }
 
+    let dice_chain_provider = DiceChainProvider {
+        android_dice_chain: dice_driver.dice_artifacts().dice_chain().to_vec(),
+    };
+
     // Don't try to wipe when reading the SDV DICE handover from a regular, read-only, file.
     if !cfg!(feature = "from_file") {
         dice_driver.wipe().with_context(|| format!("Failed to wipe {DEVICE_PATH}"))?;
@@ -56,6 +66,14 @@ fn run() -> Result<()> {
 
     system_properties::write(PROP_DEVICE_WIPED, "true")
         .with_context(|| format!("Failed to write {PROP_DEVICE_WIPED} system property"))?;
+
+    let dice_chain_provider_binder =
+        BnDiceChainProvider::new_binder(dice_chain_provider, binder::BinderFeatures::default());
+    let service_identifier =
+        <BpDiceChainProvider as IDiceChainProvider>::get_descriptor().to_owned() + "/default";
+    binder::add_service(&service_identifier, dice_chain_provider_binder.as_binder())
+        .with_context(|| format!("Failed to register {service_identifier}"))?;
+    binder::ProcessState::join_thread_pool();
 
     Ok(())
 }
