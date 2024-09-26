@@ -47,5 +47,15 @@ rust_test_host {
         "libgoogletest_rust",
         "librusqlite",
     ],
+    target: {
+        host: {
+            data_libs: [
+                "libc++",
+                "libicui18n",
+                "libicuuc",
+                "libsqlite",
+            ],
+        },
+    },
     auto_gen_config: true,
 }
