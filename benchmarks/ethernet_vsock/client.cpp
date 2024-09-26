@@ -177,6 +177,11 @@ static void throughput_benchmark(BenchmarkOptions options, base::unique_fd sock_
             uint32_t to_write = std::min(left, options.max_write_size());
             ret = write(sock_fd, buffer.data(), to_write);
 
+            if (ret != int32_t(to_write)) {
+                printf("Warning: write() didn't write the expected number of bytes - no. of write "
+                       "calls may be incorrect\n");
+            }
+
             if (ret == -1) {
                 perror("write()");
                 exit(EXIT_FAILURE);

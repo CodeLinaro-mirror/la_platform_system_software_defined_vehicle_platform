@@ -8,7 +8,7 @@
   cd path/to/android-repo
   source build/envsetup.sh
   lunch sdv_core_cf-userdebug
-  m
+  m sdv_benchmark_ethernet_vsock_server sdv_benchmark_ethernet_vsock_client
 ```
 
 There are two executables *sdv_benchmark_ethernet_vsock_server* and
@@ -36,21 +36,50 @@ On the client side, you can specify
 Mandatory command line arguments (positional after optional arguments)
 
 ```
-Client vsock: client-id   port
-Client ipv4:  ip-address  port
-Server:       port
+Client vsock: client-id port
+Client ipv4:  ip-address port
+Server: port
 ```
 
-**Example 1 (Throughput, Ethernet, 10 iterations)**
+## Run the benchmarks
 
+After building, push the binaries and libraries to the device as follows:
+
+```bash
+adb -s 0.0.0.0:6520 push $OUT/apex/com.android.sdv.benchmarks.ethernet_vsock/bin/sdv_benchmark_ethernet_vsock_server /data/local/tmp
+adb -s 0.0.0.0:6521 push $OUT/apex/com.android.sdv.benchmarks.ethernet_vsock/bin/sdv_benchmark_ethernet_vsock_client /data/local/tmp
+
+# Push protobuf library (you might need to change the version or build target in the path)
+
+adb -s 0.0.0.0:6520 push $T/out/soong/.intermediates/external/protobuf/libprotobuf-cpp-lite/android_product_x86_64_silvermont_shared_apex10000/libprotobuf-cpp-lite-21.12.so /data/local/tmp
+adb -s 0.0.0.0:6521 push $T/out/soong/.intermediates/external/protobuf/libprotobuf-cpp-lite/android_product_x86_64_silvermont_shared_apex10000/libprotobuf-cpp-lite-21.12.so /data/local/tmp
 ```
-./sdv_benchmark_ethernet_vsock_server -w 64 -i 10 1234
-./sdv_benchmark_ethernet_vsock_client 192.168.101.3 1234
+
+Lastly, you need to set the *LD_LIBRARY_PATH* environment variable to the path
+you just pushed the library to (*/data/local/tmp*). In each adb shell you would
+like to execute the binaries in, run: `export LD_LIBRARY_PATH=/data/local/tmp`
+
+Now you can run the binaries from the path you pushed the binaries to.
+
+## Examples
+
+The following examples assume running the server and client on two different
+Cuttlefish instances.
+
+If you want to run them on Osprey or on the same instance, you have to adjust
+the IP address argument for starting the client.
+
+**Example 1 (Throughput, Ethernet, 2 iterations per data size with a duration of
+3 seconds)**
+
+```bash
+./sdv_benchmark_ethernet_vsock_server -w 64 -i 2 -d 3 1234
+./sdv_benchmark_ethernet_vsock_client 192.168.98.3 1234
 ```
 
 **Example 2 (100 Roundtrips, vsock, 20 iterations)**
 
-```
+```bash
 ./sdv_benchmark_ethernet_vsock_server -v -w 4 -r 100 -i 20 1234
 ./sdv_benchmark_ethernet_vsock_client -v 3 1234
 ```

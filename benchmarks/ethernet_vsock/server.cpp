@@ -61,28 +61,28 @@ static inline std::ofstream benchmark_init(const char* output_file) {
         exit(EXIT_FAILURE);
     }
 
-    std::cout
-            << "Iter\tTransferred (mb)\tTime (s)\tThroughput (mb/s)\tPayload\t\tWrite Calls\tRead "
-               "Calls"
-            << std::endl;
+    std::cout << "┌──────┬──────────────┬─────────┬────────────┬─────────┬──────────┬──────────┐\n";
+    std::cout << "│ Iter │ Transf. (MB) │ Seconds │ TPS (MB/s) │ Payload │  Writes  │  Reads   │\n";
+    std::cout << "├──────┼──────────────┼─────────┼────────────┼─────────┼──────────┼──────────┤\n";
+
     of << "Iteration,Transferred (mb),Time us,Throughput mb/s,Payload,Write Calls,Read Calls,\n";
 
-    return std::move(of);
+    return of;
 }
 
-static inline void benchmark_save(std::ofstream& of, uint32_t iteration, uint32_t total_read,
+static inline void benchmark_save(std::ofstream& of, uint32_t iteration, uint64_t total_read,
                                   uint64_t delta_time_us, uint32_t payload, uint32_t write_calls,
                                   uint32_t read_calls) {
     double delta_seconds = ((double)delta_time_us / 1000000.0);
-    double total_transfer = (total_read / 1024.0) / 1024.0;
+    double total_transfer = total_read / double(megabytes(1));
     double throughput = (total_transfer / delta_seconds);
 
-    std::cout << std::format("{}\t{:.2f}\t\t\t{:10.6f}\t{:.2f}\t\t\t{}\t\t{}\t\t{}\n", iteration,
-                             total_transfer, delta_seconds, throughput, payload, write_calls,
-                             read_calls);
+    std::cout << std::format("│ {:4} │ {:12.3f} │ {:7.3f} │ {:10.3f} │ {:7} │ {:8} │ {:8} │\n",
+                             iteration, total_transfer, delta_seconds, throughput, payload,
+                             write_calls, read_calls);
 
-    of << std::format("{},{:.2f},{:.2f},{:.2f},{},{},{},", iteration, total_transfer, delta_seconds,
-                      throughput, payload, write_calls, read_calls)
+    of << std::format("{},{},{},{},{},{},{},", iteration, total_transfer, delta_seconds, throughput,
+                      payload, write_calls, read_calls)
        << std::endl;
 }
 
@@ -256,14 +256,21 @@ static void throughput_benchmark(BenchmarkOptions options, BenchmarkServerContex
     uint64_t delta_time_us =
             std::chrono::duration_cast<std::chrono::microseconds>(end_time_stamp - start_time_stamp)
                     .count();
-    uint32_t write_calls = total_read / bmi.data_size();
-
-    // adjust for max write size
-    write_calls *= (bmi.data_size() / options.max_write_size()) + 1;
 
     if (readb == -1) {
         perror("read()");
         exit(EXIT_FAILURE);
+    }
+
+    // Calculate write calls count
+    // in theory, can be incorrect if the write call in the client doesn't send the expected number
+    // of bytes. A warning is printed in the client if that happens. Communicating the actual number
+    // of write calls from client to server would be unpleasent, as I use the closing of the
+    // connection to mark the end of this benchmark.
+    uint64_t effective_write_size = std::min(options.max_write_size(), bmi.data_size());
+    uint64_t write_calls = total_read / effective_write_size;
+    if ((total_read % effective_write_size) > 0) {
+        write_calls++;
     }
 
     benchmark_save(ctx.of, bmi.iteration(), total_read, delta_time_us, bmi.data_size(), write_calls,
