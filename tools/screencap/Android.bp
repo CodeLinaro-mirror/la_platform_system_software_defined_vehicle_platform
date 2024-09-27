@@ -13,8 +13,9 @@ rust_bindgen {
     visibility: ["//system/software_defined_vehicle/platform/tools/screencap:__subpackages__"],
 }
 
-rust_binary {
-    name: "sdv_screencap",
+rust_defaults {
+    name: "sdv_screencap@rust_defaults",
+    defaults: ["sdv@rust_defaults"],
     srcs: ["screencap.rs"],
     rlibs: [
         "libanyhow",
@@ -25,4 +26,22 @@ rust_binary {
         "libgbm_rust",
         "librustix",
     ],
+}
+
+rust_binary {
+    name: "sdv_screencap",
+    defaults: ["sdv_screencap@rust_defaults"],
+}
+
+rust_test {
+    name: "sdv_screencap_test",
+    team: "trendy_team_automotive",
+    defaults: ["sdv_screencap@rust_defaults"],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
 }

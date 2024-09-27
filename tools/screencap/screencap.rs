@@ -24,11 +24,14 @@
 //! [3] https://docs.kernel.org/driver-api/dma-buf.html#cpu-access-to-dma-buffer-objects
 use anyhow::{bail, Context, Result};
 use clap::Parser;
+use drm::buffer::DrmFourcc;
 use drm::control::{framebuffer, Device as _};
 use drm::Device as _;
 use std::ffi::c_void;
-use std::os::fd::{AsFd, BorrowedFd};
+use std::mem::MaybeUninit;
+use std::os::fd::{AsFd, OwnedFd};
 use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Debug)]
 /// drm::Device implementation required by drm/gbm crates.
@@ -88,12 +91,9 @@ impl IoctlDmaBufSync {
 unsafe impl rustix::ioctl::Ioctl for IoctlDmaBufSync {
     type Output = ();
 
-    const OPCODE: rustix::ioctl::Opcode = rustix::ioctl::Opcode::from_components(
-        rustix::ioctl::Direction::Write,
-        dmabuf_bindgen::DMA_BUF_BASE,
-        0,
-        std::mem::size_of::<dmabuf_bindgen::dma_buf_sync>(),
-    );
+    const OPCODE: rustix::ioctl::Opcode = rustix::ioctl::Opcode::write::<
+        dmabuf_bindgen::dma_buf_sync,
+    >(dmabuf_bindgen::DMA_BUF_BASE, 0);
     const IS_MUTATING: bool = true;
 
     fn as_ptr(&mut self) -> *mut c_void {
@@ -109,34 +109,38 @@ unsafe impl rustix::ioctl::Ioctl for IoctlDmaBufSync {
 }
 
 /// A scoped guard that ensures mmap'ed DMA-BUF read coherency.
-struct DmaBufSync<'fd> {
-    fd: BorrowedFd<'fd>,
+struct DmaBufSync {
+    fd: OwnedFd,
 }
 
-impl<'fd> DmaBufSync<'fd> {
-    fn new(drm: &'fd impl drm::Device) -> Result<Self> {
+impl DmaBufSync {
+    fn new(dmabuf_fd: OwnedFd) -> Result<Self> {
         // SAFETY:
         // * fd is a valid DRM device file descriptor.
         // * IoctlDmaBufSync definition is verified.
         unsafe {
             rustix::ioctl::ioctl(
-                drm.as_fd(),
+                dmabuf_fd.as_fd(),
                 IoctlDmaBufSync::new(DmaBufSyncFlags::START | DmaBufSyncFlags::READ),
             )?
         }
-        Ok(Self { fd: drm.as_fd() })
+        Ok(Self { fd: dmabuf_fd })
     }
 }
 
-impl<'fd> Drop for DmaBufSync<'fd> {
+impl Drop for DmaBufSync {
     fn drop(&mut self) {
         // SAFETY:
         // * fd was verified to be a valid DRM device file descriptor on DmaBufSync construction.
         // * IoctlDmaBufSync definition is verified.
         //
         // Return value intentionally ignored, we can't propagate it from the destructor.
-        let _ =
-            unsafe { rustix::ioctl::ioctl(self.fd, IoctlDmaBufSync::new(DmaBufSyncFlags::END)) };
+        let _ = unsafe {
+            rustix::ioctl::ioctl(
+                self.fd.as_fd(),
+                IoctlDmaBufSync::new(DmaBufSyncFlags::END | DmaBufSyncFlags::READ),
+            )
+        };
     }
 }
 
@@ -144,13 +148,12 @@ impl<'fd> Drop for DmaBufSync<'fd> {
 ///
 /// [gbm] must match the device that manages the GBM buffer object.
 ///
-/// Pixels are assumed to have 4 bytes each. The pixel format matches the GBM buffer object. Only
-/// the first plane is captured.
+/// The pixel format matches the GBM buffer object. Only the first plane is captured.
 fn gbm_bo_read_pixels(
     gbm: &gbm::Device<impl drm::Device + 'static>,
     gbm_bo: &gbm::BufferObject<()>,
+    bytes_per_pixel: usize,
 ) -> Result<Vec<u8>> {
-    const BYTES_PER_PIXEL: usize = 4;
     const PLANE: i32 = 0;
 
     let width_u32 = gbm_bo.width()?;
@@ -158,15 +161,16 @@ fn gbm_bo_read_pixels(
     let width = usize::try_from(width_u32)?;
     let height = usize::try_from(height_u32)?;
 
-    let stride = gbm_bo.stride_for_plane(PLANE).unwrap();
+    let stride = gbm_bo.stride_for_plane(PLANE)?;
     let stride = usize::try_from(stride)?;
 
     let mut pixels = Vec::with_capacity(width * height);
+    let dmabuf_fd = gbm_bo.fd().context("failed to get dmabuf fd from BO")?;
     gbm_bo.map(gbm, 0, 0, width_u32, height_u32, |mapped_bo| {
-        let _sync = DmaBufSync::new(gbm);
+        let _sync = DmaBufSync::new(dmabuf_fd);
         for row in 0..height {
             let offset = row * stride;
-            pixels.extend(&mapped_bo.buffer()[offset..offset + width * BYTES_PER_PIXEL]);
+            pixels.extend(&mapped_bo.buffer()[offset..offset + width * bytes_per_pixel]);
         }
     })??;
     Ok(pixels)
@@ -185,40 +189,120 @@ fn topdown_to_bottomup(pixels: &[u8], row_size_bytes: usize) -> Vec<u8> {
     pixels.chunks(row_size_bytes).rev().flatten().copied().collect()
 }
 
-// Save pixel data as a BMP file, under given path.
-//
-// The pixel data has to be a multiple of [width] pixels long. The function assumes data has 4
-// bytes per pixel.
-fn save_as_bmp(path: &Path, pixels: &[u8], width: usize) -> Result<()> {
-    const BYTES_PER_PIXEL: usize = 4;
-    let width_bytes = width * BYTES_PER_PIXEL;
+// Round `value` up to the next multiple of `multiple_of`.
+fn next_multiple_of(value: usize, multiple_of: usize) -> usize {
+    ((value + multiple_of - 1) / multiple_of) * multiple_of
+}
 
-    assert!(pixels.len() % width_bytes == 0);
+// Zero-pad every `row_size_bytes`-long chunk of `pixels` to ensure its length is a multiple of
+// `multiple_of_bytes`.
+fn pad_rows_to_multiple_of(
+    pixels: &[u8],
+    row_size_bytes: usize,
+    multiple_of_bytes: usize,
+) -> Vec<u8> {
+    let new_row_size = next_multiple_of(row_size_bytes, multiple_of_bytes);
+
+    pixels
+        .chunks(row_size_bytes)
+        .flat_map(|row| {
+            let mut row = Vec::from(row);
+            row.resize(new_row_size, 0);
+            row
+        })
+        .collect()
+}
+
+const BITMAP_FILE_HEADER_SIZE: usize = 14;
+const BITMAP_INFO_HEADER_SIZE: usize = 40;
+const TOTAL_BITMAP_HEADER_SIZE: usize = BITMAP_FILE_HEADER_SIZE + BITMAP_INFO_HEADER_SIZE;
+
+// Serialize pixel data as a BMP file.
+//
+// The pixel data has to be a multiple of [width] pixels long.
+fn make_bmp(pixels: &[u8], width: usize, pixel_format: DrmFourcc) -> Result<Vec<u8>> {
+    eprintln!("pixel format: {:?}", pixel_format);
+    // BMP reverses rows, uses (A)BGR (big-endian, AKA RGB(A) little-endian), and assumes rows are
+    // padded to multiple of 4B
+    let (pixels, bytes_per_pixel) = match pixel_format {
+        // Note: orderings in names are little-endian
+        DrmFourcc::Argb8888 | DrmFourcc::Xrgb8888 => (bgra_from_rgba(pixels), 4),
+        _ => bail!(
+            "pixel format {:?} not supported by the tool. Please file a go/sdv-media-bug",
+            pixel_format
+        ),
+    };
+    let width_bytes = width * bytes_per_pixel;
     let height = pixels.len() / width_bytes;
-    let file_size = 54 + pixels.len();
+    let pixels = topdown_to_bottomup(&pixels, width_bytes);
+    let pixels = pad_rows_to_multiple_of(&pixels, width_bytes, 4);
+
+    let file_size = TOTAL_BITMAP_HEADER_SIZE + pixels.len();
     let mut file_content = Vec::new();
 
     // bitmap file header
     file_content.extend(b"BM");
-    file_content.extend(u32::try_from(file_size).unwrap().to_le_bytes());
+    file_content.extend(u32::try_from(file_size)?.to_le_bytes());
     file_content.extend([0, 0, 0, 0]); // reserved bytes
-    file_content.extend(54u32.to_le_bytes()); // pixel data offset
+                                       // pixel data offset from start of file
+    file_content.extend(u32::try_from(TOTAL_BITMAP_HEADER_SIZE)?.to_le_bytes());
 
     // bitmap info header
-    file_content.extend(40u32.to_le_bytes()); // pixel data offset
-    file_content.extend(u32::try_from(width).unwrap().to_le_bytes());
-    file_content.extend(u32::try_from(height).unwrap().to_le_bytes());
-    file_content.extend([1, 0]); // 1 plane
-    file_content.extend([32, 0]); // bit depth
-    file_content.extend([0; 24]); // pad to 40 bytes
+    // pixel data offset from start of this header
+    file_content.extend(u32::try_from(BITMAP_INFO_HEADER_SIZE)?.to_le_bytes());
+    file_content.extend(u32::try_from(width)?.to_le_bytes());
+    file_content.extend(u32::try_from(height)?.to_le_bytes());
+    file_content.extend(1u16.to_le_bytes()); // 1 plane
+    file_content.extend(u16::try_from(bytes_per_pixel * 8)?.to_le_bytes()); // bit depth
+    file_content.resize(TOTAL_BITMAP_HEADER_SIZE, 0); // pad rest of the header with zeros
 
-    // pixel data; BMP reverses rows and uses BGR
-    let pixels = bgra_from_rgba(pixels);
-    let pixels = topdown_to_bottomup(&pixels, width_bytes);
+    // pixel data
     file_content.extend(pixels);
 
-    std::fs::write(path, file_content)
-        .with_context(|| format!("failed to write to {}", path.display()))
+    Ok(file_content)
+}
+
+#[test]
+fn test_make_bmp_argb_2_rows() {
+    const PIXELS: [u8; 8] = [1, 2, 3, 4, 5, 6, 7, 8];
+    const WIDTH: usize = 1;
+    // rows reversed, rgba -> bgra
+    const EXPECTED_PIXELS: [u8; 8] = [7, 6, 5, 8, 3, 2, 1, 4];
+
+    let data = make_bmp(&PIXELS, WIDTH, DrmFourcc::Argb8888).expect("failed to serialize bmp");
+    assert_eq!(data.len(), TOTAL_BITMAP_HEADER_SIZE + EXPECTED_PIXELS.len());
+    assert_eq!(&data[TOTAL_BITMAP_HEADER_SIZE..], &EXPECTED_PIXELS);
+}
+
+#[test]
+fn test_make_bmp_xrgb_2_rows() {
+    const PIXELS: [u8; 8] = [1, 2, 3, 4, 5, 6, 7, 8];
+    const WIDTH: usize = 1;
+    // rows reversed, rgbx -> bgrx
+    const EXPECTED_PIXELS: [u8; 8] = [7, 6, 5, 8, 3, 2, 1, 4];
+
+    let data = make_bmp(&PIXELS, WIDTH, DrmFourcc::Xrgb8888).expect("failed to serialize bmp");
+    assert_eq!(data.len(), TOTAL_BITMAP_HEADER_SIZE + EXPECTED_PIXELS.len());
+    assert_eq!(&data[TOTAL_BITMAP_HEADER_SIZE..], &EXPECTED_PIXELS);
+}
+
+// Save pixel data as a BMP file, under given path.
+//
+// The pixel data has to be a multiple of [width] pixels long.
+fn save_as_bmp(path: &Path, pixels: &[u8], width: usize, pixel_format: DrmFourcc) -> Result<()> {
+    let bmp = make_bmp(pixels, width, pixel_format).context("failed to serialize BMP")?;
+    std::fs::write(path, bmp).with_context(|| format!("failed to write to {}", path.display()))
+}
+
+fn transpose_slice<T, E, const N: usize>(slice: [Result<T, E>; N]) -> Result<[T; N], E> {
+    let mut result = [const { MaybeUninit::uninit() }; N];
+    for (idx, elem) in slice.into_iter().enumerate() {
+        result[idx].write(elem?);
+    }
+    Ok(result.map(|e| {
+        // SAFETY: initialized by loop above.
+        unsafe { e.assume_init() }
+    }))
 }
 
 // Save contents of the DRM framebuffer `fb_handle`, associated with the DRM `device`, to a BMP
@@ -228,40 +312,62 @@ fn save_framebuffer(
     output_path: &Path,
     fb_handle: framebuffer::Handle,
 ) -> Result<()> {
-    let fb_info = device
+    let fb_bpp = device
         .get_framebuffer(fb_handle)
+        .with_context(|| format!("failed to get framebuffer {:?}", fb_handle))?
+        .bpp();
+    let bytes_per_pixel = usize::try_from(fb_bpp / 8)?;
+
+    let fb_info = device
+        .get_planar_framebuffer(fb_handle)
         .with_context(|| format!("failed to get framebuffer {:?}", fb_handle))?;
-    let Some(buffer_handle) = fb_info.buffer() else {
-        bail!("framebuffer {:?} has no associated buffer", fb_handle);
-    };
-    let fb_fd = device
-        .buffer_to_prime_fd(buffer_handle, 0)
-        .with_context(|| format!("failed to get prime fd for {:?}", buffer_handle))?;
+
+    let dmabuf_fds = fb_info.buffers().map(|handle_opt| {
+        handle_opt
+            .map(|handle| {
+                device
+                    .buffer_to_prime_fd(handle, 0)
+                    .with_context(|| format!("failed to get prime fd for {:?}", handle))
+            })
+            .transpose()
+    });
+    let dmabuf_fds: [Option<OwnedFd>; 4] = transpose_slice(dmabuf_fds)?;
+    // I gave up trying to get rustc to accept the iterator version of this.
+    let borrowed_dmabuf_fds = [
+        dmabuf_fds[0].as_ref().map(|fd| fd.as_fd()),
+        dmabuf_fds[1].as_ref().map(|fd| fd.as_fd()),
+        dmabuf_fds[2].as_ref().map(|fd| fd.as_fd()),
+        dmabuf_fds[3].as_ref().map(|fd| fd.as_fd()),
+    ];
+
+    let pitches = fb_info.pitches().map(i32::try_from);
+    let pitches: [i32; 4] = transpose_slice(pitches)?;
+
+    let offsets = [0i32; 4];
+    let num_planes: u32 = dmabuf_fds.iter().filter(|opt| opt.is_some()).count().try_into()?;
     let (width, height) = fb_info.size();
 
     let gbm_bo = device
         .import_buffer_object_from_dma_buf_with_modifiers::<()>(
-            1u32,
-            [Some(fb_fd.as_fd()), None, None, None],
+            num_planes,
+            borrowed_dmabuf_fds,
             width,
             height,
-            // Assume the buffer contents are in GBM_BO_FORMAT_XRGB8888. This depends on the
-            // application that does the rendering; there may be a way to find it out based on data
-            // retrieved from DRM but I didn't find one yet.
-            gbm::Format::Xrgb8888,
+            fb_info.pixel_format(),
             gbm::BufferObjectFlags::RENDERING,
-            [i32::try_from(fb_info.pitch()).unwrap(); 4],
-            [0i32; 4],
-            gbm::Modifier::Linear,
+            pitches,
+            offsets,
+            fb_info.modifier().unwrap_or(gbm::Modifier::Linear),
         )
-        .with_context(|| format!("failed to import BO from DMA-BUF {:?}", fb_fd))?;
+        .with_context(|| format!("failed to import BO from DMA-BUFs {:?}", dmabuf_fds))?;
 
     let width = usize::try_from(width)?;
     save_as_bmp(
         output_path,
-        &gbm_bo_read_pixels(device, &gbm_bo)
+        &gbm_bo_read_pixels(device, &gbm_bo, bytes_per_pixel)
             .with_context(|| format!("failed to read pixels of framebuffer {:?}", fb_handle))?,
         width,
+        fb_info.pixel_format(),
     )
     .with_context(|| {
         format!("failed to save framebuffer {:?} to {}", fb_handle, output_path.display())
@@ -289,10 +395,11 @@ fn screencap_device(device_path: &Path, output_directory: &Path) -> Result<()> {
         })?;
         if let Some(fb_handle) = plane.framebuffer() {
             let path = PathBuf::from(format!(
-                "{}/screenshot_{}_{}.bmp",
+                "{}/screenshot_{}_{}_{}.bmp",
                 output_directory.display(),
                 device_path.file_name().unwrap().to_string_lossy(),
-                idx
+                idx,
+                SystemTime::now().duration_since(UNIX_EPOCH)?.as_micros(),
             ));
             match save_framebuffer(&device, &path, fb_handle) {
                 Ok(_) => println!("{}", path.display()),
