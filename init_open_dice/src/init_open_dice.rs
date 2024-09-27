@@ -21,17 +21,20 @@ static DEVICE_PATH: &str = if cfg!(feature = "from_file") {
 
 const PROP_DEVICE_WIPED: &str = "ro.init_open_dice.device_wiped";
 
-fn main() -> Result<()> {
+fn main() {
     println!("init open-dice started");
     // logd is not available when init_open_dice is run, so it logs to stdio which is redirected to
     // kmesg in the init service configuration.
-    log::set_logger(&LOGGER)?;
+    log::set_logger(&LOGGER).expect("Failed to set logger");
     log::set_max_level(log::LevelFilter::Info);
     log::info!("init open-dice logger initialized");
 
     // Use the alternate form (#) to ensure anyhow errors are printed with their cause in
     // the same line, making both context and cause visible in logcat.
-    run().inspect_err(|e| log::error!("{:#}", e))
+    match run() {
+        Ok(_) => log::info!("Exiting normally"),
+        Err(e) => log::error!("{:#}", e),
+    };
 }
 
 fn run() -> Result<()> {
