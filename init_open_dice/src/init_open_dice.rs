@@ -7,6 +7,7 @@
 use anyhow::{Context, Result};
 use dice_chain_verifier::verify_sdv_dice_chain_cbor;
 use open_dice_driver::DiceDriver;
+use rustutils::system_properties;
 use std::path::Path;
 
 mod simple_logger;
@@ -17,6 +18,8 @@ static DEVICE_PATH: &str = if cfg!(feature = "from_file") {
 } else {
     "/dev/open-dice0"
 };
+
+const PROP_DEVICE_WIPED: &str = "ro.init_open_dice.device_wiped";
 
 fn main() -> Result<()> {
     println!("init open-dice started");
@@ -42,8 +45,14 @@ fn run() -> Result<()> {
         Err(e) => log::error!("Failed to verify the DICE chain: {e:?}"),
     }
 
-    dice_driver.wipe().with_context(|| format!("Failed to wipe {DEVICE_PATH}"))?;
+    // Don't try to wipe when reading the SDV DICE handover from a regular, read-only, file.
+    if !cfg!(feature = "from_file") {
+        dice_driver.wipe().with_context(|| format!("Failed to wipe {DEVICE_PATH}"))?;
+        log::info!("{DEVICE_PATH} wiped");
+    }
 
-    log::info!("{DEVICE_PATH} wiped");
+    system_properties::write(PROP_DEVICE_WIPED, "true")
+        .with_context(|| format!("Failed to write {PROP_DEVICE_WIPED} system property"))?;
+
     Ok(())
 }
