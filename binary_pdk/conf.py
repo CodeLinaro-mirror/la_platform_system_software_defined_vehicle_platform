@@ -152,6 +152,7 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     ],
     "diagnostics/middleware_extension/**/*": [
       r"^libsdv_middleware_extension_diagnostics.*$",
+      r"^libsdv_mw_rs_diag.*$",
     ],
     "diagnostics/README.md": [],
     "diagnostics/serde/**/": [
@@ -215,6 +216,23 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libvhal_proxy_proto_(cpp|rust)$",
     ],
 
+    "sdv_comms/sdk/**/*": [
+      r"^libsdv_comms_cpp.*",
+      r"^libsdv_comms_rs.*",
+      r"^libsdv_comms_bindgen.*",
+    ],
+
+    "sdv_comms/common": [
+      r"^libsdv_comms_common.*",
+    ],
+    "sdv_comms/defaults": [],
+
+    "sdv_comms/ctx/libsdv_comms_ctx_impl/include_c_abi": [],
+    "sdv_comms/dt/libsdv_comms_dt/include_c_abi": [],
+    "sdv_comms/id/libsdv_comms_id/include_c_abi": [],
+    "sdv_comms/rpc/include_c_abi": [],
+    "sdv_comms/sd/libsdv_comms_sd/include_c_abi": [],
+
     # open source
     "service_authn/third_party/**/*": [
       r"^libbinary_layout$",
@@ -240,12 +258,16 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_config_provider.*$",
     ],
     "vsidl/middleware/**/*": [
+      r"^libsdv_middleware_pubsub.*$",
+      r"^libsdv_mw_local_comms.*$",
+      r"^libsdv_mw_rs_comms.*$",
+      r"^libsdv_mw_rs_sdv_comms.*$",
+      r"^libsdvmiddleware_common.*$",
+      r"^libsdvmiddleware_cpp.*$",
       r"^libsdvmiddleware_rpc_grpc_cpp_transport.*$",
       r"^libsdvmiddleware_rpc_grpc_proto.*$",
       r"^libsdvmiddleware_rpc_grpc_transport.*$",
       r"^libsdvmiddleware_rpc.*$",
-      r"^libsdv_middleware_pubsub.*$",
-      r"^libsdvmiddleware_common.*$",
     ],
     "vsidl/common/**/*": [
       r"^libsdv_vsidl_common.*$",
