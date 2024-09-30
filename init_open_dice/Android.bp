@@ -117,6 +117,7 @@ rust_defaults {
         "libanyhow",
         "libdice_chain_verifier",
         "liblog_rust",
+        "librustutils",
     ],
     system_ext_specific: true,
     prefer_rlib: true,
