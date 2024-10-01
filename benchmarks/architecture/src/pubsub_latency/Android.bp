@@ -1,0 +1,38 @@
+// Copyright 2024 Google LLC
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+rust_binary {
+    name: "sdv_benchmark_publisher_latency",
+    crate_name: "sdv_benchmark",
+    srcs: [
+        "publisher.rs",
+    ],
+    prefer_rlib: true,
+    rustlibs: [
+        "libbenchmark_messages_catalog",
+        "libprotobuf",
+        "libsdvgenerated_benchmark_publisher_latency",
+        "libsdv_middleware_pubsub",
+        "libclap",
+    ],
+    product_specific: true,
+}
+
+rust_binary {
+    name: "sdv_benchmark_subscriber_latency",
+    crate_name: "sdv_benchmark",
+    srcs: [
+        "subscriber.rs",
+    ],
+    prefer_rlib: true,
+    rustlibs: [
+        "libbenchmark_messages_catalog",
+        "libprotobuf",
+        "libsdvgenerated_benchmark_subscriber_latency",
+        "libsdv_middleware_pubsub",
+        "libclap",
+    ],
+    product_specific: true,
+}

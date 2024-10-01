@@ -1,0 +1,111 @@
+// Copyright 2024 Google LLC
+
+syntax = "proto3";
+
+package sdv.benchmark;
+
+import "syntax/vsidl.proto";
+
+enum BenchmarkTopic {
+  option (sdv.vsidl.is_topic) = true;
+  ONE = 0;
+  TWO = 1;
+}
+
+message BenchmarkInfo128B {
+  option (sdv.vsidl.topic) = {
+    typed_name: "BenchmarkTopic"
+  };
+  bytes data = 1 [(sdv.vsidl.variable_type_max_size) = 128];
+}
+
+message BenchmarkInfo256B {
+  option (sdv.vsidl.topic) = {
+    typed_name: "BenchmarkTopic"
+  };
+  bytes data = 1 [(sdv.vsidl.variable_type_max_size) = 256];
+}
+
+message BenchmarkInfo512B {
+  option (sdv.vsidl.topic) = {
+    typed_name: "BenchmarkTopic"
+  };
+  bytes data = 1 [(sdv.vsidl.variable_type_max_size) = 512];
+}
+
+message BenchmarkInfo1KB {
+  option (sdv.vsidl.topic) = {
+    typed_name: "BenchmarkTopic"
+  };
+  bytes data = 1 [(sdv.vsidl.variable_type_max_size) = 1024];
+}
+
+message BenchmarkInfo2KB {
+  option (sdv.vsidl.topic) = {
+    typed_name: "BenchmarkTopic"
+  };
+  bytes data = 1 [(sdv.vsidl.variable_type_max_size) = 2048];
+}
+
+message BenchmarkInfo4KB {
+  option (sdv.vsidl.topic) = {
+    typed_name: "BenchmarkTopic"
+  };
+  bytes data = 1 [(sdv.vsidl.variable_type_max_size) = 4096];
+}
+
+message BenchmarkInfo8KB {
+  option (sdv.vsidl.topic) = {
+    typed_name: "BenchmarkTopic"
+  };
+  bytes data = 1 [(sdv.vsidl.variable_type_max_size) = 8192];
+}
+
+message BenchmarkInfo16KB {
+  option (sdv.vsidl.topic) = {
+    typed_name: "BenchmarkTopic"
+  };
+  bytes data = 1 [(sdv.vsidl.variable_type_max_size) = 16384];
+}
+
+message BenchmarkInfo32KB {
+  option (sdv.vsidl.topic) = {
+    typed_name: "BenchmarkTopic"
+  };
+  bytes data = 1 [(sdv.vsidl.variable_type_max_size) = 32768];
+}
+
+message BenchmarkInfo64KB {
+  option (sdv.vsidl.topic) = {
+    typed_name: "BenchmarkTopic"
+  };
+  bytes data = 1 [(sdv.vsidl.variable_type_max_size) = 65536];
+}
+
+message BenchmarkInfo128KB {
+  option (sdv.vsidl.topic) = {
+    typed_name: "BenchmarkTopic"
+  };
+  bytes data = 1 [(sdv.vsidl.variable_type_max_size) = 131072];
+}
+
+message BenchmarkInfo256KB {
+  option (sdv.vsidl.topic) = {
+    typed_name: "BenchmarkTopic"
+  };
+  bytes data = 1 [(sdv.vsidl.variable_type_max_size) = 262144];
+}
+
+message BenchmarkInfo512KB {
+  option (sdv.vsidl.topic) = {
+    typed_name: "BenchmarkTopic"
+  };
+  bytes data = 1 [(sdv.vsidl.variable_type_max_size) = 524288];
+}
+
+message BenchmarkInfo1MB {
+  option (sdv.vsidl.topic) = {
+    typed_name: "BenchmarkTopic"
+  };
+  bytes data = 1 [(sdv.vsidl.variable_type_max_size) = 1048576];
+}
