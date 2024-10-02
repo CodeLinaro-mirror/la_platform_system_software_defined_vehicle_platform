@@ -114,6 +114,7 @@ rust_defaults {
         "sdv@rust_defaults",
     ],
     rustlibs: [
+        "google.sdv.init_open_dice-rust",
         "libanyhow",
         "libdice_chain_verifier",
         "liblog_rust",
@@ -189,6 +190,7 @@ rust_test {
     ],
     proc_macros: ["libserde_derive"],
     rustlibs: [
+        "libbinder_rs",
         "libanyhow",
         "libdice_chain_verifier",
         "libdiced_open_dice",
