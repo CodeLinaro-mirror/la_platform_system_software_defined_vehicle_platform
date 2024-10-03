@@ -301,6 +301,23 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
   },
 }
 
+# Cloned modules are modules that usually don't show up in the module-info.json
+# file because they don't deploy files into t
+CLONED_MODULES = {
+  "libsdv_comms_ctx_stub": "libsdv_comms_ctx_ffi",
+  "libsdv_comms_ctx_stub.vendor": "libsdv_comms_ctx_ffi",
+  "libsdv_comms_ctx_stub.product": "libsdv_comms_ctx_ffi",
+  "libsdv_comms_dt_stub": "libsdv_comms_dt_ffi",
+  "libsdv_comms_dt_stub.vendor": "libsdv_comms_dt_ffi",
+  "libsdv_comms_dt_stub.product": "libsdv_comms_dt_ffi",
+  "libsdv_comms_id_stub": "libsdv_comms_id_ffi",
+  "libsdv_comms_id_stub.vendor": "libsdv_comms_id_ffi",
+  "libsdv_comms_id_stub.product": "libsdv_comms_id_ffi",
+  "libsdv_comms_sd_stub": "libsdv_comms_sd_ffi",
+  "libsdv_comms_sd_stub.vendor": "libsdv_comms_sd_ffi",
+  "libsdv_comms_sd_stub.product": "libsdv_comms_sd_ffi",
+}
+
 # These dependencies are not added to the `required` field of the generated
 # Android.bp files and thus not guaranteed to be installed due to the binary PDK
 # dependencies, although, they are actually required at runtime. Dependencies
@@ -345,5 +362,18 @@ SDV_MODULES_TEMPLATES = {
     "privileged": True,
     "presigned": True,
     "preprocessed": True,
+  },
+  # SDV comms stubs aren't installable
+  "libsdv_comms_ctx_stub": {
+    "installable": False,
+  },
+  "libsdv_comms_dt_stub": {
+    "installable": False,
+  },
+  "libsdv_comms_id_stub": {
+    "installable": False,
+  },
+  "libsdv_comms_sd_stub": {
+    "installable": False,
   },
 }

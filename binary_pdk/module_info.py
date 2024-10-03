@@ -1,5 +1,6 @@
 # Copyright 2023 Google LLC
 
+import copy
 import enum
 import functools
 import json
@@ -9,6 +10,7 @@ from pathlib import Path
 import soong
 
 from conf import (
+  CLONED_MODULES,
   DEVICE_PREBUILT_DIR,
   HOST_PREBUILT_DIR,
   IGNORED_CLASSES,
@@ -102,6 +104,12 @@ class Class(enum.Enum):
   def is_ignored(self):
     return self.value in IGNORED_CLASSES
 
+def clone_module(clone_name: str, cloned_module: dict) -> dict:
+  output = copy.deepcopy(cloned_module)
+  output["module_name"] = clone_name
+
+  return output
+
 class ModuleInfo:
   """A high-level interface for the 'module-info.json' file produced by Soong.
 
@@ -111,6 +119,15 @@ class ModuleInfo:
   def __init__(self, path, target_name):
     with path.open("r") as fd:
       self.data = json.load(fd)
+
+    # Apply the list cloned modules.
+    for clone_name, cloned_module in CLONED_MODULES.items():
+      if clone_name in self.data:
+        raise ValueError("Cloned module already exists in module-info.json", clone_name)
+
+      self.assert_module(cloned_module)
+
+      self.data[clone_name] = clone_module(clone_name, self.data[cloned_module])
 
     self.target_name = target_name
     self.base_out_dir = Path(f"out/target/product/{self.target_name}/")
@@ -155,9 +172,6 @@ class ModuleInfo:
     def recurse_deps(dep, dep_list):
       module_data = self.data[dep]
       for dep in module_data.get("dependencies", []) + module_data.get("required", []):
-        if is_comms_stub(dep):
-          continue
-
         self.assert_module(dep)
 
         if (
