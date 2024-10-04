@@ -15,6 +15,9 @@ rust_test {
         "automotive-sdv-tests",
         "general-tests",
     ],
+    test_options: {
+        unit_test: false,
+    },
     data: [
         "res/ring_sound.wav",
     ],

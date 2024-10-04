@@ -74,7 +74,13 @@ cc_test {
     srcs: [
         "src/logging_test.cpp",
     ],
-    test_suites: ["automotive-sdv-tests"],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
     shared_libs: [
         "libsdv_log",
         "libbase",
@@ -87,7 +93,13 @@ cc_test {
     srcs: [
         "src/logging_init_tag_argv_test.cpp",
     ],
-    test_suites: ["automotive-sdv-tests"],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
     shared_libs: [
         "libsdv_log",
         "libbase",
@@ -100,7 +112,13 @@ cc_test {
     srcs: [
         "src/logging_init_tag_twice_test.cpp",
     ],
-    test_suites: ["automotive-sdv-tests"],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
     shared_libs: [
         "libsdv_log",
         "libbase",
@@ -145,6 +163,13 @@ rust_test_host {
     defaults: ["sdv_log_rust_defaults"],
     team: "trendy_team_automotive",
     auto_gen_config: true,
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
     target: {
         host: {
             data_libs: [

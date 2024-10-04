@@ -197,6 +197,9 @@ rust_test {
         "libciborium",
         "libcoset",
     ],
+    test_options: {
+        unit_test: false,
+    },
     test_suites: [
         "automotive-sdv-tests",
         "general-tests",

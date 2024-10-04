@@ -117,6 +117,13 @@ cc_test_host {
         "libsdv_status_cpp",
         "libgtest",
     ],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
     target: {
         host: {
             data_libs: [
@@ -132,6 +139,13 @@ rust_test_host {
     defaults: ["sdv@rust_defaults"],
     srcs: ["libsdv_status_rs/lib.rs"],
     proc_macros: ["libnum_derive"],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
     rustlibs: [
         "libbinder_rs",
         "libnum_traits",
