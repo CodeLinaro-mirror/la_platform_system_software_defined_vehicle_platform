@@ -30,6 +30,13 @@ cc_test {
     srcs: [
         "c_build.c",
     ],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
 }
 
 cc_test {
@@ -46,4 +53,11 @@ cc_test {
         "libsdvrpc_cpp",
         "libsdvsd",
     ],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
 }

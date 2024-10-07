@@ -5,7 +5,7 @@
       "name": "sdv_media_device_nodes_test"
     },
     {
-      "name": "sdv_media_audio_playback_test"
+      "name": "sdv_media_audio_test"
     },
     {
       "name": "sdv_tombstone_collection_tests"

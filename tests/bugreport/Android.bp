@@ -14,6 +14,9 @@ rust_test {
         "automotive-sdv-tests",
         "general-tests",
     ],
+    test_options: {
+        unit_test: false,
+    },
     compile_multilib: "first",
     rustlibs: [
         "libanyhow",

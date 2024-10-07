@@ -30,7 +30,10 @@ rust_test {
     srcs: [
         "pm_test.rs",
     ],
-    test_suites: ["automotive-sdv-tests"],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
     test_options: {
         unit_test: true,
     },
