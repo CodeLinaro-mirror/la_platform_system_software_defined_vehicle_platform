@@ -93,6 +93,13 @@ public:
     SdvStatus(SdvStatusCode, const std::string&);
 
     /**
+     * Creates a SdvStatus without a message from an sdv_status_t from the ABI.
+     *
+     * If the given status does not map to a known code, it's replaced with kUnknown.
+     */
+    explicit SdvStatus(sdv_status_t);
+
+    /**
      * Clones and converts an ASDV_Status into a SdvStatus.
      *
      * This function does not takes ownership of the ASDV_Status pointer. The
