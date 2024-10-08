@@ -1,5 +1,6 @@
 // Copyright 2024 Google LLC
 
+#include <android-base/expected.h>
 #include <gtest/gtest.h>
 
 #include <memory>
@@ -29,14 +30,14 @@ TEST(SdvResultTest, CreateResultWithMovedValue) {
 }
 
 TEST(SdvResultTest, CreatesResultWithStatus) {
-    SdvResult<int> result{std::unexpect, SdvStatus(SdvStatusCode::kAborted, kMessage)};
+    SdvResult<int> result{android::base::unexpect, SdvStatus(SdvStatusCode::kAborted, kMessage)};
     EXPECT_FALSE(result);
     EXPECT_EQ(SdvStatusCode::kAborted, result.error().getStatusCode());
 }
 
 TEST(SdvResultTest, CreateResultWithMovedStatus) {
     SdvStatus status{SdvStatusCode::kAborted, kMessage};
-    SdvResult<std::vector<uint8_t>> result(std::unexpect, std::move(status));
+    SdvResult<std::vector<uint8_t>> result(android::base::unexpect, std::move(status));
     EXPECT_FALSE(result);
     EXPECT_EQ(SdvStatusCode::kAborted, result.error().getStatusCode());
 }
@@ -45,7 +46,7 @@ TEST(SdvResultTest, CreatesResultWithStatusForTypeWithoutDefaultCtor) {
     class Foo {
         Foo() = delete;
     };
-    SdvResult<Foo> result = std::unexpected(SdvStatus(SdvStatusCode::kAborted, kMessage));
+    SdvResult<Foo> result = android::base::unexpected(SdvStatus(SdvStatusCode::kAborted, kMessage));
     EXPECT_FALSE(result);
     EXPECT_EQ(SdvStatusCode::kAborted, result.error().getStatusCode());
 }
@@ -71,7 +72,8 @@ TEST(SdvResultTest, CopyAssignmentOperatorReturnsCopiedResult) {
 }
 
 TEST(SdvStatusTest, MoveConstructorReturnsMovedResult) {
-    SdvResult<std::string> result1{std::unexpect, SdvStatus(SdvStatusCode::kAborted, kMessage)};
+    SdvResult<std::string> result1{android::base::unexpect,
+                                   SdvStatus(SdvStatusCode::kAborted, kMessage)};
     auto result2(std::move(result1));
 
     EXPECT_TRUE(!result1);
@@ -82,7 +84,8 @@ TEST(SdvStatusTest, MoveConstructorReturnsMovedResult) {
 }
 
 TEST(SdvResultTest, MoveAssignmentOperatorReturnsMovedResult) {
-    SdvResult<std::string> result1{std::unexpect, SdvStatus(SdvStatusCode::kAborted, kMessage)};
+    SdvResult<std::string> result1{android::base::unexpect,
+                                   SdvStatus(SdvStatusCode::kAborted, kMessage)};
     auto result2 = std::move(result1);
 
     EXPECT_TRUE(!result1);
