@@ -322,6 +322,27 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_status.*$",
     ],
   },
+
+  # Telemetry client lib and its dependencies
+  "telemetry": {
+    "aidl/public/*": [
+      r"^google\.sdv\.telemetry(?!\.configurable_publisher(\.xml)?).*$",
+    ],
+    "clientlib/**/*": [
+      r"^libtelemetry_c.*",
+      r"^libsdv_telemetry_bindgen.*",
+      r"^libsdv_telemetry_bindgen_tests.*",
+      r"^libsdv_telemetry_status_codes_bindgen.*",
+      r"^libsdv_telemetry_status_codes_bindgen_tests.*",
+      r"^libsdv_telemetry_rust_wrapper.*",
+    ],
+    "proto/**/*": [
+      r"^libsdv_telemetry_proto_cpp.*",
+      r"^libsdv_telemetry_proto_rust.*",
+      r"^libsdv_telemetry_metadata_proto_rust.*",
+    ],
+    "defaults/**/*": [],
+  }
 }
 
 # Cloned modules are modules that usually don't show up in the module-info.json
