@@ -133,6 +133,15 @@ pub const ASDV_STATUS_DATA_LOSS: i32 = 15;
 /// try again.
 pub const ASDV_STATUS_UNAUTHENTICATED: i32 = 16;
 
+/// Maximum defined ASDV_STATUS value.  Used to verify that downstream code that
+/// converts status codes covers all defined codes.
+///
+/// When new status codes are added:
+///   - This value MUST be updated to the new max known code.
+///   - libsdv_status_cpp/status.cpp mustbe updated to incorporate the
+///     new codes in the SdvStatus(sdv_status_t) constructor.
+pub const ASDV_STATUS_MAX: i32 = 16;
+
 /// SDV error status code.
 #[allow(non_camel_case_types)]
 pub type sdv_status_t = i32;

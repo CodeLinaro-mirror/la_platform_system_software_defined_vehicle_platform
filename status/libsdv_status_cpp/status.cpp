@@ -3,11 +3,39 @@
 #include "sdv/status.h"
 
 #include <ostream>
+#include <unordered_set>
 #include <utility>
 
 #include <sdv/status.hpp>
 
 namespace sdv {
+
+// Converts any unknown value to kUnknown
+static SdvStatusCode _SdvStatusCodeFromABICode(sdv_status_t abi_code) {
+    // The codes in this table are drawn from constants defined in libsdv_status/ffi.rs.
+    // Any new codes added there will need to be added to this list.
+    static const auto& kKnownCodes = *new std::unordered_set<int32_t>{
+            ASDV_STATUS_OK,
+            ASDV_STATUS_CANCELLED,
+            ASDV_STATUS_UNKNOWN,
+            ASDV_STATUS_INVALID_ARGUMENT,
+            ASDV_STATUS_DEADLINE_EXCEEDED,
+            ASDV_STATUS_NOT_FOUND,
+            ASDV_STATUS_ALREADY_EXISTS,
+            ASDV_STATUS_PERMISSION_DENIED,
+            ASDV_STATUS_RESOURCE_EXHAUSTED,
+            ASDV_STATUS_FAILED_PRECONDITION,
+            ASDV_STATUS_ABORTED,
+            ASDV_STATUS_OUT_OF_RANGE,
+            ASDV_STATUS_UNIMPLEMENTED,
+            ASDV_STATUS_INTERNAL,
+            ASDV_STATUS_UNAVAILABLE,
+            ASDV_STATUS_DATA_LOSS,
+            ASDV_STATUS_UNAUTHENTICATED,
+    };
+    return kKnownCodes.contains(abi_code) ? static_cast<SdvStatusCode>(abi_code)
+                                          : SdvStatusCode::kUnknown;
+};
 
 std::ostream& operator<<(std::ostream& os, SdvStatusCode code) {
     return os << std::to_string(static_cast<uint8_t>(code));
@@ -20,6 +48,8 @@ SdvStatus::SdvStatus(SdvStatusCode code) {
 SdvStatus::SdvStatus(SdvStatusCode code, const std::string& message) {
     mStatus = ASDV_Status_create(static_cast<int32_t>(code), message.data());
 }
+
+SdvStatus::SdvStatus(sdv_status_t status) : SdvStatus(_SdvStatusCodeFromABICode(status)) {}
 
 SdvStatus::SdvStatus(const ASDV_Status* c_status) : mStatus(ASDV_Status_clone(c_status)) {}
 

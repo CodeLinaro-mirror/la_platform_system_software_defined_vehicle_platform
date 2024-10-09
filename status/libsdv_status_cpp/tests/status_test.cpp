@@ -32,6 +32,25 @@ TEST(SdvStatusTest, CreatesDefaultUnknownStatus) {
     EXPECT_EQ(SdvStatusCode::kUnknown, status.getStatusCode());
 }
 
+TEST(SdvStatusTest, CreateFromABICode) {
+    SdvStatus status = SdvStatus(ASDV_STATUS_INVALID_ARGUMENT);
+    EXPECT_FALSE(status.isOk());
+    EXPECT_EQ(SdvStatusCode::kInvalidArgument, status.getStatusCode());
+}
+
+TEST(SdvStatusTest, CreateFromInvalidABICode) {
+    SdvStatus status = SdvStatus(31337);
+    EXPECT_FALSE(status.isOk());
+    EXPECT_EQ(SdvStatusCode::kUnknown, status.getStatusCode());
+}
+
+TEST(SdvStatusTest, CreateFromABICodeCoversAllKnown) {
+    for (sdv_status_t code = 0; code <= ASDV_STATUS_MAX; code++) {
+        auto status = SdvStatus(code);
+        ASSERT_EQ(static_cast<sdv_status_t>(status.getStatusCode()), code);
+    }
+}
+
 TEST(SdvStatusTest, CopyConstructorReturnsCopiedStatus) {
     SdvStatus status1 = SdvStatus(SdvStatusCode::kAborted);
     SdvStatus status2 = SdvStatus(status1);
