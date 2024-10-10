@@ -15,7 +15,9 @@ using android::sdv::samples::sqlite::SQLiteSampleServiceBundle;
 REGISTER_SERVICE_BUNDLE(SQLiteSampleServiceBundle);
 
 namespace android::sdv::samples::sqlite {
-SQLiteSampleServiceBundle::SQLiteSampleServiceBundle() {
+SQLiteSampleServiceBundle::SQLiteSampleServiceBundle(
+        [[maybe_unused]] sdv_comms::ctx::Context context) :
+      ServiceBundle(context) {
     LOG(INFO) << "SQLiteSampleServiceBundle - creating or opening database";
 
     const std::string kDbPath = "/data/service_bundle_data/cpp.sqlite.db";
