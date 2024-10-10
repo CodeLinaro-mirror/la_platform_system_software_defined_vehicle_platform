@@ -129,6 +129,7 @@ cc_test_host {
     target: {
         host: {
             data_libs: [
+                "libbase",
                 "libsdv_status",
             ],
         },
@@ -154,4 +155,17 @@ rust_test_host {
         "libsdv_status_sys",
         "libthiserror",
     ],
+    target: {
+        host: {
+            data_libs: [
+                "libbase",
+                "libbinder",
+                "libbinder_ndk",
+                "libc++",
+                "libcutils",
+                "liblog",
+                "libutils",
+            ],
+        },
+    },
 }
