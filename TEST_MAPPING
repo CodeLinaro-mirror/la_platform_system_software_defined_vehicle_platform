@@ -28,6 +28,9 @@
       "name": "create_sample_dice_handover_test"
     },
     {
+      "name": "init_open_dice_test"
+    },
+    {
       "name": "libuser_repository_tests"
     },
     {
