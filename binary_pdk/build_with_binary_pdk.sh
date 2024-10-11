@@ -155,4 +155,5 @@ soong_ui_bash clean
 # Build with binary PDK
 echo "======================================="
 log_info "Building with binary PDK"
+export SDV_PREBUILT=true
 exec "${ANDROID_BUILD_TOP}/build/soong/soong_ui.bash" "$@"
