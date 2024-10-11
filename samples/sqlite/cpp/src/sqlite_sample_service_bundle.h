@@ -6,12 +6,14 @@
 
 #include <sqlite3.h>
 
+#include <sdv/context.hpp>
+
 namespace android::sdv::samples::sqlite {
 
 /// Sample implementation of the service bundle interface.
 class SQLiteSampleServiceBundle : public android::sdv::service_bundle::ServiceBundle {
 public:
-    SQLiteSampleServiceBundle();
+    SQLiteSampleServiceBundle(sdv_comms::ctx::Context context);
 
     void onStart() override;
 

@@ -16,6 +16,7 @@ cc_library {
         "liblog",
         "libsdv_log",
         "libsqlite",
+        "libsdv_comms_cpp",
     ],
     whole_static_libs: [
         // Service bundle lifecycle API
