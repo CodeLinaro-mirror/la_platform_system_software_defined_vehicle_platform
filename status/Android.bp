@@ -130,6 +130,7 @@ cc_test_host {
         host: {
             data_libs: [
                 "libbase",
+                "libc++",
                 "liblog",
                 "libsdv_status",
             ],
