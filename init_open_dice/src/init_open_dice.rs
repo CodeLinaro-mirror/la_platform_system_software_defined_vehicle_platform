@@ -5,7 +5,6 @@
 //! pass it to Service Discovery.
 
 use anyhow::{Context, Result};
-use dice_chain_verifier::verify_sdv_dice_chain_cbor;
 use google_sdv_init_open_dice::aidl::google::sdv::init_open_dice::IDiceChainProvider::{
     BnDiceChainProvider, BpDiceChainProvider, IDiceChainProvider,
 };
@@ -48,11 +47,6 @@ fn run() -> Result<()> {
         .with_context(|| format!("Failed to open and parse {DEVICE_PATH}"))?;
 
     log::info!("{DEVICE_PATH} successfully parsed");
-
-    match verify_sdv_dice_chain_cbor(dice_driver.dice_artifacts().dice_chain()) {
-        Ok(()) => log::info!("DICE chain successfully verified"),
-        Err(e) => log::error!("Failed to verify the DICE chain: {e:?}"),
-    }
 
     let dice_chain_provider = DiceChainProvider {
         android_dice_chain: dice_driver.dice_artifacts().dice_chain().to_vec(),

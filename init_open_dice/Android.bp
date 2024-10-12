@@ -116,7 +116,6 @@ rust_defaults {
     rustlibs: [
         "google.sdv.init_open_dice-rust",
         "libanyhow",
-        "libdice_chain_verifier",
         "liblog_rust",
         "librustutils",
     ],
