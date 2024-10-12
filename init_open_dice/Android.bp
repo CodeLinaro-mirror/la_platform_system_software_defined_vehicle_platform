@@ -179,12 +179,12 @@ rust_test_host {
     ],
 }
 
-// A test that creates a sample SDV DICE handover as a file. See sample_dice_handover/README.md
+// A test that constructs a sample SDV DICE handover as a file. See sample_dice_handover/README.md
 rust_test {
-    name: "create_sample_dice_handover_test",
+    name: "sample_dice_handover_test",
     team: "trendy_team_automotive",
-    crate_name: "create_sample_dice_handover_test",
-    srcs: ["sample_dice_handover/sample_dice_handover.rs"],
+    crate_name: "sample_dice_handover_test",
+    srcs: ["sample_dice_handover/sample_dice_handover_test.rs"],
     defaults: [
         "sdv@rust_defaults",
     ],

@@ -25,9 +25,6 @@
   ],
   "sdv_platform_tests_postsubmit": [
     {
-      "name": "create_sample_dice_handover_test"
-    },
-    {
       "name": "init_open_dice_test"
     },
     {
@@ -35,6 +32,9 @@
     },
     {
       "name": "libdice_chain_verifier_tests"
+    },
+    {
+      "name": "sample_dice_handover_test"
     }
   ],
   "sdv_platform_integration_tests_presubmit": [
