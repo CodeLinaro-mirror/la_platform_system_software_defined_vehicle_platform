@@ -3,20 +3,32 @@
 //! Helper functions for the verifying SDV DICE chain
 
 use anyhow::{anyhow, bail, Context, Result};
-use hwtrust::{dice, session::Session};
+use hwtrust::{
+    dice,
+    session::{DiceProfileRange, Options, Session},
+};
 
 /// Parses and verifies a CBOR encoded DICE chain according to the Android Profile for DICE
 pub fn verify_sdv_dice_chain_cbor(dice_cert_chain: &[u8]) -> Result<()> {
-    // session contains the verification options. The current default is to accept from Android14
-    // until the latest, Android16 profile version.
-    // TODO: b/368892986 - Make the Android16 profile version required. First, the sample DICE
-    // handover must be changed to include the `Profile Name` field in the DiceChainEntryPayloads
-    // and set them to "android.16".
-    let session = Session::default();
+    // Chain::from_cbor() verifies, not just parses the DICE chain, and Session contains the
+    // options for the verification.
+    let session = Session {
+        options: Options {
+            // Accepting the profile versions from android.15 until the latest, WIP, android.16.
+            dice_profile_range: DiceProfileRange::new(
+                dice::ProfileVersion::Android15,
+                dice::ProfileVersion::Android16,
+            ),
+            // SDV profile for DICE allows any Open Profile for DICE Mode Value, not just Normal.
+            allow_any_mode: true,
+        },
+    };
     let chain = dice::Chain::from_cbor(&session, dice_cert_chain)?;
-    // TODO: b/368892986 - Remove this check for the presence of the Security Versions once the
-    // Android16 profile version is forced, because then it's included in the verification of
-    // dice::Chain::from_cbor().
+    // Verifying that the security version field of the configuration descriptor is present in all
+    // layers.
+    // Note that the android.16 profile version already makes the security version required, and
+    // Chain::from_cbor() would verify its presence if Android15 was not allowed in the Options,
+    // which would make this check redundant. However, the android.16 profile version is still WIP.
     for payload in chain.payloads().iter() {
         payload
             .config_desc()
