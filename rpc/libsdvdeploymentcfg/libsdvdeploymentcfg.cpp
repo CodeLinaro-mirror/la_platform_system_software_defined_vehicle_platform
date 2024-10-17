@@ -32,7 +32,8 @@ static Service readVmService(Json::Value service) {
 }
 
 std::vector<VmConfig> getAllVmsConfig() {
-    std::ifstream file(sdvConfigFile);
+    std::string sdvConfigFileStr(sdvConfigFile);
+    std::ifstream file(sdvConfigFileStr);
     Json::Value jsonConfig;
     file >> jsonConfig;
     std::vector<VmConfig> vmConfigs;
