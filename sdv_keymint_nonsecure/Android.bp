@@ -55,7 +55,6 @@ rust_library {
     name: "libkmr_ta_sdv_nonsecure",
     crate_name: "kmr_ta_sdv_nonsecure",
     vendor_available: true,
-    host_supported: true,
     lints: "android",
     rustlibs: [
         "libhex",
@@ -65,6 +64,7 @@ rust_library {
         "libkmr_crypto_boring",
         "libkmr_ta",
         "libkmr_wire",
+        "librustutils",
     ],
     srcs: ["ta/lib.rs"],
 }
