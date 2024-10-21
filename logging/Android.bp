@@ -158,7 +158,7 @@ rust_library {
     min_sdk_version: "34",
 }
 
-rust_test_host {
+rust_test {
     name: "sdv_log_rust_tests",
     defaults: ["sdv_log_rust_defaults"],
     team: "trendy_team_automotive",
@@ -169,14 +169,5 @@ rust_test_host {
     ],
     test_options: {
         unit_test: true,
-    },
-    target: {
-        host: {
-            data_libs: [
-                "liblog",
-                "libc++",
-                "libsdv_status",
-            ],
-        },
     },
 }
