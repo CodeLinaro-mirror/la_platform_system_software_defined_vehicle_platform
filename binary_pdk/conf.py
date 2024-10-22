@@ -214,6 +214,7 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     "service_discovery/aidl/public/**/*": [
       r"^google\.sdv\.sd-aidl.*$",
       r"^google\.sdv\.identity-aidl.*$",
+      r"^google\.sdv\.mesh\.provisioning-aidl.*$",
       r"^google\.sdv\.sd_common-aidl.*$",
       r"^google\.sdv\.service_discovery\.common-aidl.*$",
       r"^google\.sdv\.service_discovery\.discovery-aidl.*$",
