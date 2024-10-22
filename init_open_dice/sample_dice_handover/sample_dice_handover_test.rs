@@ -23,12 +23,6 @@ use diced_open_dice::{
     InputValues, OwnedDiceArtifacts, CDI_SIZE, HASH_SIZE, HIDDEN_SIZE,
 };
 
-/// Sample UDS used to perform the root dice flow by `construct_sample_dice_chain_and_cdis()`.
-const UDS: &[u8; CDI_SIZE] = &[
-    0x65, 0x4f, 0xab, 0xa9, 0xa5, 0xad, 0x0f, 0x5e, 0x15, 0xc3, 0x12, 0xf7, 0x77, 0x45, 0xfa, 0x55,
-    0x18, 0x6a, 0xa6, 0x34, 0xb6, 0x7c, 0x82, 0x7b, 0x89, 0x4c, 0xc5, 0x52, 0xd3, 0x27, 0x35, 0x8e,
-];
-
 /// The following values are Input values for the DICE chain for all layers in the sample DICE
 /// chain. See https://pigweed.googlesource.com/open-dice/+/HEAD/docs/specification.md#input-values
 ///
@@ -209,13 +203,18 @@ fn generate_sdv_config_descriptor_cbor(
     Ok(Value::Map(config).to_vec()?)
 }
 
+/// Returns a random Unique Device Secret (UDS)
+fn create_random_uds() -> [u8; CDI_SIZE] {
+    rand::random::<[u8; CDI_SIZE]>()
+}
+
 /// Constructs a DICE chain from the sample input.
 ///
 /// The DICE chain is of the following structure:
 /// public key derived from UDS -> ABL certificate -> AVB certificate -> Android certificate
-fn construct_sample_dice_chain_and_cdis() -> Result<OwnedDiceArtifacts> {
+fn construct_sample_dice_chain_and_cdis(uds: &[u8; CDI_SIZE]) -> Result<OwnedDiceArtifacts> {
     // Gets the root public key in DICE chain (BCC).
-    let public_key_value = uds_public_key_cbor_value_from_uds(UDS)?;
+    let public_key_value = uds_public_key_cbor_value_from_uds(uds)?;
 
     // Gets the ABL certificate to as the root certificate of DICE chain.
     let config_values = DiceConfigValues {
@@ -233,7 +232,7 @@ fn construct_sample_dice_chain_and_cdis() -> Result<OwnedDiceArtifacts> {
         DiceMode::kDiceModeNormal,
         HIDDEN_ABL,
     );
-    let (cdi_values, cert) = retry_dice_main_flow(UDS, UDS, &input_values)
+    let (cdi_values, cert) = retry_dice_main_flow(uds, uds, &input_values)
         .context("In construct_sample_dice_chain_and_cdis: Failed to run first main flow")?;
     let bcc_value = Value::Array(vec![
         public_key_value,
@@ -341,8 +340,8 @@ fn serialize_value_to_file(value: Value, path: &str) -> Result<()> {
 #[test]
 fn construct_and_save_sample_dice_handover() -> Result<()> {
     // construct the DICE artifacts that comprise the DICE handover.
-    let dice_artifacts =
-        construct_sample_dice_chain_and_cdis().context("could not construct the DICE artifacts")?;
+    let dice_artifacts = construct_sample_dice_chain_and_cdis(&create_random_uds())
+        .context("could not construct the DICE artifacts")?;
 
     // Verify the DICE artifacts
     const FULL_ZERO_CDI: [u8; CDI_SIZE] = [0u8; CDI_SIZE];
@@ -374,8 +373,8 @@ fn construct_and_save_sample_dice_handover() -> Result<()> {
 #[test]
 #[ignore]
 fn constructed_sample_dice_chain_is_a_valid_sdv_dice_chain() -> Result<()> {
-    let dice_artifacts =
-        construct_sample_dice_chain_and_cdis().context("could not construct the DICE artifacts")?;
+    let dice_artifacts = construct_sample_dice_chain_and_cdis(&create_random_uds())
+        .context("could not construct the DICE artifacts")?;
     verify_sdv_dice_chain_cbor(
         dice_artifacts.bcc().ok_or_else(|| anyhow!("DICE chain should be present"))?,
     )

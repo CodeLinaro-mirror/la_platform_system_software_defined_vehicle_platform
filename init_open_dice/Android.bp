@@ -195,6 +195,7 @@ rust_test {
         "libdiced_open_dice",
         "libciborium",
         "libcoset",
+        "librand",
     ],
     test_options: {
         unit_test: false,
