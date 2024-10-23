@@ -1,0 +1,77 @@
+// Copyright 2024 Google LLC
+
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+vintf_fragment {
+    name: "android.sdv.hardware.security.keymint-service.xml",
+    src: "android.sdv.hardware.security.keymint-service.xml",
+    vendor: true,
+}
+
+vintf_fragment {
+    name: "android.sdv.hardware.security.sharedsecret-service.xml",
+    src: "android.sdv.hardware.security.sharedsecret-service.xml",
+    vendor: true,
+}
+
+vintf_fragment {
+    name: "android.sdv.hardware.security.secureclock-service.xml",
+    src: "android.sdv.hardware.security.secureclock-service.xml",
+    vendor: true,
+}
+
+rust_binary {
+    name: "android.sdv.hardware.security.keymint-service.nonsecure",
+    relative_install_path: "hw",
+    vendor: true,
+    init_rc: ["android.sdv.hardware.security.keymint-service.nonsecure.rc"],
+    defaults: [
+        "keymint_use_latest_hal_aidl_rust",
+    ],
+    srcs: [
+        "main.rs",
+    ],
+    rustlibs: [
+        "libandroid_logger",
+        "libbinder_rs",
+        "liblog_rust",
+        "libkmr_hal",
+        "libkmr_hal_nonsecure",
+        "libkmr_ta_sdv_nonsecure",
+    ],
+    required: [
+        "android.sdv.hardware.hardware_keystore.xml",
+    ],
+    vintf_fragment_modules: [
+        "android.sdv.hardware.security.keymint-service.xml",
+        "android.sdv.hardware.security.sharedsecret-service.xml",
+        "android.sdv.hardware.security.secureclock-service.xml",
+    ],
+}
+
+rust_library {
+    name: "libkmr_ta_sdv_nonsecure",
+    crate_name: "kmr_ta_sdv_nonsecure",
+    vendor_available: true,
+    host_supported: true,
+    lints: "android",
+    rustlibs: [
+        "libhex",
+        "liblibc",
+        "liblog_rust",
+        "libkmr_common",
+        "libkmr_crypto_boring",
+        "libkmr_ta",
+        "libkmr_wire",
+    ],
+    srcs: ["ta/lib.rs"],
+}
+
+prebuilt_etc {
+    name: "android.sdv.hardware.hardware_keystore.xml",
+    sub_dir: "permissions",
+    vendor: true,
+    src: "android.sdv.hardware.hardware_keystore.xml",
+}
