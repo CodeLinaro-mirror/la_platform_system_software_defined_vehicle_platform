@@ -26,7 +26,7 @@ rust_ffi_shared {
     product_specific: true,
 }
 
-rust_test_host {
+rust_test {
     name: "libuser_repository_tests",
     team: "trendy_team_automotive",
     defaults: [
@@ -47,15 +47,5 @@ rust_test_host {
         "libgoogletest_rust",
         "librusqlite",
     ],
-    target: {
-        host: {
-            data_libs: [
-                "libc++",
-                "libicui18n",
-                "libicuuc",
-                "libsqlite",
-            ],
-        },
-    },
     auto_gen_config: true,
 }

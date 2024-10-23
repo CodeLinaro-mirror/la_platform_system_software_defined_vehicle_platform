@@ -107,7 +107,7 @@ cc_library {
     ],
 }
 
-cc_test_host {
+cc_test {
     name: "libsdv_status_cpp_unit_tests",
     defaults: ["sdv@cc_defaults"],
     srcs: ["libsdv_status_cpp/tests/*.cpp"],
@@ -126,19 +126,9 @@ cc_test_host {
     test_options: {
         unit_test: true,
     },
-    target: {
-        host: {
-            data_libs: [
-                "libbase",
-                "libc++",
-                "liblog",
-                "libsdv_status",
-            ],
-        },
-    },
 }
 
-rust_test_host {
+rust_test {
     name: "libsdv_status_rs_unit_tests",
     crate_name: "sdv_status_rs",
     defaults: ["sdv@rust_defaults"],
@@ -157,17 +147,4 @@ rust_test_host {
         "libsdv_status_sys",
         "libthiserror",
     ],
-    target: {
-        host: {
-            data_libs: [
-                "libbase",
-                "libbinder",
-                "libbinder_ndk",
-                "libc++",
-                "libcutils",
-                "liblog",
-                "libutils",
-            ],
-        },
-    },
 }

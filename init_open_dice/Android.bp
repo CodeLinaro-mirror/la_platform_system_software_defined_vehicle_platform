@@ -155,7 +155,7 @@ prebuilt_etc {
     product_specific: true,
 }
 
-rust_test_host {
+rust_test {
     name: "libdice_chain_verifier_tests",
     crate_name: "libdice_chain_verifier_tests",
     srcs: [
