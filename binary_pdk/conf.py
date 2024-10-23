@@ -155,7 +155,7 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_mw_rs_diag.*$",
     ],
     "diagnostics/README.md": [],
-    "diagnostics/serde/**/": [
+    "diagnostics/serde/**/*": [
       r"^libsdv_uds_serde.*$",
       r"^libsdv_v1_uds_serde.*$",
     ],
@@ -222,6 +222,10 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     # RPC agent interfaces
     "rpc_agent/aidl/**/*": [
       r"^google\.sdv\.rpc-aidl.*$",
+    ],
+
+    "service_bundles_registry/aidl/**/*": [
+      r"^google\.sdv\.service_bundles_registry.*$"
     ],
 
     # SD public interfaces
