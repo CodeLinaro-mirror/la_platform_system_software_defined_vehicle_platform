@@ -11,6 +11,8 @@ fn vvmtruststore_partition_block_device_exists() {
 
 /// This device test verifies that the vvmtruststore image can be mounted, thus, Cuttlefish
 /// was called with the --vvmtruststore_path argument, AND a valid image was passed in
+// TODO: b/374973169 - once the vvmtruststore partition is supported on CI, make this a more simple
+//       and useful test that verifies that SDV mounts the vvmtruststore partition.
 #[test]
 fn vvmtruststore_partition_can_be_mounted() -> anyhow::Result<()> {
     let source = c"/dev/block/by-name/vvmtruststore";
