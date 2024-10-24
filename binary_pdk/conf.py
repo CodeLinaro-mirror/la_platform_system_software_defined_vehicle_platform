@@ -196,16 +196,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     "samples/user_preferences/v1/utils/**/*": [
       r"^libuser_preferences_utils_stable.*$",
     ],
-    "samples/user_preferences/v1/generated_rs/**/*": [
-      r"libsdv_mw_rs_sdv_user_preferences_hmi_service.*$",
-      r"libsdv_mw_rs_sdv_user_preferences_hvac_service.*$",
-      r"libsdv_mw_rs_sdv_user_preferences_user_preferences_service_bundle.*$",
-      r"libsdv_user_preferences_user_preferences_admin_service_rpc_rs.*$",
-      r"libsdv_user_preferences_user_preferences_management_service_rpc_rs.*$",
-      r"libsdv_user_preferences_user_preferences_registry_service_rpc_rs.*$",
-      r"libsdv_user_preferences_view_change_notifier_rpc_rs.*$",
-      r"libsdv_user_preferences_user_controllable_user_controllable_service_rpc_rs.*$",
-    ],
     "user_preferences/vsidl/**/*.proto": [],
     "user_preferences/vsidl/**/Android.bp": [
       r"^libuser_preferences_api.*$",
@@ -213,6 +203,16 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     ],
     "samples/user_preferences/catalog/**/*": [
       r"^libuser_preferences_sample.*$"
+    ],
+    "samples/user_preferences/v1/generated_rs/**/*": [
+      r"libsdv_mw_rs_com_sdv_oem_user_preferences_hmi_service.*$",
+      r"libsdv_mw_rs_com_sdv_oem_user_preferences_hvac_service.*$",
+      r"libsdv_mw_rs_com_sdv_oem_user_preferences_user_preferences_service_bundle.*$",
+      r"libcom_sdv_google_user_preferences_user_preferences_admin_service_rpc_rs.*$",
+      r"libcom_sdv_google_user_preferences_user_preferences_management_service_rpc_rs.*$",
+      r"libcom_sdv_google_user_preferences_user_preferences_registry_service_rpc_rs.*$",
+      r"libcom_sdv_google_user_preferences_view_change_notifier_rpc_rs.*$",
+      r"libcom_sdv_google_user_preferences_user_controllable_user_controllable_service_rpc_rs.*$",
     ],
     "vpm/stable/vsidl/**/*": [
       r"^libsdv_vpm_api.*$",
@@ -307,6 +307,11 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdvmiddleware_rpc_grpc_transport.*$",
       r"^libsdvmiddleware_rpc.*$",
     ],
+    # Common SDV libraries
+    "sdv/Android.bp": [],
+    "sdv/src/*": [
+      r"^libsdv_rs.*$",
+    ],
     "vsidl/common/**/*": [
       r"^libsdv_vsidl_common.*$",
     ],
@@ -318,6 +323,11 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libvsidl_v1_proto_rs.*$",
     ],
     "vsidl/protos/**/*": [],
+    # Lifecycle Manager
+    "lifecycle_management/clientlib/srcs/rust/Android.bp": [],
+    "lifecycle_management/clientlib/srcs/rust/src/*": [
+      r"^libsdv_lifecycle_client_rust.*$",
+    ]
   },
   "platform": {
     "tracing/**/*": [
