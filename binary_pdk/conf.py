@@ -208,6 +208,7 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"libsdv_mw_rs_com_sdv_oem_user_preferences_hmi_service.*$",
       r"libsdv_mw_rs_com_sdv_oem_user_preferences_hvac_service.*$",
       r"libsdv_mw_rs_com_sdv_oem_user_preferences_user_preferences_service_bundle.*$",
+      r"libsdv_mw_rs_com_sdv_oem_user_preferences_car_seats_service.*$",
       r"libcom_sdv_google_user_preferences_user_preferences_admin_service_rpc_rs.*$",
       r"libcom_sdv_google_user_preferences_user_preferences_management_service_rpc_rs.*$",
       r"libcom_sdv_google_user_preferences_user_preferences_registry_service_rpc_rs.*$",
