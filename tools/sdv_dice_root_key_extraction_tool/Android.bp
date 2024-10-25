@@ -1,0 +1,19 @@
+// Copyright 2024 Google LLC
+
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+rust_binary {
+    name: "sdv_dice_root_key_extraction_tool",
+    srcs: ["src/main.rs"],
+    defaults: [
+        "sdv@rust_defaults",
+    ],
+    rustlibs: [
+        "google.sdv.init_open_dice-rust",
+        "libanyhow",
+        "libbinder_rs",
+        "libhwtrust",
+    ],
+}
