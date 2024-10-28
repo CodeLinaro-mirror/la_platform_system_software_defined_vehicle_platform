@@ -1,0 +1,27 @@
+// Copyright 2024 Google LLC
+
+sh_binary_host {
+    name: "sdv-cf",
+    src: "sdv-cf.sh",
+    target: {
+        darwin: {
+            enabled: false,
+        },
+        windows: {
+            enabled: false,
+        },
+    },
+}
+
+sh_binary_host {
+    name: "sdv-avb-lock",
+    src: "sdv-avb-lock.sh",
+    target: {
+        darwin: {
+            enabled: false,
+        },
+        windows: {
+            enabled: false,
+        },
+    },
+}
