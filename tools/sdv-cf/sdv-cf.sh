@@ -90,10 +90,10 @@ fi
 if [ "$SDV_INSTANCE_NAME" = "instance1" ]; then
   VIRT_ADDRESS="androidboot.virt.address=3"
   HBK="799da7577efd41d5b27810c5952fcec0291cbcfd687e77ac9a6cec8370651b1d"
-elif [ "$1" = "instance2" ]; then
+elif [ "$SDV_INSTANCE_NAME" = "instance2" ]; then
   VIRT_ADDRESS="androidboot.virt.address=4"
   HBK="a3b876291ff7341d861e325406b96a0b58d0a3daf6b030681b8afc24b84d1160"
-elif [ "$1" = "instance3" ]; then
+elif [ "$SDV_INSTANCE_NAME" = "instance3" ]; then
   VIRT_ADDRESS="androidboot.virt.address=5"
   HBK="c1e9daeff3917170e81ea6fe9157ebbc95982462b6c7e622082c22db71972e83"
 else
@@ -117,6 +117,15 @@ PARAM_HBK="androidboot.sdv.keymint.rpc.hbk=${HBK}"
 PARAMS="${PARAM_INSTANCE_NAME} ${PARAM_BOOT_MODE} ${VIRT_ADDRESS}"
 PARAMS="${PARAMS} ${PARAM_DICE_HANDOVER} ${PARAM_FACTORY_TRUST}"
 PARAMS="${PARAMS} ${PARAM_HBK}"
+
+# Exit if a command fails
+set -e
+
+if [ ! -f "$ANDROID_PRODUCT_OUT/vvmtruststore.img" ]; then
+    echo "Building vvmstruststore.img"
+    echo ""
+    m custom_images
+fi
 
 # Print issued commands
 set -o xtrace
