@@ -1,12 +1,9 @@
 #!/bin/sh
 # Copyright 2024 Google LLC
 
-# androidboot.virt.address is a hack needed for the IP address configuration of
-# the VM's network interface
-# See device/google/sdv/sdv_cf/ethernet/ethernet.sh
-
 TOOL_NAME=$(basename "$0")
 
+COMMAND=""
 DICE_HANDOVER_FILENAME=""
 SDV_INSTANCE_NAME=""
 FACTORY_TRUST="null"
@@ -74,6 +71,11 @@ for i in "$@"; do
   esac
 done
 
+if [ -z "${COMMAND}" ]; then
+  echo "Missing command. Run with --help for available commands."
+  exit 1
+fi
+
 # HBK = The hardware-backed key used by the fake KeyMint implementation.
 # Used to generate the UDS (Unique Device Secret) of its DICE Chain.
 # In other words: the HBK defines the UDS of the Secure World DICE Chain.
@@ -81,6 +83,10 @@ done
 # All HBK values below are just random bytes. The important thing is that each
 # SDV VM has a different one, to emulate the situation where each SDV VM sits in
 # a different piece of hardware.
+#
+# androidboot.virt.address is a hack needed for the IP address configuration of
+# the VM's network interface
+# See device/google/sdv/sdv_cf/ethernet/ethernet.sh
 if [ "$SDV_INSTANCE_NAME" = "instance1" ]; then
   VIRT_ADDRESS="androidboot.virt.address=3"
   HBK="799da7577efd41d5b27810c5952fcec0291cbcfd687e77ac9a6cec8370651b1d"
