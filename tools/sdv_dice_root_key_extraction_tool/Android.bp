@@ -16,4 +16,5 @@ rust_binary {
         "libbinder_rs",
         "libhwtrust",
     ],
+    system_ext_specific: true,
 }

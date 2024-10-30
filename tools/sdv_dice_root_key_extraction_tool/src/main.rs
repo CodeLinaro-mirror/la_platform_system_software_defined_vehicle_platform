@@ -1,6 +1,6 @@
 // Copyright 2024 Google LLC
 
-//! An utility that prints a Android DICE chain root public key.
+//! An utility that prints the Android SDV DICE chain's root (UDS) public key.
 
 use anyhow::Context;
 use google_sdv_init_open_dice::aidl::google::sdv::init_open_dice::IDiceChainProvider::{
