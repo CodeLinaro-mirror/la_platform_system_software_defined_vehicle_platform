@@ -12,7 +12,6 @@ rust_test {
         "sdv@rust_defaults",
     ],
     test_suites: [
-        "general-tests",
         "automotive-sdv-tests",
     ],
     rustlibs: [

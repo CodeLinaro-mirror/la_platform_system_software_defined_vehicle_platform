@@ -123,7 +123,6 @@ cc_test {
     ],
     test_suites: [
         "automotive-sdv-tests",
-        "general-tests",
     ],
     test_options: {
         unit_test: true,
@@ -138,7 +137,6 @@ rust_test {
     proc_macros: ["libnum_derive"],
     test_suites: [
         "automotive-sdv-tests",
-        "general-tests",
     ],
     test_options: {
         unit_test: true,

@@ -13,7 +13,6 @@ rust_test {
     srcs: ["src/sdv_media_audio_test.rs"],
     test_suites: [
         "automotive-sdv-tests",
-        "general-tests",
     ],
     test_options: {
         unit_test: false,
