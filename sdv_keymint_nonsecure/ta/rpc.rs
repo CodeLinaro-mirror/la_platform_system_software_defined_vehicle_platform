@@ -169,18 +169,23 @@ impl<T: DeriveBytes> Artifacts<T> {
         let cose_key_cbor = pub_cose_key.to_cbor_value().map_err(CborError::from)?;
         let cose_key_cbor_data = kmr_ta::rkp::serialize_cbor(&cose_key_cbor)?;
 
+        // CBOR map keys in the DiceChainEntryPayload. See the generateCertificateRequestV2.cddl.
+        const ISSUER: i64 = 1;
+        const SUBJECT: i64 = 2;
+        const SUBJECT_PUBLIC_KEY: i64 = -4670552;
+        const KEY_USAGE: i64 = -4670553;
+        const PROFILE_NAME: i64 = -4670554;
+
         // Construct `DiceChainEntryPayload`
-        let dice_chain_entry_payload = Value::Map(vec_try![
-            // Issuer
-            (Value::Integer(1.into()), Value::Text(String::from("Issuer"))),
-            // Subject
-            (Value::Integer(2.into()), Value::Text(String::from("Subject"))),
-            // Subject public key
-            (Value::Integer((-4670552).into()), Value::Bytes(cose_key_cbor_data)),
+        let dice_chain_entry_payload = Value::Map(vec_try5_with_alloc_err(
+            (Value::Integer(ISSUER.into()), Value::Text(String::from("Issuer"))),
+            (Value::Integer(SUBJECT.into()), Value::Text(String::from("Subject"))),
+            (Value::Integer(SUBJECT_PUBLIC_KEY.into()), Value::Bytes(cose_key_cbor_data)),
             // Key Usage field contains a CBOR byte string of the bits which correspond
             // to `keyCertSign` as per RFC 5280 Section 4.2.1.3 (in little-endian byte order)
-            (Value::Integer((-4670553).into()), Value::Bytes(vec_try![0x20]?)),
-        ]?);
+            (Value::Integer(KEY_USAGE.into()), Value::Bytes(vec_try![0x20]?)),
+            (Value::Integer(PROFILE_NAME.into()), Value::Text(String::from("android.15"))),
+        )?);
         let dice_chain_entry_payload_data = kmr_ta::rkp::serialize_cbor(&dice_chain_entry_payload)?;
 
         // Construct `DiceChainEntry`
@@ -214,5 +219,28 @@ impl<T: DeriveBytes> Artifacts<T> {
         };
 
         Ok((dice_info, explicit!(private_key)?))
+    }
+}
+
+// TODO: b/375397211 - upstream this and update the vec_try! macro in
+//       system/keymint/wire/src/lib.rs
+fn vec_try5_with_alloc_err<Item: Clone>(
+    x1: Item,
+    x2: Item,
+    x3: Item,
+    x4: Item,
+    x5: Item,
+) -> Result<Vec<Item>, CborError> {
+    let mut v = alloc::vec::Vec::new();
+    match v.try_reserve(5) {
+        Err(_e) => Err(CborError::AllocationFailed),
+        Ok(_) => {
+            v.push(x1);
+            v.push(x2);
+            v.push(x3);
+            v.push(x4);
+            v.push(x5);
+            Ok(v)
+        }
     }
 }
