@@ -14,6 +14,7 @@ rust_bindgen {
         // Constants
         "--allowlist-var=DICE_CDI_SIZE",
     ],
+    vendor_available: true,
 }
 
 rust_bindgen {
@@ -32,6 +33,7 @@ rust_bindgen {
         // optimize compilation time.
         "--allowlist-function=DiceAndroidHandoverParse",
     ],
+    vendor_available: true,
 }
 
 rust_library {
@@ -52,6 +54,7 @@ rust_library {
         "libsdv_open_dice_android_bindgen",
         "libsdv_open_dice_cbor_bindgen",
     ],
+    vendor_available: true,
 }
 
 rust_defaults {
@@ -70,6 +73,7 @@ rust_defaults {
         "libnix",
         "libopen_dice",
     ],
+    vendor_available: true,
 }
 
 rust_library {
@@ -119,12 +123,11 @@ rust_defaults {
         "liblog_rust",
         "librustutils",
     ],
-    system_ext_specific: true,
     prefer_rlib: true,
 }
 
-rust_binary {
-    name: "init_open_dice",
+rust_defaults {
+    name: "init_open_dice@binary_defaults",
     defaults: [
         "init_open_dice@rust_defaults",
     ],
@@ -134,7 +137,24 @@ rust_binary {
 }
 
 rust_binary {
-    name: "init_open_dice_from_file",
+    name: "init_open_dice",
+    defaults: [
+        "init_open_dice@binary_defaults",
+    ],
+    system_ext_specific: true,
+}
+
+rust_binary {
+    name: "init_open_dice_vendor",
+    defaults: [
+        "init_open_dice@binary_defaults",
+    ],
+    stem: "init_open_dice",
+    vendor: true,
+}
+
+rust_defaults {
+    name: "init_open_dice_from_file@binary_defaults",
     defaults: [
         "init_open_dice@rust_defaults",
     ],
@@ -148,11 +168,35 @@ rust_binary {
     ],
 }
 
+rust_binary {
+    name: "init_open_dice_from_file",
+    defaults: [
+        "init_open_dice_from_file@binary_defaults",
+    ],
+    system_ext_specific: true,
+}
+
+rust_binary {
+    name: "init_open_dice_from_file_vendor",
+    defaults: [
+        "init_open_dice_from_file@binary_defaults",
+    ],
+    stem: "init_open_dice_from_file",
+    vendor: true,
+}
+
 prebuilt_etc {
     name: "sample_dice_handover_file",
     // The sample_dice_handover_file is created using the create_sample_dice_handover_test
     src: "sample_dice_handover/sample_sdv_dice_handover.raw",
     product_specific: true,
+}
+
+prebuilt_etc {
+    name: "sample_dice_handover_file_vendor",
+    // The sample_dice_handover_file is created using the create_sample_dice_handover_test
+    src: "sample_dice_handover/sample_sdv_dice_handover.raw",
+    vendor: true,
 }
 
 // The DICE handover of the "instance1" VM declared in
