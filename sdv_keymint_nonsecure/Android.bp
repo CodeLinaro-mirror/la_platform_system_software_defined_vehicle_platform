@@ -75,3 +75,42 @@ prebuilt_etc {
     vendor: true,
     src: "android.sdv.hardware.hardware_keystore.xml",
 }
+
+apex {
+    name: "com.android.sdv.hardware.keymint.rust_nonsecure",
+    manifest: "manifest.json",
+    file_contexts: "file_contexts",
+    // Must use the same key as the one that the KeyMint APEX has in Cuttlefish, otherwise it's not
+    // possible to swap it out with this KeyMint implementation in runtime.
+    // See: https://source.android.com/docs/core/ota/vendor-apex#apex_selection_at_bootup.
+    key: "com.google.cf.apex.key",
+    certificate: ":com.android.hardware.certificate",
+    soc_specific: true,
+    updatable: false,
+    binaries: [
+        "android.sdv.hardware.security.keymint-service.nonsecure",
+    ],
+    prebuilts: [
+        "android.sdv.hardware.security.keymint-service.nonsecure.apex.rc",
+        "keymint_aidl_sdv_nonsecure_vintf",
+        "android.sdv.hardware.hardware_keystore.xml",
+    ],
+}
+
+prebuilt_etc {
+    name: "android.sdv.hardware.security.keymint-service.nonsecure.apex.rc",
+    filename_from_src: true,
+    vendor: true,
+    src: "android.sdv.hardware.security.keymint-service.nonsecure.apex.rc",
+}
+
+prebuilt_etc {
+    name: "keymint_aidl_sdv_nonsecure_vintf",
+    sub_dir: "vintf",
+    vendor: true,
+    srcs: [
+        "android.sdv.hardware.security.keymint-service.xml",
+        "android.sdv.hardware.security.sharedsecret-service.xml",
+        "android.sdv.hardware.security.secureclock-service.xml",
+    ],
+}
