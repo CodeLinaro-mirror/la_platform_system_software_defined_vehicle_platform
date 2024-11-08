@@ -1,0 +1,20 @@
+// Copyright 2024 Google LLC
+
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+rust_test {
+    name: "oem_partition_updater_test",
+    team: "trendy_team_automotive",
+    srcs: ["oem_partition_updater_test.rs"],
+    defaults: [
+        "sdv@rust_defaults",
+    ],
+    rustlibs: [
+        "libsdv_oem_updater_impl",
+        "libregex",
+        "libnix",
+    ],
+    require_root: true,
+}
