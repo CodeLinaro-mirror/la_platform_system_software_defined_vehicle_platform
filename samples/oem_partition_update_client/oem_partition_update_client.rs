@@ -3,6 +3,7 @@
 
 use clap::{Parser, Subcommand};
 use sdv_oem_updater::OemUpdater;
+use std::error::Error;
 
 #[derive(Parser, Debug)]
 struct OemPartitionUpdateClient {
@@ -21,29 +22,27 @@ enum Commands {
     GetActiveSlot,
 }
 
-fn main() {
+fn main() -> Result<(), Box<dyn Error>> {
     let oem_updater = OemUpdater::get_instance();
     let client = OemPartitionUpdateClient::parse();
     match client.command {
         Commands::Prepare => {
-            oem_updater.prepare();
+            let result = oem_updater.prepare()?;
+            println!("Prepare result: {}", result.display());
+            Ok(())
         }
-        Commands::Activate => {
-            oem_updater.activate();
-        }
-        Commands::Rollback => {
-            oem_updater.rollback();
-        }
-        Commands::Commit => {
-            oem_updater.commit();
-        }
+        Commands::Activate => Ok(oem_updater.activate()?),
+        Commands::Rollback => Ok(oem_updater.rollback()?),
+        Commands::Commit => Ok(oem_updater.commit()?),
         Commands::GetCurrentSlot => {
-            let slot = oem_updater.get_current_slot();
+            let slot = oem_updater.get_current_slot()?;
             println!("Current slot: {:?}", slot);
+            Ok(())
         }
         Commands::GetActiveSlot => {
-            let slot = oem_updater.get_active_slot();
+            let slot = oem_updater.get_active_slot()?;
             println!("Active slot: {:?}", slot);
+            Ok(())
         }
     }
 }
