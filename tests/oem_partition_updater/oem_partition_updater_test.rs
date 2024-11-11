@@ -14,7 +14,6 @@ const CURRENT_OEM_SLOT_PROPERTY: &str = "ro.boot.sdv.current_oem_slot";
 const SLOT_B_DEVICE_PROPERTY: &str = "persist.sdv.oem_slot_b_device";
 const SLOT_B_BLOCK_DEVICE_PATH: &str = "/dev/block/by-name/custom_1";
 
-#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -48,10 +47,7 @@ mod tests {
         }
     }
 
-    //TODO(b/375338705): Add more comprehensive tests covering state transitions.
-
-    #[test]
-    fn test_prepare_success() {
+    fn setup_oem_updater_impl() -> OemUpdaterImpl {
         let fake_system_properties = Box::new(FakeSystemProperties::new());
         let mut mock_mounter = MockLibcMounter::new();
         mock_mounter.expect_mount().returning(|_, _, _, _| Ok(()));
@@ -59,8 +55,13 @@ mod tests {
         assert!(fake_system_properties
             .write(SLOT_B_DEVICE_PROPERTY, SLOT_B_BLOCK_DEVICE_PATH)
             .is_ok());
-        let oem_updater_impl =
-            OemUpdaterImpl::new(Some(fake_system_properties.clone()), Some(Box::new(mock_mounter)));
+
+        OemUpdaterImpl::new(Some(fake_system_properties.clone()), Some(Box::new(mock_mounter)))
+    }
+
+    #[test]
+    fn test_prepare_success() {
+        let oem_updater_impl = setup_oem_updater_impl();
 
         let writable_path = oem_updater_impl.prepare();
 
@@ -96,9 +97,16 @@ mod tests {
     #[test]
     fn test_activate_success() {
         let fake_system_properties = Box::new(FakeSystemProperties::new());
+        let mut mock_mounter = MockLibcMounter::new();
+        mock_mounter.expect_mount().returning(|_, _, _, _| Ok(()));
         assert!(fake_system_properties.write(CURRENT_OEM_SLOT_PROPERTY, SLOT_A).is_ok());
-        let oem_updater_impl = OemUpdaterImpl::new(Some(fake_system_properties.clone()), None);
+        assert!(fake_system_properties
+            .write(SLOT_B_DEVICE_PROPERTY, SLOT_B_BLOCK_DEVICE_PATH)
+            .is_ok());
+        let oem_updater_impl =
+            OemUpdaterImpl::new(Some(fake_system_properties.clone()), Some(Box::new(mock_mounter)));
 
+        assert!(oem_updater_impl.prepare().is_ok());
         assert!(oem_updater_impl.activate().is_ok());
 
         let active_slot = fake_system_properties.read(ACTIVE_OEM_SLOT_PROPERTY);
@@ -153,5 +161,32 @@ mod tests {
         let oem_updater_impl = OemUpdaterImpl::new(Some(fake_system_properties), None);
 
         assert!(oem_updater_impl.get_current_slot().is_err());
+    }
+
+    #[test]
+    fn test_prepare_transitions() {
+        let oem_updater_impl = setup_oem_updater_impl();
+
+        assert!(oem_updater_impl.prepare().is_ok());
+
+        assert!(oem_updater_impl.prepare().is_err());
+        assert!(oem_updater_impl.commit().is_err());
+
+        assert!(oem_updater_impl.rollback().is_ok());
+
+        assert!(oem_updater_impl.prepare().is_ok());
+        assert!(oem_updater_impl.activate().is_ok());
+    }
+
+    #[test]
+    fn test_activate_transitions() {
+        let oem_updater_impl = setup_oem_updater_impl();
+
+        assert!(oem_updater_impl.prepare().is_ok());
+        assert!(oem_updater_impl.activate().is_ok());
+
+        assert!(oem_updater_impl.prepare().is_err());
+
+        // TODO(b/375338705): Add commit and rollback transitions when they are implemented.
     }
 }

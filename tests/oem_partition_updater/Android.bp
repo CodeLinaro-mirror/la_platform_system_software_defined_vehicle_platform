@@ -18,3 +18,16 @@ rust_test {
     ],
     require_root: true,
 }
+
+rust_test {
+    name: "oem_update_state_test",
+    team: "trendy_team_automotive",
+    srcs: ["oem_update_state_test.rs"],
+    defaults: [
+        "sdv@rust_defaults",
+    ],
+    rustlibs: [
+        "libsdv_oem_updater_impl",
+    ],
+    require_root: true,
+}
