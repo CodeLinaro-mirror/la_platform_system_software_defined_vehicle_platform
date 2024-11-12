@@ -20,6 +20,7 @@ enum Commands {
     Commit,
     GetCurrentSlot,
     GetActiveSlot,
+    GetCurrentState,
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -42,6 +43,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         Commands::GetActiveSlot => {
             let slot = oem_updater.get_active_slot()?;
             println!("Active slot: {:?}", slot);
+            Ok(())
+        }
+        Commands::GetCurrentState => {
+            let current_state = oem_updater.get_current_state()?;
+            println!("Current update state: {:?}", current_state);
             Ok(())
         }
     }

@@ -36,6 +36,13 @@ pub enum OemUpdaterError {
         slot_name: String,
     },
 
+    /// Invalid Update State
+    #[error("Invalid update state: {update_state} ")]
+    InvalidUpdateStateError {
+        /// Invalid update state
+        update_state: String,
+    },
+
     /// Error while reading a system property
     #[error("Failed to read system property '{property_name}': {source}")]
     PropertyReadError {

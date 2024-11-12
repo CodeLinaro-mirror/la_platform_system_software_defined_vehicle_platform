@@ -3,6 +3,7 @@
 //! Defines the oem updater interface.
 
 use once_cell::sync::OnceCell;
+use sdv_oem_updater_impl::oem_update_state::UpdateState;
 use sdv_oem_updater_impl::oem_updater_error::OemUpdaterError;
 use sdv_oem_updater_impl::{OemUpdaterImpl, Slot};
 use std::path::PathBuf;
@@ -48,5 +49,10 @@ impl OemUpdater {
     /// Return the current /oem partition slot.
     pub fn get_current_slot(&self) -> Result<Slot, OemUpdaterError> {
         self.oem_updater_impl.get_current_slot()
+    }
+
+    /// Return the current update status.
+    pub fn get_current_state(&self) -> Result<UpdateState, OemUpdaterError> {
+        self.oem_updater_impl.get_current_state()
     }
 }
