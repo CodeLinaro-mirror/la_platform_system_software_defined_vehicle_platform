@@ -32,6 +32,7 @@ cc_test {
     ],
     test_suites: [
         "automotive-sdv-tests",
+        "general-tests",
     ],
     test_options: {
         unit_test: true,
@@ -54,6 +55,7 @@ cc_test {
     ],
     test_suites: [
         "automotive-sdv-tests",
+        "general-tests",
     ],
     test_options: {
         unit_test: true,

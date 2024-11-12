@@ -39,6 +39,7 @@ rust_test {
     defaults: ["sdv_screencap@rust_defaults"],
     test_suites: [
         "automotive-sdv-tests",
+        "general-tests",
     ],
     test_options: {
         unit_test: true,
