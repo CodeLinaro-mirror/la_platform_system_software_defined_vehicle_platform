@@ -33,12 +33,16 @@ impl OemUpdaterImpl {
     pub fn new(
         system_properties: Option<Box<dyn SystemProperties>>,
         mounter: Option<Box<dyn LibcMounter>>,
-    ) -> Self {
-        Self {
+    ) -> Result<Self, OemUpdaterError> {
+        // Ensure that the current update status is initialized correctly. Otherwise, notify the caller that the OemUpdaterImpl failed to initialize.
+        let update_status = UpdateStatus::new(None)
+            .map_err(|e| OemUpdaterError::InitializationError(Box::new(e)))?;
+
+        Ok(Self {
             system_properties: system_properties.unwrap_or_else(|| Box::new(OemSystemProperties)),
             mounter: mounter.unwrap_or_else(|| Box::new(LibcMounterImpl)),
-            update_status: UpdateStatus::new(None).into(),
-        }
+            update_status: update_status.into(),
+        })
     }
 
     /// Prepare for an oem partition update.

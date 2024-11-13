@@ -81,4 +81,8 @@ pub enum OemUpdaterError {
         #[source]
         source: Box<dyn Error>,
     },
+
+    /// Error while attempting to initialize the OemUpdater
+    #[error("Failed to initialize OemUpdater")]
+    InitializationError(#[from] Box<OemUpdaterError>),
 }

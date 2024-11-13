@@ -57,6 +57,7 @@ mod tests {
             .is_ok());
 
         OemUpdaterImpl::new(Some(fake_system_properties.clone()), Some(Box::new(mock_mounter)))
+            .unwrap()
     }
 
     #[test]
@@ -78,7 +79,8 @@ mod tests {
             .write(SLOT_B_DEVICE_PROPERTY, SLOT_B_BLOCK_DEVICE_PATH)
             .is_ok());
         let oem_updater_impl =
-            OemUpdaterImpl::new(Some(fake_system_properties.clone()), Some(Box::new(mock_mounter)));
+            OemUpdaterImpl::new(Some(fake_system_properties.clone()), Some(Box::new(mock_mounter)))
+                .unwrap();
 
         let writable_path = oem_updater_impl.prepare();
 
@@ -104,7 +106,8 @@ mod tests {
             .write(SLOT_B_DEVICE_PROPERTY, SLOT_B_BLOCK_DEVICE_PATH)
             .is_ok());
         let oem_updater_impl =
-            OemUpdaterImpl::new(Some(fake_system_properties.clone()), Some(Box::new(mock_mounter)));
+            OemUpdaterImpl::new(Some(fake_system_properties.clone()), Some(Box::new(mock_mounter)))
+                .unwrap();
 
         assert!(oem_updater_impl.prepare().is_ok());
         assert!(oem_updater_impl.activate().is_ok());
@@ -118,7 +121,7 @@ mod tests {
     fn test_activate_failure() {
         let fake_system_properties = Box::new(FakeSystemProperties::new());
         assert!(fake_system_properties.write(CURRENT_OEM_SLOT_PROPERTY, EMPTY_SLOT).is_ok());
-        let oem_updater_impl = OemUpdaterImpl::new(Some(fake_system_properties), None);
+        let oem_updater_impl = OemUpdaterImpl::new(Some(fake_system_properties), None).unwrap();
 
         assert!(oem_updater_impl.activate().is_err());
     }
@@ -127,7 +130,7 @@ mod tests {
     fn test_get_active_slot_success() {
         let fake_system_properties = Box::new(FakeSystemProperties::new());
         assert!(fake_system_properties.write(ACTIVE_OEM_SLOT_PROPERTY, SLOT_A).is_ok());
-        let oem_updater_impl = OemUpdaterImpl::new(Some(fake_system_properties), None);
+        let oem_updater_impl = OemUpdaterImpl::new(Some(fake_system_properties), None).unwrap();
 
         let active_slot = oem_updater_impl.get_active_slot();
 
@@ -138,7 +141,7 @@ mod tests {
     fn test_get_active_slot_not_set() {
         let fake_system_properties = Box::new(FakeSystemProperties::new());
         assert!(fake_system_properties.write(ACTIVE_OEM_SLOT_PROPERTY, EMPTY_SLOT).is_ok());
-        let oem_updater_impl = OemUpdaterImpl::new(Some(fake_system_properties), None);
+        let oem_updater_impl = OemUpdaterImpl::new(Some(fake_system_properties), None).unwrap();
 
         assert!(oem_updater_impl.activate().is_err());
     }
@@ -147,7 +150,7 @@ mod tests {
     fn test_get_current_slot_success() {
         let fake_system_properties = Box::new(FakeSystemProperties::new());
         assert!(fake_system_properties.write(CURRENT_OEM_SLOT_PROPERTY, SLOT_A).is_ok());
-        let oem_updater_impl = OemUpdaterImpl::new(Some(fake_system_properties), None);
+        let oem_updater_impl = OemUpdaterImpl::new(Some(fake_system_properties), None).unwrap();
 
         let current_slot = oem_updater_impl.get_current_slot();
 
@@ -158,7 +161,7 @@ mod tests {
     fn test_get_current_slot_not_set() {
         let fake_system_properties = Box::new(FakeSystemProperties::new());
         assert!(fake_system_properties.write(CURRENT_OEM_SLOT_PROPERTY, EMPTY_SLOT).is_ok());
-        let oem_updater_impl = OemUpdaterImpl::new(Some(fake_system_properties), None);
+        let oem_updater_impl = OemUpdaterImpl::new(Some(fake_system_properties), None).unwrap();
 
         assert!(oem_updater_impl.get_current_slot().is_err());
     }

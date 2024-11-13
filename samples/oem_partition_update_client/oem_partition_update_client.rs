@@ -24,7 +24,7 @@ enum Commands {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let oem_updater = OemUpdater::get_instance();
+    let oem_updater = OemUpdater::get_instance()?;
     let client = OemPartitionUpdateClient::parse();
     match client.command {
         Commands::Prepare => {

@@ -5,7 +5,7 @@
 use crate::oem_updater_error::OemUpdaterError;
 use crate::{OemSystemProperties, SystemProperties};
 
-use log::{error, info, warn};
+use log::info;
 use std::convert::{From, TryFrom};
 use std::fs;
 
@@ -104,51 +104,41 @@ pub struct UpdateStatus {
 
 impl UpdateStatus {
     /// UpdateStatus constructor
-    pub fn new(system_properties: Option<Box<dyn SystemProperties>>) -> Self {
+    pub fn new(
+        system_properties: Option<Box<dyn SystemProperties>>,
+    ) -> Result<Self, OemUpdaterError> {
         let mut update_status = UpdateStatus {
             system_properties: system_properties.unwrap_or_else(|| Box::new(OemSystemProperties)),
         };
 
         match update_status.get_current_state() {
             Err(OemUpdaterError::PropertyNotDefined { property_name }) => {
-                warn!(
-                    "Failed to read the initial current state since property '{}' is not defined",
-                    property_name
+                info!(
+                    "Failed to read the initial current state since property '{:?}' is not defined. Setting {:?} to READY",
+                    property_name, OEM_UPDATE_STATE_PROPERTY
                 );
-                if let Err(e) = update_status
+                update_status
                     .system_properties
-                    .write(OEM_UPDATE_STATE_PROPERTY, UpdateState::Ready.into())
-                {
-                    error!("Failed to set initial current state to Ready: {:?}", e);
-                }
+                    .write(OEM_UPDATE_STATE_PROPERTY, UpdateState::Ready.into())?;
             }
-            Err(e) => error!("Failed to read the initial current state: {:?}", e),
+            Err(e) => return Err(e),
             Ok(state) => {
-                if let Ok(did_reboot) = update_status.did_system_reboot() {
-                    if did_reboot && state == UpdateState::ActivePreReboot {
-                        if let Err(e) = update_status.update(UpdateState::ActivePostReboot) {
-                            error!("Failed to update state to ActivePostReboot: {:?}", e);
-                        }
-                    }
+                if update_status.did_system_reboot()? && state == UpdateState::ActivePreReboot {
+                    update_status.update(UpdateState::ActivePostReboot)?;
                 }
             }
         };
 
-        update_status
+        Ok(update_status)
     }
 
     /// UpdateStatus constructor with initial state
-    pub fn new_with_state(initial_state: UpdateState) -> Self {
+    pub fn new_with_state(initial_state: UpdateState) -> Result<Self, OemUpdaterError> {
         let update_status = UpdateStatus { system_properties: Box::new(OemSystemProperties) };
 
-        if let Err(e) = update_status
-            .system_properties
-            .write(OEM_UPDATE_STATE_PROPERTY, initial_state.clone().into())
-        {
-            error!("Failed to set initial current state to {:?} : {:?}", initial_state, e);
-        }
+        update_status.system_properties.write(OEM_UPDATE_STATE_PROPERTY, initial_state.into())?;
 
-        update_status
+        Ok(update_status)
     }
 
     /// Updates the current update state.

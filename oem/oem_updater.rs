@@ -17,8 +17,10 @@ pub struct OemUpdater {
 
 impl OemUpdater {
     /// OemUpdater constructor
-    pub fn get_instance() -> &'static Self {
-        INSTANCE.get_or_init(|| OemUpdater { oem_updater_impl: OemUpdaterImpl::new(None, None) })
+    pub fn get_instance() -> Result<&'static Self, OemUpdaterError> {
+        INSTANCE.get_or_try_init(|| {
+            OemUpdaterImpl::new(None, None).map(|oem_updater_impl| OemUpdater { oem_updater_impl })
+        })
     }
 
     /// Prepare for an /oem partition update.
