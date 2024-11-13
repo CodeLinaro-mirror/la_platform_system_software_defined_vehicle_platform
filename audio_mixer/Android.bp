@@ -1,0 +1,23 @@
+// Copyright 2024 Google LLC
+
+rust_defaults {
+    name: "sdv_audio_mixer@rust_defaults",
+    srcs: ["src/main.rs"],
+}
+
+rust_binary {
+    name: "sdv_audio_mixer",
+    defaults: ["sdv_audio_mixer@rust_defaults"],
+}
+
+rust_test {
+    name: "sdv_audio_mixer_test",
+    team: "trendy_team_automotive",
+    defaults: ["sdv_audio_mixer@rust_defaults"],
+    test_options: {
+        unit_test: true,
+    },
+    test_suites: [
+        "automotive-sdv-tests",
+    ],
+}
