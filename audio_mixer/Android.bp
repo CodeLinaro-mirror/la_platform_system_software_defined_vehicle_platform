@@ -1,8 +1,21 @@
 // Copyright 2024 Google LLC
 
+rust_bindgen {
+    name: "libtinyalsa_bindgen",
+    crate_name: "tinyalsa_bindgen",
+    source_stem: "bindings",
+    wrapper_src: "tinyalsa_wrapper.h",
+    shared_libs: [
+        "libtinyalsav2",
+    ],
+}
+
 rust_defaults {
     name: "sdv_audio_mixer@rust_defaults",
     srcs: ["src/main.rs"],
+    rustlibs: [
+        "libbitflags",
+    ],
 }
 
 rust_binary {
