@@ -83,10 +83,7 @@ impl OemUpdaterImpl {
                 return Err(err);
             }
         }?;
-
         update_status.update(UpdateState::ActivePreReboot)?;
-        // TODO: Implement detecting a reboot to set the Update State to ActivePostReboot.
-        update_status.update(UpdateState::ActivePostReboot)?;
 
         Ok(())
     }

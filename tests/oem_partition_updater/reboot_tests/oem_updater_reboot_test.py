@@ -16,32 +16,43 @@ class SdvOemUpdaterRebootTest(base_test.BaseTestClass):
         self.device = self.register_controller(android_device)[0]
         self.UPDATE_CLIENT_PATH = "/product/bin/sdv_oem_partition_update_client"
 
+    def get_current_state(self):
+        return self.device.adb.shell(self.UPDATE_CLIENT_PATH + " get-current-state").decode('utf-8').strip()
 
-    def test_prepare_update_and_reboot(self):
+    def test_full_update(self):
         self.device.adb.root()
-        current_state = self.device.adb.shell(self.UPDATE_CLIENT_PATH + " get-current-state").decode('utf-8').strip()
-        asserts.assert_in("Ready", current_state)
-
-        self.device.handle_reboot()
-        current_state = self.device.adb.shell(self.UPDATE_CLIENT_PATH + " get-current-state").decode('utf-8').strip()
-        asserts.assert_in("Ready", current_state)
+        asserts.assert_in("Ready", self.get_current_state())
 
         self.device.adb.shell(self.UPDATE_CLIENT_PATH + " prepare")
-        current_state = self.device.adb.shell(self.UPDATE_CLIENT_PATH + " get-current-state").decode('utf-8').strip()
-        asserts.assert_in("Prepare", current_state)
-
-        self.device.handle_reboot()
-        current_state = self.device.adb.shell(self.UPDATE_CLIENT_PATH + " get-current-state").decode('utf-8').strip()
-        asserts.assert_in("Prepare", current_state)
+        asserts.assert_in("Prepare", self.get_current_state())
 
         self.device.adb.shell(self.UPDATE_CLIENT_PATH + " activate")
-        self.device.handle_reboot()
-        current_state = self.device.adb.shell(self.UPDATE_CLIENT_PATH + " get-current-state").decode('utf-8').strip()
-        asserts.assert_in("ActivePostReboot", current_state)
+        self.device.reboot()
+        asserts.assert_in("ActivePostReboot", self.get_current_state())
 
         self.device.adb.shell(self.UPDATE_CLIENT_PATH + " commit")
-        current_state = self.device.adb.shell(self.UPDATE_CLIENT_PATH + " get-current-state").decode('utf-8').strip()
-        asserts.assert_in("Ready", current_state)
+        asserts.assert_in("Ready", self.get_current_state())
+    
+    def test_prepare_update_and_reboot(self):
+        self.device.adb.root()
+        asserts.assert_in("Ready", self.get_current_state())
+
+        self.device.reboot()
+        asserts.assert_in("Ready", self.get_current_state())
+
+        self.device.adb.shell(self.UPDATE_CLIENT_PATH + " prepare")
+        asserts.assert_in("Prepare", self.get_current_state())
+
+        self.device.reboot()
+        asserts.assert_in("Prepare", self.get_current_state())
+
+        self.device.adb.shell(self.UPDATE_CLIENT_PATH + " activate")
+        asserts.assert_in("ActivePreReboot", self.get_current_state())
+        self.device.reboot()
+        asserts.assert_in("ActivePostReboot", self.get_current_state())
+
+        self.device.adb.shell(self.UPDATE_CLIENT_PATH + " commit")
+        asserts.assert_in("Ready", self.get_current_state())
 
 
 if __name__ == '__main__':
