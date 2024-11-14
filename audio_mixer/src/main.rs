@@ -4,6 +4,9 @@
 //! combines them and writes the result out to another PCM device.
 
 use anyhow::{Context, Result};
+use clap::Parser;
+use log::{error, info};
+use std::path::PathBuf;
 use std::time::Duration;
 
 mod ring_buffer;
@@ -84,23 +87,24 @@ struct Mixer {
 }
 
 impl Mixer {
-    /// Create a new Mixer that pulls audio from [inputs]. The PCMs are initialized using [config],
-    /// and the intermediate buffer for storing mixed audio will be large enough to hold
-    /// [buffer_duration] worth of audio.
-    pub fn new(inputs: &[&str], buffer_duration: Duration, config: PcmConfig) -> Result<Self> {
-        let ring_buffer_size = config.buffer_size_for_duration(buffer_duration);
-
+    /// Create a new Mixer that pulls audio from [inputs]. The PCMs are initialized using their
+    /// respective configs, and the intermediate buffer for storing mixed audio will be large
+    /// enough to hold [buffer_duration] worth of audio.
+    pub fn new(inputs: &[PcmDevice], buffer_duration: Duration) -> Result<Self> {
         let inputs = inputs
             .iter()
-            .map(|name| -> Result<MixerInput> {
-                let pcm = Pcm::open_by_name(name, PcmFlags::In, config)?;
+            .map(|dev| -> Result<MixerInput> {
+                let config: PcmConfig = dev.to_pcm_config();
+                let ring_buffer_size = config.buffer_size_for_duration(buffer_duration);
                 let buffer = RingBuffer::with_capacity(ring_buffer_size);
+                let pcm = Pcm::open_by_name(&dev.name, PcmFlags::In, config)?;
                 Ok(MixerInput { pcm, buffer })
             })
             .collect::<std::result::Result<Vec<_>, _>>()
             .context("failed to open input PCMs")?;
 
-        let tmp_buffer = vec![Frame::zero(); ring_buffer_size / std::mem::size_of::<Frame>()];
+        let max_buffer_size = inputs.iter().map(|input| input.buffer.capacity()).max().unwrap_or(0);
+        let tmp_buffer = vec![Frame::zero(); max_buffer_size / std::mem::size_of::<Frame>()];
 
         Ok(Self { inputs, tmp_buffer })
     }
@@ -158,23 +162,95 @@ impl Mixer {
     }
 }
 
-fn main() -> Result<()> {
-    let input_devices = &["hw:1,1", "hw:2,1", "hw:3,1", "hw:4,1", "hw:5,1", "hw:6,1"];
-    let output_device = "hw:0,0";
-    let buffer_duration = Duration::from_millis(40);
-    let rate = FrameCount::from(44100);
+#[derive(serde::Deserialize, Clone)]
+struct PcmDevice {
+    name: String,
+    rate: Option<u32>,
+    channels: Option<u32>,
+}
 
-    let config = PcmConfig::default().with_rate(rate);
-    let mut mixer =
-        Mixer::new(input_devices, buffer_duration, config).context("failed to create mixer")?;
-    let mut output_pcm = Pcm::open_by_name(output_device, PcmFlags::Out, config)
+impl Default for PcmDevice {
+    fn default() -> Self {
+        Self { name: "hw:0,0".to_owned(), rate: None, channels: None }
+    }
+}
+
+impl PcmDevice {
+    fn to_pcm_config(&self) -> tinyalsa::PcmConfig {
+        let mut config = tinyalsa::PcmConfig::default();
+        if let Some(rate) = self.rate {
+            config = config.with_rate(FrameCount::from(rate));
+        }
+        if let Some(channels) = self.channels {
+            config = config.with_channels(channels);
+        }
+        config
+    }
+}
+
+#[derive(serde::Deserialize)]
+struct Config {
+    inputs: Vec<PcmDevice>,
+    output: PcmDevice,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            inputs: ["hw:1,0", "hw:1,1", "hw:2,0", "hw:2,1", "hw:3,0", "hw:3,1"]
+                .into_iter()
+                .map(|name| PcmDevice { name: name.to_owned(), ..Default::default() })
+                .collect(),
+            output: PcmDevice { name: "hw:0,0".to_owned(), ..Default::default() },
+        }
+    }
+}
+
+#[derive(clap::Parser)]
+struct Args {
+    #[arg(
+        long,
+        short = 'c',
+        help = "Config file path. Can also be set with ro.boot.sdv.audio_mixer_config property",
+        default_value = "/system_ext/etc/sdv_audio_mixer.conf"
+    )]
+    config: PathBuf,
+}
+
+fn get_config() -> Result<Config> {
+    let args = Args::try_parse()?;
+    let config_path =
+        if let Some(path) = rustutils::system_properties::read("ro.boot.sdv.audio_mixer_config")? {
+            PathBuf::from(path)
+        } else {
+            args.config
+        };
+
+    info!("loading audio mixer config from path: {}", config_path.display());
+    match std::fs::read_to_string(&config_path) {
+        Ok(config) => Ok(serde_json::from_str(&config)?),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            error!("audio mixer config file not found: {}, using defaults", config_path.display());
+            Ok(Config::default())
+        }
+        Err(other_error) => Err(other_error.into()),
+    }
+}
+
+fn main() -> Result<()> {
+    let Config { inputs, output } = get_config()?;
+    let buffer_duration = Duration::from_millis(40);
+
+    let mut mixer = Mixer::new(&inputs, buffer_duration).context("failed to create mixer")?;
+    let output_config: PcmConfig = output.to_pcm_config();
+    let mut output_pcm = Pcm::open_by_name(&output.name, PcmFlags::Out, output_config)
         .context("failed to open output PCM")?;
     let mut output_buffer =
-        RingBuffer::with_capacity(config.buffer_size_for_duration(buffer_duration));
+        RingBuffer::with_capacity(output_config.buffer_size_for_duration(buffer_duration));
 
     // make sure to only write in increments of a full period, otherwise we get audible pops
     let period_size_bytes =
-        usize::try_from(output_pcm.frames_to_bytes(config.period_size())).unwrap();
+        usize::try_from(output_pcm.frames_to_bytes(output_config.period_size())).unwrap();
 
     loop {
         mixer.poll_inputs()?;

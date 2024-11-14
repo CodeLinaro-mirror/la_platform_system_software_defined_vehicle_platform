@@ -39,6 +39,11 @@ impl Default for PcmConfig {
 impl PcmConfig {
     // A subset of accessors that's actually in use.
 
+    /// Return a copy of the config with [channels] updated.
+    pub fn with_channels(self, channels: u32) -> Self {
+        Self(tinyalsa_bindgen::pcm_config { channels, ..self.0 })
+    }
+
     /// Return a copy of the config with [rate] updated.
     pub fn with_rate(self, rate: FrameCount) -> Self {
         Self(tinyalsa_bindgen::pcm_config { rate: rate.0, ..self.0 })
