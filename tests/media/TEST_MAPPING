@@ -13,9 +13,10 @@
   ],
   "sdv_media_tests_postsubmit": [
     // Empty test suites get auto-suspended on go/atp. When adding the first
-    // test here:
-    // 1. Activate this test on go/atp
-    // 2. Remove this comment
+    // real test here, remove sdv_test_stub.
+    {
+      "name": "sdv_test_stub"
+    }
   ],
   "sdv_media_integration_tests_presubmit": [
     {
