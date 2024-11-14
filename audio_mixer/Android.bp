@@ -25,6 +25,8 @@ rust_defaults {
 rust_binary {
     name: "sdv_audio_mixer",
     defaults: ["sdv_audio_mixer@rust_defaults"],
+    system_ext_specific: true,
+    init_rc: ["sdv_audio_mixer.rc"],
 }
 
 rust_test {

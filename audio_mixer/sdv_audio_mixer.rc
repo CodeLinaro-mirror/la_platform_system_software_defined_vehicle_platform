@@ -1,0 +1,10 @@
+# Copyright 2024 Google LLC
+
+service sdv_audio_mixer /system_ext/bin/sdv_audio_mixer
+    class core
+    disabled
+    user system
+    group system
+
+on property:dev.bootcomplete=1
+    start sdv_audio_mixer
