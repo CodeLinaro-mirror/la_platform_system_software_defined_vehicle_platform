@@ -158,16 +158,13 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libconcal_api.*$",
     ],
     "diagnostics/middleware_extension/**/*": [
-      r"^libsdv_middleware_extension_diagnostics.*$",
       r"^libsdv_mw_rs_diag.*$",
     ],
     "diagnostics/README.md": [],
     "diagnostics/serde/**/*": [
-      r"^libsdv_uds_serde.*$",
       r"^libsdv_v1_uds_serde.*$",
     ],
     "diagnostics/vsidl/**/*": [
-      r"^libdiagnostics_api.*$",
       r"^libdiagnostics_v1_api.*$",
       r"libcom_sdv_google_diagnostics_authentication_authentication_service_rpc_rs.*$",
       r"libcom_sdv_google_diagnostics_data_item_data_item_service_rpc_rs.*$",
