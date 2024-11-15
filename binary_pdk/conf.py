@@ -144,9 +144,16 @@ class ModuleFiles:
 # The soong modules listed here are ignored as they are understood as built
 # from sources. The regexes in the list of ignored modules are consumed by
 # `is_ignored`.
+
+# A helpful command to update the list is (assuming properly formatted Android.bp files):
+# egrep -oh '^\s*name: "(.*)"' **/Android.bp | cut -f 6 -d " " | sed 's/\./\\\./g' | sed 's/"\(.*\)"/"\^\1\.\*\$",/'
 ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
   "automotive_services": {
     "concal/README.md": [],
+    "concal/stable/catalog/*": [
+      "^libconcal_api_stable.*$",
+      "^libconcal_protos_stable.*$",
+    ],
     "concal/vsidl/**/*": [
       r"^libconcal_api.*$",
     ],
@@ -220,6 +227,16 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     ],
   },
   "core_services": {
+    "health_monitor/catalog/*": [
+      "^libhealth_api.*$",
+      "^libhealth_protos.*$",
+      "^libhealth_vsidl.*$",
+      "^libhealth_vsidl_with_bp_file.*$",
+      "^generate_hm_topic_mappings.*$",
+      "^libhealthmonitor_messages_catalog-vsidl-config\.binpb.*$",
+      "^libhealthmonitor_messages_catalog-config\.binpb.*$",
+    ],
+
     # RPC agent interfaces
     "rpc_agent/aidl/**/*": [
       r"^google\.sdv\.rpc-aidl.*$",
