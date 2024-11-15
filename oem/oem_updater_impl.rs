@@ -18,7 +18,8 @@ use std::sync::Mutex;
 
 const OEM_UPDATE_PATH: &str = "/oem_updates";
 const ACTIVE_OEM_SLOT_PROPERTY: &str = "persist.sdv.active_oem_slot";
-const CURRENT_OEM_SLOT_PROPERTY: &str = "ro.boot.sdv.current_oem_slot";
+// TODO(b/379199763): Determine if this can be a ro.boot property instead.
+const CURRENT_OEM_SLOT_PROPERTY: &str = "persist.sdv.current_oem_slot";
 
 /// Oem Updater Implementation
 pub struct OemUpdaterImpl {
@@ -36,8 +37,7 @@ impl OemUpdaterImpl {
         Self {
             system_properties: system_properties.unwrap_or_else(|| Box::new(OemSystemProperties)),
             mounter: mounter.unwrap_or_else(|| Box::new(LibcMounterImpl)),
-            // TODO: Load the UpdateState from disk after reboot.
-            update_status: UpdateStatus::new(UpdateState::Ready).into(),
+            update_status: UpdateStatus::new(None).into(),
         }
     }
 
@@ -80,9 +80,15 @@ impl OemUpdaterImpl {
                 .write(ACTIVE_OEM_SLOT_PROPERTY, &current_slot.get_other_slot().to_string()),
             Err(err) => {
                 error!("Error getting current slot: {}", err);
-                Err(err)
+                return Err(err);
             }
-        }
+        }?;
+
+        update_status.update(UpdateState::ActivePreReboot)?;
+        // TODO: Implement detecting a reboot to set the Update State to ActivePostReboot.
+        update_status.update(UpdateState::ActivePostReboot)?;
+
+        Ok(())
     }
 
     /// Commit an oem partition update after verification.
@@ -90,7 +96,9 @@ impl OemUpdaterImpl {
         let mut update_status = self.update_status.lock().unwrap();
         update_status.update(UpdateState::Commit)?;
 
-        // TODO: implement commit functionality
+        // TODO: implement commit functionality.
+        let active_slot = self.get_active_slot()?;
+        self.system_properties.write(CURRENT_OEM_SLOT_PROPERTY, active_slot.as_str())?;
         update_status.update(UpdateState::Ready)?;
 
         Ok(())
@@ -126,6 +134,12 @@ impl OemUpdaterImpl {
             .system_properties
             .read(&format!("persist.sdv.oem_slot_{}_device", slot.as_str()))?;
         Ok(slot)
+    }
+
+    /// Return the current update state.
+    pub fn get_current_state(&self) -> Result<UpdateState, OemUpdaterError> {
+        let update_status = self.update_status.lock().unwrap();
+        update_status.get_current_state()
     }
 }
 
@@ -176,7 +190,7 @@ pub trait SystemProperties: Send + Sync {
     fn write(&self, property_name: &str, value: &str) -> Result<(), OemUpdaterError>;
 }
 
-struct OemSystemProperties;
+pub(crate) struct OemSystemProperties;
 
 impl SystemProperties for OemSystemProperties {
     fn read(&self, property_name: &str) -> Result<String, OemUpdaterError> {
