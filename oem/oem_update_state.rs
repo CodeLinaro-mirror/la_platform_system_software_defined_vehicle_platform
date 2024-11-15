@@ -5,10 +5,13 @@
 use crate::oem_updater_error::OemUpdaterError;
 use crate::{OemSystemProperties, SystemProperties};
 
-use log::{error, warn};
+use log::{error, info, warn};
 use std::convert::{From, TryFrom};
+use std::fs;
 
 const OEM_UPDATE_STATE_PROPERTY: &str = "persist.sdv.oem_update_state";
+const OEM_OLD_BOOT_ID_PROPERTY: &str = "persist.sdv.oem_old_boot_id";
+const PROC_FS_BOOT_ID_PATH: &str = "/proc/sys/kernel/random/boot_id";
 
 /// TODO(b/378423974): Remove once all variants are used.
 #[allow(dead_code)]
@@ -102,7 +105,7 @@ pub struct UpdateStatus {
 impl UpdateStatus {
     /// UpdateStatus constructor
     pub fn new(system_properties: Option<Box<dyn SystemProperties>>) -> Self {
-        let update_status = UpdateStatus {
+        let mut update_status = UpdateStatus {
             system_properties: system_properties.unwrap_or_else(|| Box::new(OemSystemProperties)),
         };
 
@@ -120,7 +123,15 @@ impl UpdateStatus {
                 }
             }
             Err(e) => error!("Failed to read the initial current state: {:?}", e),
-            _ => (),
+            Ok(state) => {
+                if let Ok(did_reboot) = update_status.did_system_reboot() {
+                    if did_reboot && state == UpdateState::ActivePreReboot {
+                        if let Err(e) = update_status.update(UpdateState::ActivePostReboot) {
+                            error!("Failed to update state to ActivePostReboot: {:?}", e);
+                        }
+                    }
+                }
+            }
         };
 
         update_status
@@ -153,5 +164,35 @@ impl UpdateStatus {
     pub fn get_current_state(&self) -> Result<UpdateState, OemUpdaterError> {
         let oem_update_state_property = self.system_properties.read(OEM_UPDATE_STATE_PROPERTY)?;
         UpdateState::try_from(oem_update_state_property.as_str())
+    }
+
+    fn did_system_reboot(&self) -> Result<bool, OemUpdaterError> {
+        let boot_id = fs::read_to_string(PROC_FS_BOOT_ID_PATH).map_err(|e| {
+            OemUpdaterError::FileReadError {
+                path_name: PROC_FS_BOOT_ID_PATH.to_string(),
+                source: Box::new(e),
+            }
+        })?;
+
+        let old_boot_id = match self.system_properties.read(OEM_OLD_BOOT_ID_PROPERTY) {
+            Ok(value) => value,
+            Err(OemUpdaterError::PropertyNotDefined { property_name: _ }) => {
+                info!(
+                    "The old boot id is not set, setting {:?} to {:?}",
+                    OEM_OLD_BOOT_ID_PROPERTY, boot_id
+                );
+                self.system_properties.write(OEM_OLD_BOOT_ID_PROPERTY, boot_id.as_str())?;
+                return Ok(true);
+            }
+            Err(e) => return Err(e),
+        };
+
+        if boot_id != old_boot_id {
+            info!("Setting old boot id to current boot id: {:?}", boot_id);
+            self.system_properties.write(OEM_OLD_BOOT_ID_PROPERTY, boot_id.as_str())?;
+            Ok(true)
+        } else {
+            Ok(false)
+        }
     }
 }

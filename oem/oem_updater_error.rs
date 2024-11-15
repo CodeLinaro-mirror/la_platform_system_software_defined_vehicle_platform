@@ -71,4 +71,14 @@ pub enum OemUpdaterError {
         /// Proerty name
         property_name: String,
     },
+
+    /// Error while reading from a file
+    #[error("Failed to read from path '{path_name}': {source}")]
+    FileReadError {
+        /// File path name
+        path_name: String,
+        /// Source error
+        #[source]
+        source: Box<dyn Error>,
+    },
 }
