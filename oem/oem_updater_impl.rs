@@ -12,6 +12,7 @@ use log::error;
 use mockall::automock;
 use nix::mount::{mount, MsFlags};
 use rustutils::system_properties;
+use std::convert::{Into, TryFrom};
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -120,14 +121,14 @@ impl OemUpdaterImpl {
     pub fn get_active_slot(&self) -> Result<Slot, OemUpdaterError> {
         let slot = self.system_properties.read(ACTIVE_OEM_SLOT_PROPERTY)?;
 
-        Slot::from_str(&slot)
+        Slot::try_from(slot.as_str())
     }
 
     /// Return the current oem partition slot.
     pub fn get_current_slot(&self) -> Result<Slot, OemUpdaterError> {
         let slot = self.system_properties.read(CURRENT_OEM_SLOT_PROPERTY)?;
 
-        Slot::from_str(&slot)
+        Slot::try_from(slot.as_str())
     }
 
     fn get_block_device_path(&self, slot: Slot) -> Result<String, OemUpdaterError> {
@@ -159,15 +160,19 @@ impl fmt::Display for Slot {
     }
 }
 
-impl Slot {
-    fn from_str(slot_name: &str) -> Result<Slot, OemUpdaterError> {
+impl TryFrom<&str> for Slot {
+    type Error = OemUpdaterError;
+
+    fn try_from(slot_name: &str) -> Result<Self, Self::Error> {
         match slot_name {
             "a" => Ok(Slot::A),
             "b" => Ok(Slot::B),
-            &_ => Err(OemUpdaterError::InvalidSlotError { slot_name: slot_name.to_string() }),
+            _ => Err(OemUpdaterError::InvalidSlotError { slot_name: slot_name.to_string() }),
         }
     }
+}
 
+impl Slot {
     fn get_other_slot(&self) -> Slot {
         match self {
             Slot::A => Slot::B,
