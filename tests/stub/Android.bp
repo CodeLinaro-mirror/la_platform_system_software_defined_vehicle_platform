@@ -1,0 +1,8 @@
+// Copyright 2024 Google LLC
+
+// A test that always succeeds. Used as a stub in TEST_MAPPING suites to
+// prevent empty test suites from getting auto-suspended.
+sh_test {
+    name: "sdv_test_stub",
+    src: "succeed.sh",
+}
