@@ -200,8 +200,7 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     "samples/user_preferences/v1/utils/**/*": [
       r"^libuser_preferences_utils_stable.*$",
     ],
-    "user_preferences/vsidl/**/*.proto": [],
-    "user_preferences/vsidl/**/Android.bp": [
+    "user_preferences/vsidl/**/*": [
       r"^libuser_preferences_api.*$",
       r"^libuser_preferences_api_stable.*$",
     ],
