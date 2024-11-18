@@ -344,6 +344,17 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     "lifecycle_management/clientlib/srcs/rust/Android.bp": [],
     "lifecycle_management/clientlib/srcs/rust/src/*": [
       r"^libsdv_lifecycle_client_rust.*$",
+    ],
+    # Health Monitor
+    "health_monitor/stable/catalog/**/*": [
+      r"^libhealth_api_stable.*$",
+      r"^libhealth_protos_stable.*$",
+    ],
+    "health_monitor/stable/generated_rs/**/*": [
+        r"^libsdv_mw_rs_com_sdv_google_health_health_monitor_service_bundle.*$",
+        r"^libcom_sdv_google_health_health_monitor_registration_service_rpc_rs.*$",
+        r"^libcom_sdv_google_health_health_monitor_service_rpc_rs.*$",
+        r"^libsdv_mw_rs_com_sdv_sample_oem_health_monitoring_vm_hm_bundle.*$",
     ]
   },
   "platform": {
