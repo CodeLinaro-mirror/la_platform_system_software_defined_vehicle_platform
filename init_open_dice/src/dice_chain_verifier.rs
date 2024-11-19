@@ -67,13 +67,13 @@ pub fn verify_sdv_dice_chain_cbor(dice_cert_chain: &[u8]) -> Result<()> {
 
     validate_android_cdi_component_version(android_cdi_configuration_descriptor)?;
     validate_android_cdi_security_version(android_cdi_configuration_descriptor)?;
-    validate_android_cdi_verified_boot_enabled(android_cdi_configuration_descriptor)?;
+    validate_android_cdi_verified_boot_state(android_cdi_configuration_descriptor)?;
     validate_android_cdi_build_fingerprint(android_cdi_configuration_descriptor)?;
     validate_android_cdi_system_ext_security_patch(android_cdi_configuration_descriptor)?;
     validate_android_cdi_product_security_patch(android_cdi_configuration_descriptor)?;
     validate_android_cdi_vendor_security_patch(android_cdi_configuration_descriptor)?;
     validate_android_cdi_boot_security_patch(android_cdi_configuration_descriptor)?;
-    validate_android_cdi_sdv_boot_mode_locked(android_cdi_configuration_descriptor)?;
+    validate_android_cdi_sdv_boot_mode(android_cdi_configuration_descriptor)?;
     Ok(())
 }
 
@@ -115,10 +115,13 @@ fn validate_android_cdi_security_version(config_desc: &dice::ConfigDesc) -> Resu
         .context("Android CDI: Invalid Security Version")
 }
 
-/// Returns whether Verified Boot Enabled in the Android CDI is valid
-fn validate_android_cdi_verified_boot_enabled(config_desc: &dice::ConfigDesc) -> Result<()> {
-    let _verified_boot_enabled =
-        get_bool_extension_value(config_desc, "-71000").context("Verified Boot Enabled")?;
+/// Returns whether Verified Boot State in the Android CDI is valid
+fn validate_android_cdi_verified_boot_state(config_desc: &dice::ConfigDesc) -> Result<()> {
+    let verified_boot_state =
+        get_text_extension_value(config_desc, "-71000").context("Verified Boot State")?;
+    if !["green", "yellow", "orange"].contains(&verified_boot_state) {
+        bail!("Invalid Verified Boot State value: {verified_boot_state}")
+    }
     Ok(())
 }
 
@@ -154,10 +157,12 @@ fn validate_android_cdi_boot_security_patch(config_desc: &dice::ConfigDesc) -> R
         .context("Android CDI: boot Security Patch Level")
 }
 
-/// Returns whether SDV Boot Mode Locked in the Android CDI is valid
-fn validate_android_cdi_sdv_boot_mode_locked(config_desc: &dice::ConfigDesc) -> Result<()> {
-    let _sdv_boot_mode_locked =
-        get_bool_extension_value(config_desc, "-71006").context("SDV Boot Mode Locked")?;
+/// Returns whether SDV Boot Mode in the Android CDI is valid
+fn validate_android_cdi_sdv_boot_mode(config_desc: &dice::ConfigDesc) -> Result<()> {
+    let sdv_boot_mode = get_text_extension_value(config_desc, "-71006").context("SDV Boot Mode")?;
+    if !["locked", "unlocked"].contains(&sdv_boot_mode) {
+        bail!("Invalid SDV Boot Mode value: {sdv_boot_mode}")
+    }
     Ok(())
 }
 
@@ -203,13 +208,6 @@ fn validate_security_patch_level_format_inner(
         bail!("Invalid security patch level value");
     }
     Ok(())
-}
-
-fn get_bool_extension_value(config_desc: &dice::ConfigDesc, extension_key: &str) -> Result<bool> {
-    const BOOL_PREFIX: &str = "Bool(";
-    const BOOL_SUFFIX: &str = ")";
-    Ok(get_and_strip_extension_value_string(config_desc, extension_key, BOOL_PREFIX, BOOL_SUFFIX)?
-        .parse::<bool>()?)
 }
 
 fn get_text_extension_value<'a>(
