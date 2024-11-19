@@ -68,6 +68,16 @@ impl PcmConfig {
         self.0.format
     }
 
+    /// How big (in bytes) is a single PCM frame with this config?
+    pub fn frame_size_bytes(&self) -> usize {
+        // Other formats are not supported.
+        assert!(self.format() == tinyalsa_bindgen::pcm_format_PCM_FORMAT_S16_LE);
+        let channels =
+            usize::try_from(self.channels()).expect("sizeof(usize) < sizeof(u32) unsupported");
+        let sample_size = std::mem::size_of::<i16>();
+        sample_size * channels
+    }
+
     /// How big (in bytes) should a buffer be to hold at least [duration] of audio with those parameters.
     pub fn buffer_size_for_duration(&self, duration: Duration) -> usize {
         // Other formats are not supported.
@@ -77,10 +87,6 @@ impl PcmConfig {
         // can fail. It will never fail on any reasonable 32-bit/64-bit platforms.
 
         let rate = usize::try_from(self.rate().0).expect("sizeof(usize) < sizeof(u32) unsupported");
-        let channels =
-            usize::try_from(self.channels()).expect("sizeof(usize) < sizeof(u32) unsupported");
-        let sample_size = std::mem::size_of::<i16>();
-        let frame_size = sample_size * channels;
         let period_size_frames =
             usize::try_from(self.period_size().0).expect("sizeof(usize) < sizeof(u32) unsupported");
 
@@ -93,7 +99,7 @@ impl PcmConfig {
         let frames_for_duration = rate * duration_micros / second_micros;
 
         let total_frames = round_up_to_multiple_of(frames_for_duration, period_size_frames);
-        total_frames * frame_size
+        total_frames * self.frame_size_bytes()
     }
 }
 
@@ -114,6 +120,12 @@ pub struct FrameCount(u32);
 impl From<u32> for FrameCount {
     fn from(val: u32) -> Self {
         Self(val)
+    }
+}
+
+impl std::fmt::Display for FrameCount {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(f, "{}", self.0)
     }
 }
 

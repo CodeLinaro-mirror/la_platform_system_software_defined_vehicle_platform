@@ -75,6 +75,7 @@ impl RingBuffer {
     ///
     /// May return less than self.len() if unread data is not stored in a consecutive chunk of
     /// memory.
+    #[cfg(test)]
     pub fn read(&mut self) -> &[u8] {
         self.read_at_most(self.avail)
     }

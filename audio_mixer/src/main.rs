@@ -17,20 +17,134 @@ use tinyalsa::{round_down_to_multiple_of, FrameCount, Pcm, PcmConfig, PcmFlags};
 
 #[derive(Clone, Copy)]
 #[repr(transparent)]
-struct Frame {
+struct MonoFrame {
+    samples: [i16; 1],
+}
+
+#[derive(Clone, Copy)]
+#[repr(transparent)]
+struct StereoFrame {
     samples: [i16; 2],
 }
 
-impl Frame {
+#[derive(Clone, Copy)]
+#[repr(transparent)]
+struct SurroundFrame {
+    samples: [i16; 6],
+}
+
+trait Frame: Sized + Clone + Copy {
+    fn zero() -> Self;
+    fn to_mono(self) -> MonoFrame;
+    fn to_stereo(self) -> StereoFrame;
+    fn to_surround(self) -> SurroundFrame;
+    fn mix_with(self, other: impl Frame) -> Self;
+}
+
+impl Frame for MonoFrame {
+    fn zero() -> Self {
+        Self { samples: [0i16; 1] }
+    }
+
+    fn to_mono(self) -> MonoFrame {
+        self
+    }
+
+    fn to_stereo(self) -> StereoFrame {
+        StereoFrame { samples: [self.samples[0]; 2] }
+    }
+
+    fn to_surround(self) -> SurroundFrame {
+        SurroundFrame { samples: [self.samples[0]; 6] }
+    }
+
+    fn mix_with(self, other: impl Frame) -> Self {
+        let other = other.to_mono();
+        Self { samples: [self.samples[0].saturating_add(other.samples[0])] }
+    }
+}
+
+impl Frame for StereoFrame {
     fn zero() -> Self {
         Self { samples: [0i16; 2] }
     }
 
-    fn mix_with(&self, other: Frame) -> Self {
+    fn to_mono(self) -> MonoFrame {
+        MonoFrame { samples: [self.samples[0].saturating_add(self.samples[1])] }
+    }
+
+    fn to_stereo(self) -> StereoFrame {
+        self
+    }
+
+    fn to_surround(self) -> SurroundFrame {
+        // Assumes frame layout:
+        // [front_left,
+        //  front_right,
+        //  center_left,
+        //  center_right,
+        //  rear_left,
+        //  rear_right]
+        let mut surround = SurroundFrame::zero();
+        surround.samples[0] = self.samples[0];
+        surround.samples[2] = self.samples[0];
+        surround.samples[4] = self.samples[0];
+        surround.samples[1] = self.samples[1];
+        surround.samples[3] = self.samples[1];
+        surround.samples[5] = self.samples[1];
+        surround
+    }
+
+    fn mix_with(self, other: impl Frame) -> Self {
+        let other = other.to_stereo();
         Self {
             samples: [
                 self.samples[0].saturating_add(other.samples[0]),
                 self.samples[1].saturating_add(other.samples[1]),
+            ],
+        }
+    }
+}
+
+impl Frame for SurroundFrame {
+    fn zero() -> Self {
+        Self { samples: [0i16; 6] }
+    }
+
+    fn to_mono(self) -> MonoFrame {
+        MonoFrame { samples: [self.samples.into_iter().fold(0, |a, b| a.saturating_add(b))] }
+    }
+
+    fn to_stereo(self) -> StereoFrame {
+        // Assumes frame layout:
+        // [front_left,
+        //  front_right,
+        //  center_left,
+        //  center_right,
+        //  rear_left,
+        //  rear_right]
+        StereoFrame {
+            samples: [
+                self.samples[0].saturating_add(self.samples[2]).saturating_add(self.samples[4]),
+                self.samples[1].saturating_add(self.samples[3]).saturating_add(self.samples[5]),
+            ],
+        }
+    }
+
+    fn to_surround(self) -> SurroundFrame {
+        self
+    }
+
+    fn mix_with(self, other: impl Frame) -> Self {
+        let other = other.to_surround();
+        Self {
+            samples: [
+                self.samples[0].saturating_add(other.samples[0]),
+                self.samples[1].saturating_add(other.samples[1]),
+                self.samples[2].saturating_add(other.samples[2]),
+                self.samples[3].saturating_add(other.samples[3]),
+                self.samples[4].saturating_add(other.samples[4]),
+                self.samples[5].saturating_add(other.samples[5]),
             ],
         }
     }
@@ -42,14 +156,14 @@ trait AsBytes {
 }
 
 trait AsFrames {
-    fn as_frames(&self) -> &[Frame];
+    fn as_frames<F: Frame>(&self) -> &[F];
 }
 
 impl AsFrames for [u8] {
-    fn as_frames(&self) -> &[Frame] {
-        let ptr = self.as_ptr() as *const Frame;
+    fn as_frames<F: Frame>(&self) -> &[F] {
+        let ptr = self.as_ptr() as *const F;
         let size = std::mem::size_of_val(self);
-        let element_size = std::mem::size_of::<Frame>();
+        let element_size = std::mem::size_of::<F>();
 
         assert!(ptr.is_aligned());
         assert!(size % element_size == 0);
@@ -62,7 +176,7 @@ impl AsFrames for [u8] {
     }
 }
 
-impl AsBytes for [Frame] {
+impl<F: Frame> AsBytes for [F] {
     fn as_bytes(&self) -> &[u8] {
         let size = std::mem::size_of_val(self);
         // SAFETY: u8 pointer is always aligned.
@@ -78,18 +192,27 @@ impl AsBytes for [Frame] {
 
 struct MixerInput {
     pcm: Pcm,
+    config: PcmConfig,
     buffer: RingBuffer,
+}
+
+impl MixerInput {
+    /// Number of frames available to read from self.buffer().
+    fn buffer_len_frames(&self) -> usize {
+        self.buffer.len() / self.config.frame_size_bytes()
+    }
 }
 
 struct Mixer {
     inputs: Vec<MixerInput>,
-    tmp_buffer: Vec<Frame>,
+    // only stereo supported as the output
+    tmp_buffer: Vec<StereoFrame>,
 }
 
 impl Mixer {
-    /// Create a new Mixer that pulls audio from [inputs]. The PCMs are initialized using their
-    /// respective configs, and the intermediate buffer for storing mixed audio will be large
-    /// enough to hold [buffer_duration] worth of audio.
+    /// Create a new Mixer that pulls audio from [inputs]. The PCMs are initialized using [config],
+    /// and the intermediate buffer for storing mixed audio will be large enough to hold
+    /// [buffer_duration] worth of audio.
     pub fn new(inputs: &[PcmDevice], buffer_duration: Duration) -> Result<Self> {
         let inputs = inputs
             .iter()
@@ -97,14 +220,21 @@ impl Mixer {
                 let config: PcmConfig = dev.to_pcm_config();
                 let ring_buffer_size = config.buffer_size_for_duration(buffer_duration);
                 let buffer = RingBuffer::with_capacity(ring_buffer_size);
+                eprintln!(
+                    "PCM {}: rate {}, channels {}",
+                    &dev.name,
+                    config.rate(),
+                    config.channels()
+                );
                 let pcm = Pcm::open_by_name(&dev.name, PcmFlags::In, config)?;
-                Ok(MixerInput { pcm, buffer })
+                Ok(MixerInput { pcm, config, buffer })
             })
             .collect::<std::result::Result<Vec<_>, _>>()
             .context("failed to open input PCMs")?;
 
         let max_buffer_size = inputs.iter().map(|input| input.buffer.capacity()).max().unwrap_or(0);
-        let tmp_buffer = vec![Frame::zero(); max_buffer_size / std::mem::size_of::<Frame>()];
+        let tmp_buffer =
+            vec![StereoFrame::zero(); max_buffer_size / std::mem::size_of::<StereoFrame>()];
 
         Ok(Self { inputs, tmp_buffer })
     }
@@ -145,24 +275,42 @@ impl Mixer {
 
     /// Mix all the inputs and return a buffer that contains the result.
     pub fn mix(&mut self) -> Result<&[u8]> {
-        let available = self.inputs.iter().map(|input| input.buffer.len()).max().unwrap();
-        let available_frames = available / std::mem::size_of::<Frame>();
+        let max_available_frames =
+            self.inputs.iter().map(MixerInput::buffer_len_frames).max().unwrap_or(0);
 
-        let scratch = &mut self.tmp_buffer[..available_frames];
-        scratch.fill(Frame::zero());
+        let scratch = &mut self.tmp_buffer[..max_available_frames];
+        scratch.fill(StereoFrame::zero());
         for input in &mut self.inputs {
-            let avail = input.buffer.read();
-            let avail = avail.as_frames();
-            for (output, input) in scratch.iter_mut().zip(avail) {
-                *output = output.mix_with(*input);
-            }
+            let avail =
+                input.buffer.read_at_most(max_available_frames * input.config.frame_size_bytes());
+            match input.config.channels() {
+                1 => {
+                    let frames = avail.as_frames::<MonoFrame>();
+                    for (output, input) in scratch.iter_mut().zip(frames) {
+                        *output = output.mix_with(input.to_stereo());
+                    }
+                }
+                2 => {
+                    let frames = avail.as_frames::<StereoFrame>();
+                    for (output, input) in scratch.iter_mut().zip(frames) {
+                        *output = output.mix_with(*input);
+                    }
+                }
+                6 => {
+                    let frames = avail.as_frames::<SurroundFrame>();
+                    for (output, input) in scratch.iter_mut().zip(frames) {
+                        *output = output.mix_with(input.to_stereo());
+                    }
+                }
+                channels => todo!("unsupported channel count: {}", channels),
+            };
         }
 
         Ok(scratch.as_bytes())
     }
 }
 
-#[derive(serde::Deserialize, Clone)]
+#[derive(serde::Deserialize, serde::Serialize, Clone)]
 struct PcmDevice {
     name: String,
     rate: Option<u32>,
@@ -188,7 +336,7 @@ impl PcmDevice {
     }
 }
 
-#[derive(serde::Deserialize)]
+#[derive(serde::Deserialize, serde::Serialize)]
 struct Config {
     inputs: Vec<PcmDevice>,
     output: PcmDevice,
@@ -215,6 +363,9 @@ struct Args {
         default_value = "/system_ext/etc/sdv_audio_mixer.conf"
     )]
     config: PathBuf,
+
+    #[arg(long, short, help = "Print the effective config to stdout", default_value = "false")]
+    print_config: bool,
 }
 
 fn get_config() -> Result<Config> {
@@ -227,14 +378,21 @@ fn get_config() -> Result<Config> {
         };
 
     info!("loading audio mixer config from path: {}", config_path.display());
-    match std::fs::read_to_string(&config_path) {
-        Ok(config) => Ok(serde_json::from_str(&config)?),
+    let config = match std::fs::read_to_string(&config_path) {
+        Ok(config) => serde_json::from_str(&config)?,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             error!("audio mixer config file not found: {}, using defaults", config_path.display());
-            Ok(Config::default())
+            Config::default()
         }
-        Err(other_error) => Err(other_error.into()),
+        Err(other_error) => return Err(other_error.into()),
+    };
+
+    if args.print_config {
+        eprintln!("Using config:");
+        eprintln!("{}", serde_json::to_string_pretty(&config)?);
     }
+
+    Ok(config)
 }
 
 fn main() -> Result<()> {
