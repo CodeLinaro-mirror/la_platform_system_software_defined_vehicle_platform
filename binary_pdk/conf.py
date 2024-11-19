@@ -320,8 +320,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_mw_rs_comms.*$",
       r"^libsdv_mw_rs_sdv_comms.*$",
       r"^libsdvmiddleware_common.*$",
-      r"^libsdvmiddleware_cpp.*$",
-      r"^libsdvmiddleware_rpc_grpc_cpp_transport.*$",
       r"^libsdvmiddleware_rpc_grpc_proto.*$",
       r"^libsdvmiddleware_rpc_grpc_transport.*$",
       r"^libsdvmiddleware_rpc.*$",
