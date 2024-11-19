@@ -15,6 +15,7 @@ rust_test {
         "libsdv_oem_updater_impl",
         "libregex",
         "libnix",
+        "libsdv_oem_partition_updater_test_utils",
     ],
     require_root: true,
 }
@@ -28,6 +29,16 @@ rust_test {
     ],
     rustlibs: [
         "libsdv_oem_updater_impl",
+        "libsdv_oem_partition_updater_test_utils",
     ],
     require_root: true,
+}
+
+rust_library {
+    name: "libsdv_oem_partition_updater_test_utils",
+    crate_name: "sdv_oem_partition_updater_test_utils",
+    srcs: ["oem_partition_updater_test_utils.rs"],
+    rustlibs: [
+        "libsdv_oem_updater_impl",
+    ],
 }
