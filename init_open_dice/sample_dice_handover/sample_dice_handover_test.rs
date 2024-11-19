@@ -111,13 +111,13 @@ fn uds_public_key_cbor_value_from_uds(uds: &[u8; CDI_SIZE]) -> Result<Value> {
 //       diced_open_dice::DiceConfigValues.
 struct SdvConfigValues {
     component_instance_name: String,
-    verified_boot_enabled: bool,
+    verified_boot_state: String,
     build_fingerprint: String,
     system_ext_security_patch: u64,
     product_security_patch: u64,
     vendor_security_patch: u64,
     boot_security_patch: u64,
-    sdv_boot_mode_locked: bool,
+    sdv_boot_mode: String,
 }
 
 /// Generates Configuration Descriptor that includes the fields from the Android Profile for DICE
@@ -135,13 +135,13 @@ fn generate_sdv_config_descriptor_cbor(
     const COMPONENT_INSTANCE_NAME: i64 = -70007;
 
     // From the SDV profile for DICE
-    const VERIFIED_BOOT_ENABLED: i64 = -71000;
+    const VERIFIED_BOOT_STATE: i64 = -71000;
     const BUILD_FINGERPRINT: i64 = -71001;
     const SYSTEM_EXT_SECURITY_PATCH: i64 = -71002;
     const PRODUCT_SECURITY_PATCH: i64 = -71003;
     const VENDOR_SECURITY_PATCH: i64 = -71004;
     const BOOT_SECURITY_PATCH: i64 = -71005;
-    const SDV_BOOT_MODE_LOCKED: i64 = -71006;
+    const SDV_BOOT_MODE: i64 = -71006;
 
     let mut config = vec![];
     if let Some(component_name) = config_values.component_name {
@@ -173,8 +173,8 @@ fn generate_sdv_config_descriptor_cbor(
         Value::Text(sdv_config_values.component_instance_name),
     ));
     config.push((
-        Value::Integer(VERIFIED_BOOT_ENABLED.into()),
-        Value::Bool(sdv_config_values.verified_boot_enabled),
+        Value::Integer(VERIFIED_BOOT_STATE.into()),
+        Value::Text(sdv_config_values.verified_boot_state),
     ));
     config.push((
         Value::Integer(BUILD_FINGERPRINT.into()),
@@ -196,10 +196,8 @@ fn generate_sdv_config_descriptor_cbor(
         Value::Integer(BOOT_SECURITY_PATCH.into()),
         Value::Integer(sdv_config_values.boot_security_patch.into()),
     ));
-    config.push((
-        Value::Integer(SDV_BOOT_MODE_LOCKED.into()),
-        Value::Bool(sdv_config_values.sdv_boot_mode_locked),
-    ));
+    config
+        .push((Value::Integer(SDV_BOOT_MODE.into()), Value::Text(sdv_config_values.sdv_boot_mode)));
     Ok(Value::Map(config).to_vec()?)
 }
 
@@ -275,7 +273,7 @@ fn construct_sample_dice_chain_and_cdis(uds: &[u8; CDI_SIZE]) -> Result<OwnedDic
     };
     let sdv_config_values = SdvConfigValues {
         component_instance_name: "SDV instance 1".to_string(),
-        verified_boot_enabled: true,
+        verified_boot_state: "green".to_string(),
         build_fingerprint: "a build fingerprint".to_string(),
         // An arbitrary security patch level of the system_ext partition in YYYYMMDD format.
         system_ext_security_patch: 20241105,
@@ -285,7 +283,7 @@ fn construct_sample_dice_chain_and_cdis(uds: &[u8; CDI_SIZE]) -> Result<OwnedDic
         vendor_security_patch: 20241105,
         // An arbitrary security patch level of the boot partition in YYYYMMDD format.
         boot_security_patch: 20241105,
-        sdv_boot_mode_locked: true,
+        sdv_boot_mode: "locked".to_string(),
     };
     let config_descriptor = generate_sdv_config_descriptor_cbor(config_values, sdv_config_values)?;
     let input_values = InputValues::new(
