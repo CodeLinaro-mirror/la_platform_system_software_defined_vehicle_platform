@@ -15,7 +15,7 @@ use rustutils::system_properties;
 use std::convert::{Into, TryFrom};
 use std::fmt;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 const OEM_UPDATE_PATH: &str = "/oem_updates";
 const ACTIVE_OEM_SLOT_PROPERTY: &str = "persist.sdv.active_oem_slot";
@@ -24,7 +24,7 @@ const CURRENT_OEM_SLOT_PROPERTY: &str = "persist.sdv.current_oem_slot";
 
 /// Oem Updater Implementation
 pub struct OemUpdaterImpl {
-    system_properties: Box<dyn SystemProperties>,
+    system_properties: Arc<dyn SystemProperties>,
     mounter: Box<dyn LibcMounter>,
     update_status: Mutex<UpdateStatus>,
 }
@@ -32,15 +32,17 @@ pub struct OemUpdaterImpl {
 impl OemUpdaterImpl {
     /// OemUpdaterImpl constructor
     pub fn new(
-        system_properties: Option<Box<dyn SystemProperties>>,
+        system_properties: Option<Arc<dyn SystemProperties>>,
         mounter: Option<Box<dyn LibcMounter>>,
     ) -> Result<Self, OemUpdaterError> {
+        let system_properties = system_properties.unwrap_or_else(|| Arc::new(OemSystemProperties));
+
         // Ensure that the current update status is initialized correctly. Otherwise, notify the caller that the OemUpdaterImpl failed to initialize.
-        let update_status = UpdateStatus::new(None)
+        let update_status = UpdateStatus::new(Some(system_properties.clone()))
             .map_err(|e| OemUpdaterError::InitializationError(Box::new(e)))?;
 
         Ok(Self {
-            system_properties: system_properties.unwrap_or_else(|| Box::new(OemSystemProperties)),
+            system_properties,
             mounter: mounter.unwrap_or_else(|| Box::new(LibcMounterImpl)),
             update_status: update_status.into(),
         })
@@ -196,6 +198,7 @@ pub trait SystemProperties: Send + Sync {
     fn write(&self, property_name: &str, value: &str) -> Result<(), OemUpdaterError>;
 }
 
+#[derive(Clone)]
 pub(crate) struct OemSystemProperties;
 
 impl SystemProperties for OemSystemProperties {

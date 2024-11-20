@@ -1,59 +1,33 @@
 // Copyright 2024 Google LLC
 
 use regex::Regex;
-use sdv_oem_updater_impl::oem_updater_error::OemUpdaterError;
+use sdv_oem_partition_updater_test_utils::FakeSystemProperties;
+use sdv_oem_updater_impl::oem_update_state::UpdateState;
 use sdv_oem_updater_impl::{MockLibcMounter, OemUpdaterImpl, SystemProperties};
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 const SLOT_A: &str = "a";
 const SLOT_B: &str = "b";
 const EMPTY_SLOT: &str = "";
 const ACTIVE_OEM_SLOT_PROPERTY: &str = "persist.sdv.active_oem_slot";
-const CURRENT_OEM_SLOT_PROPERTY: &str = "ro.boot.sdv.current_oem_slot";
+const CURRENT_OEM_SLOT_PROPERTY: &str = "persist.sdv.current_oem_slot";
 const SLOT_B_DEVICE_PROPERTY: &str = "persist.sdv.oem_slot_b_device";
 const SLOT_B_BLOCK_DEVICE_PATH: &str = "/dev/block/by-name/custom_1";
+const OEM_UPDATE_STATE_PROPERTY: &str = "persist.sdv.oem_update_state";
 
 mod tests {
     use super::*;
 
-    #[derive(Clone)]
-    struct FakeSystemProperties {
-        properties: Arc<Mutex<HashMap<String, String>>>,
-    }
-
-    impl FakeSystemProperties {
-        fn new() -> Self {
-            FakeSystemProperties { properties: Arc::new(Mutex::new(HashMap::new())) }
-        }
-    }
-
-    impl SystemProperties for FakeSystemProperties {
-        fn read(&self, property_name: &str) -> Result<String, OemUpdaterError> {
-            let properties = self.properties.lock().unwrap();
-            match properties.get(property_name) {
-                Some(value) => Ok(value.to_string()),
-                None => Err(OemUpdaterError::PropertyNotDefined {
-                    property_name: property_name.to_string(),
-                }),
-            }
-        }
-
-        fn write(&self, property_name: &str, value: &str) -> Result<(), OemUpdaterError> {
-            let mut properties = self.properties.lock().unwrap();
-            properties.insert(property_name.to_string(), value.to_string());
-
-            Ok(())
-        }
-    }
-
     fn setup_oem_updater_impl() -> OemUpdaterImpl {
-        let fake_system_properties = Box::new(FakeSystemProperties::new());
+        let fake_system_properties = Arc::new(FakeSystemProperties::new());
         let mut mock_mounter = MockLibcMounter::new();
         mock_mounter.expect_mount().returning(|_, _, _, _| Ok(()));
         assert!(fake_system_properties.write(CURRENT_OEM_SLOT_PROPERTY, SLOT_A).is_ok());
         assert!(fake_system_properties
             .write(SLOT_B_DEVICE_PROPERTY, SLOT_B_BLOCK_DEVICE_PATH)
+            .is_ok());
+        assert!(fake_system_properties
+            .write(OEM_UPDATE_STATE_PROPERTY, UpdateState::Ready.into())
             .is_ok());
 
         OemUpdaterImpl::new(Some(fake_system_properties.clone()), Some(Box::new(mock_mounter)))
@@ -71,7 +45,7 @@ mod tests {
 
     #[test]
     fn test_prepare_failure() {
-        let fake_system_properties = Box::new(FakeSystemProperties::new());
+        let fake_system_properties = Arc::new(FakeSystemProperties::new());
         let mut mock_mounter = MockLibcMounter::new();
         mock_mounter.expect_mount().returning(|_, _, _, _| Err(nix::Error::EINVAL));
         assert!(fake_system_properties.write(CURRENT_OEM_SLOT_PROPERTY, SLOT_A).is_ok());
@@ -98,7 +72,7 @@ mod tests {
 
     #[test]
     fn test_activate_success() {
-        let fake_system_properties = Box::new(FakeSystemProperties::new());
+        let fake_system_properties = Arc::new(FakeSystemProperties::new());
         let mut mock_mounter = MockLibcMounter::new();
         mock_mounter.expect_mount().returning(|_, _, _, _| Ok(()));
         assert!(fake_system_properties.write(CURRENT_OEM_SLOT_PROPERTY, SLOT_A).is_ok());
@@ -119,7 +93,7 @@ mod tests {
 
     #[test]
     fn test_activate_failure() {
-        let fake_system_properties = Box::new(FakeSystemProperties::new());
+        let fake_system_properties = Arc::new(FakeSystemProperties::new());
         assert!(fake_system_properties.write(CURRENT_OEM_SLOT_PROPERTY, EMPTY_SLOT).is_ok());
         let oem_updater_impl = OemUpdaterImpl::new(Some(fake_system_properties), None).unwrap();
 
@@ -128,7 +102,7 @@ mod tests {
 
     #[test]
     fn test_get_active_slot_success() {
-        let fake_system_properties = Box::new(FakeSystemProperties::new());
+        let fake_system_properties = Arc::new(FakeSystemProperties::new());
         assert!(fake_system_properties.write(ACTIVE_OEM_SLOT_PROPERTY, SLOT_A).is_ok());
         let oem_updater_impl = OemUpdaterImpl::new(Some(fake_system_properties), None).unwrap();
 
@@ -139,7 +113,7 @@ mod tests {
 
     #[test]
     fn test_get_active_slot_not_set() {
-        let fake_system_properties = Box::new(FakeSystemProperties::new());
+        let fake_system_properties = Arc::new(FakeSystemProperties::new());
         assert!(fake_system_properties.write(ACTIVE_OEM_SLOT_PROPERTY, EMPTY_SLOT).is_ok());
         let oem_updater_impl = OemUpdaterImpl::new(Some(fake_system_properties), None).unwrap();
 
@@ -148,7 +122,7 @@ mod tests {
 
     #[test]
     fn test_get_current_slot_success() {
-        let fake_system_properties = Box::new(FakeSystemProperties::new());
+        let fake_system_properties = Arc::new(FakeSystemProperties::new());
         assert!(fake_system_properties.write(CURRENT_OEM_SLOT_PROPERTY, SLOT_A).is_ok());
         let oem_updater_impl = OemUpdaterImpl::new(Some(fake_system_properties), None).unwrap();
 
@@ -159,7 +133,7 @@ mod tests {
 
     #[test]
     fn test_get_current_slot_not_set() {
-        let fake_system_properties = Box::new(FakeSystemProperties::new());
+        let fake_system_properties = Arc::new(FakeSystemProperties::new());
         assert!(fake_system_properties.write(CURRENT_OEM_SLOT_PROPERTY, EMPTY_SLOT).is_ok());
         let oem_updater_impl = OemUpdaterImpl::new(Some(fake_system_properties), None).unwrap();
 

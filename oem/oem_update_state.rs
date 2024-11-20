@@ -8,6 +8,7 @@ use crate::{OemSystemProperties, SystemProperties};
 use log::info;
 use std::convert::{From, TryFrom};
 use std::fs;
+use std::sync::Arc;
 
 const OEM_UPDATE_STATE_PROPERTY: &str = "persist.sdv.oem_update_state";
 const OEM_OLD_BOOT_ID_PROPERTY: &str = "persist.sdv.oem_old_boot_id";
@@ -99,16 +100,16 @@ impl UpdateState {
 
 /// Manages the current update state.
 pub struct UpdateStatus {
-    system_properties: Box<dyn SystemProperties>,
+    system_properties: Arc<dyn SystemProperties>,
 }
 
 impl UpdateStatus {
     /// UpdateStatus constructor
     pub fn new(
-        system_properties: Option<Box<dyn SystemProperties>>,
+        system_properties: Option<Arc<dyn SystemProperties>>,
     ) -> Result<Self, OemUpdaterError> {
         let mut update_status = UpdateStatus {
-            system_properties: system_properties.unwrap_or_else(|| Box::new(OemSystemProperties)),
+            system_properties: system_properties.unwrap_or_else(|| Arc::new(OemSystemProperties)),
         };
 
         match update_status.get_current_state() {
@@ -133,8 +134,13 @@ impl UpdateStatus {
     }
 
     /// UpdateStatus constructor with initial state
-    pub fn new_with_state(initial_state: UpdateState) -> Result<Self, OemUpdaterError> {
-        let update_status = UpdateStatus { system_properties: Box::new(OemSystemProperties) };
+    pub fn new_with_state(
+        initial_state: UpdateState,
+        system_properties: Option<Arc<dyn SystemProperties>>,
+    ) -> Result<Self, OemUpdaterError> {
+        let update_status = UpdateStatus {
+            system_properties: system_properties.unwrap_or_else(|| Arc::new(OemSystemProperties)),
+        };
 
         update_status.system_properties.write(OEM_UPDATE_STATE_PROPERTY, initial_state.into())?;
 
