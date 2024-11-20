@@ -1,0 +1,13 @@
+// Copyright 2024 Google LLC
+
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+rust_test {
+    name: "sdv_partitions_test",
+    srcs: ["src/main.rs"],
+    rustlibs: [
+        "libanyhow",
+    ],
+}
