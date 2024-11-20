@@ -38,10 +38,8 @@
     }
   ],
   "sdv_platform_integration_tests_presubmit": [
-    // Empty test suites get auto-suspended on go/atp. When adding the first
-    // real test here, remove sdv_test_stub.
     {
-      "name": "sdv_test_stub"
+      "name": "sdv_partitions_test"
     }
   ]
 }
