@@ -223,6 +223,11 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     ],
   },
   "core_services": {
+    # SDV common proto
+    "common/protos/*": [
+        r"^libsdv_proto_reflection_rs.*$",
+    ],
+
     "health_monitor/catalog/*": [
       "^libhealth_api.*$",
       "^libhealth_protos.*$",
