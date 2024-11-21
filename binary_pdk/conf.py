@@ -146,7 +146,8 @@ class ModuleFiles:
 # `is_ignored`.
 
 # A helpful command to update the list is (assuming properly formatted Android.bp files):
-# egrep -oh '^\s*name: "(.*)"' **/Android.bp | cut -f 6 -d " " | sed 's/\./\\\./g' | sed 's/"\(.*\)"/"\^\1\.\*\$",/'
+# egrep -oh '^\s*name: "(.*)"' **/Android.bp | cut -f 6 -d " " | sed \
+# 's/\./\\\./g' | sed 's/r"\(.*\)"/"\^\1\.\*\$",/'
 ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
   "automotive_services": {
     "concal/README.md": [],
@@ -175,6 +176,16 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"libcom_sdv_google_diagnostics_routine_control_routine_control_service_rpc_rs.*$",
       r"libcom_sdv_google_diagnostics_security_access_security_access_service_rpc_rs.*$",
       r"libsdv_mw_rs_com_sdv_google_diagnostics_diagnostics_manager.*$",
+    ],
+    "samples/concal/stable/generated_rs/**/*": [
+      r"^libcom_sdv_google_concal_calib_client_calibratable_service_rpc_rs.*$",
+      r"^libcom_sdv_google_concal_calib_con_cal_calibration_notification_service_rpc_rs.*$",
+      r"^libcom_sdv_google_concal_calib_server_con_cal_calibration_service_rpc_rs.*$",
+      r"^libcom_sdv_google_concal_con_cal_registration_service_rpc_rs.*$",
+      r"^libcom_sdv_google_concal_con_cal_update_service_rpc_rs.*$",
+      r"^libsdv_mw_rs_com_sdv_google_concal_con_cal_service_bundle.*$",
+      r"^libsdv_mw_rs_com_sdv_oem_sample_concal_sample_oem_con_cal_client_service_bundle.*$",
+      r"^libsdv_mw_rs_com_sdv_oem_sample_concal_sample_oem_con_cal_service_bundle.*$",
     ],
     "samples/user_preferences/generated/sdv/user_preferences/user_controllable/user_controllable_service/**/*":[
       r"libsdvgenerated_rpc_sdv_user_preferences_user_controllable_user_controllable_service.*$",
