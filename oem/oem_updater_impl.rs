@@ -19,8 +19,8 @@ use std::sync::{Arc, Mutex};
 
 const OEM_UPDATE_PATH: &str = "/oem_updates";
 const ACTIVE_OEM_SLOT_PROPERTY: &str = "persist.sdv.active_oem_slot";
-// TODO(b/379199763): Determine if this can be a ro.boot property instead.
-const CURRENT_OEM_SLOT_PROPERTY: &str = "persist.sdv.current_oem_slot";
+// TODO(b/379199763): Determine if this read-only property can be set by the bootloader instead.
+const CURRENT_OEM_SLOT_PROPERTY: &str = "ro.boot.sdv.current_oem_slot";
 
 /// Oem Updater Implementation
 pub struct OemUpdaterImpl {
