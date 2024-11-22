@@ -6,7 +6,15 @@ package {
 
 rust_test {
     name: "sdv_partitions_test",
+    team: "trendy_team_automotive",
     srcs: ["src/main.rs"],
+    defaults: [
+        "sdv@rust_defaults",
+    ],
+    test_suites: [
+        "general-tests",
+        "automotive-sdv-tests",
+    ],
     rustlibs: [
         "libanyhow",
     ],
