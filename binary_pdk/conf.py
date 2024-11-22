@@ -244,9 +244,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       "^libhealth_protos.*$",
       "^libhealth_vsidl.*$",
       "^libhealth_vsidl_with_bp_file.*$",
-      "^generate_hm_topic_mappings.*$",
-      "^libhealthmonitor_messages_catalog-vsidl-config\.binpb.*$",
-      "^libhealthmonitor_messages_catalog-config\.binpb.*$",
     ],
 
     # RPC agent interfaces
