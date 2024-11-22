@@ -6,7 +6,7 @@ TOOL_NAME=$(basename "$0")
 COMMAND=""
 DICE_HANDOVER_FILENAME=""
 SDV_INSTANCE_NAME=""
-FACTORY_TRUST="null"
+FACTORY_TRUST="00"
 SDV_BOOT_MODE="unlocked"
 
 print_help() {
