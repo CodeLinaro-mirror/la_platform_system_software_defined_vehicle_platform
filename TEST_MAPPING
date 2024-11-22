@@ -35,6 +35,20 @@
     },
     {
       "name": "sample_dice_handover_test"
+    },
+    // Run apexd tests in postsubmit only. It's not going to be affected by SDV
+    // changes, but we still want to know they work on SDV.
+    {
+      "name": "ApexTestCases",
+      "options": [
+        // Exclude test methods that assume Java support
+        {
+          "exclude-filter": [
+            "ApexdUnitTest#MountAndDeriveClasspathNoJar",
+            "ApexdUnitTest#MountAndDeriveClassPathJarsPresent"
+          ]
+        }
+      ]
     }
   ],
   "sdv_platform_integration_tests_presubmit": [
