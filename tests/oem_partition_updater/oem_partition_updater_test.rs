@@ -18,7 +18,7 @@ const OEM_UPDATE_STATE_PROPERTY: &str = "persist.sdv.oem_update_state";
 mod tests {
     use super::*;
 
-    fn setup_oem_updater_impl() -> OemUpdaterImpl {
+    fn setup_oem_updater_impl() -> (OemUpdaterImpl, Arc<FakeSystemProperties>) {
         let fake_system_properties = Arc::new(FakeSystemProperties::new());
         let mut mock_mounter = MockLibcMounter::new();
         mock_mounter.expect_mount().returning(|_, _, _, _| Ok(()));
@@ -30,13 +30,16 @@ mod tests {
             .write(OEM_UPDATE_STATE_PROPERTY, UpdateState::Ready.into())
             .is_ok());
 
-        OemUpdaterImpl::new(Some(fake_system_properties.clone()), Some(Box::new(mock_mounter)))
-            .unwrap()
+        (
+            OemUpdaterImpl::new(Some(fake_system_properties.clone()), Some(Box::new(mock_mounter)))
+                .unwrap(),
+            fake_system_properties,
+        )
     }
 
     #[test]
     fn test_prepare_success() {
-        let oem_updater_impl = setup_oem_updater_impl();
+        let (oem_updater_impl, _) = setup_oem_updater_impl();
 
         let writable_path = oem_updater_impl.prepare();
 
@@ -141,8 +144,28 @@ mod tests {
     }
 
     #[test]
+    fn test_commit_success() {
+        let (oem_updater_impl, fake_system_properties) = setup_oem_updater_impl();
+        assert!(fake_system_properties
+            .write(OEM_UPDATE_STATE_PROPERTY, UpdateState::ActivePostReboot.into())
+            .is_ok());
+
+        assert!(oem_updater_impl.commit().is_ok());
+        assert_eq!(oem_updater_impl.get_current_state().unwrap(), UpdateState::Ready);
+    }
+
+    #[test]
+    fn test_commit_failure() {
+        let (oem_updater_impl, _) = setup_oem_updater_impl();
+        assert!(oem_updater_impl.prepare().is_ok());
+        assert!(oem_updater_impl.activate().is_ok());
+
+        assert!(oem_updater_impl.commit().is_err());
+    }
+
+    #[test]
     fn test_prepare_transitions() {
-        let oem_updater_impl = setup_oem_updater_impl();
+        let (oem_updater_impl, _) = setup_oem_updater_impl();
 
         assert!(oem_updater_impl.prepare().is_ok());
 
@@ -157,13 +180,36 @@ mod tests {
 
     #[test]
     fn test_activate_transitions() {
-        let oem_updater_impl = setup_oem_updater_impl();
+        let (oem_updater_impl, _) = setup_oem_updater_impl();
 
         assert!(oem_updater_impl.prepare().is_ok());
         assert!(oem_updater_impl.activate().is_ok());
 
         assert!(oem_updater_impl.prepare().is_err());
 
-        // TODO(b/375338705): Add commit and rollback transitions when they are implemented.
+        assert!(oem_updater_impl.rollback().is_ok());
+
+        assert!(oem_updater_impl.prepare().is_ok());
+        assert!(oem_updater_impl.activate().is_ok());
+
+        assert!(oem_updater_impl.commit().is_err());
+
+        // TODO(b/375338705): Add rollback transitions when they are implemented.
+    }
+
+    #[test]
+    fn test_commit_transitions() {
+        let (oem_updater_impl, fake_system_properties) = setup_oem_updater_impl();
+
+        assert!(oem_updater_impl.prepare().is_ok());
+        assert!(oem_updater_impl.activate().is_ok());
+
+        assert!(fake_system_properties
+            .write(OEM_UPDATE_STATE_PROPERTY, UpdateState::ActivePostReboot.into())
+            .is_ok());
+        assert!(oem_updater_impl.commit().is_ok());
+
+        // Assert that another update can be prepared after committing the previous update.
+        assert!(oem_updater_impl.prepare().is_ok());
     }
 }

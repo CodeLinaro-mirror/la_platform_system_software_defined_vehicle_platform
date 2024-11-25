@@ -99,10 +99,6 @@ impl OemUpdaterImpl {
     pub fn commit(&self) -> Result<(), OemUpdaterError> {
         let mut update_status = self.update_status.lock().unwrap();
         update_status.update(UpdateState::Commit)?;
-
-        // TODO: implement commit functionality.
-        let active_slot = self.get_active_slot()?;
-        self.system_properties.write(CURRENT_OEM_SLOT_PROPERTY, active_slot.as_str())?;
         update_status.update(UpdateState::Ready)?;
 
         Ok(())
