@@ -270,11 +270,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     ],
     "service_discovery/aidl/Android.bp": [],
 
-    # VHAL proxy demo, build from sources
-    "vhal_proxy/proto/**/*": [
-      r"^libvhal_proxy_proto_(cpp|rust)$",
-    ],
-
     "sdv_comms/sdk/**/*": [
       r"^libsdv_comms_cpp.*",
       r"^libsdv_comms_rs.*",
