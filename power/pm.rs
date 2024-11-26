@@ -3,6 +3,7 @@
 //! Low-level APIs for platform power management
 use anyhow::{anyhow, bail, Result};
 use log::{error, info};
+use mockall::automock;
 use rustutils::system_properties;
 use std::fs::{File, OpenOptions};
 use std::io::prelude::*;
@@ -60,22 +61,47 @@ impl Default for PlatformPowerController {
     }
 }
 
-impl PlatformPowerController {
+/// The trait definitions for system interface for platform power control
+#[automock]
+pub trait PlatformPower {
     /// Constructor
     ///
     /// Construct a PlatformPowerController with a custom setup. This is mostly
     /// used for testing. In AAOS-SDV, typically you should just use the default
     /// constructor.
-    pub fn new(path: &str, sysprop: &str) -> Self {
-        Self { sysfs_power_state_path: String::from(path), sysprop_powerctl: String::from(sysprop) }
-    }
+    fn new(path: &str, sysprop: &str) -> Self;
 
     /// Power off the VM.
     ///
     /// Should be called after the subsystems states are cleaned up. Does not
     /// return in a successful poweroff. Return an error code when the system
     /// fails to power off within the specified timeout.
-    pub fn power_off(&self, timeout_ms: u64) -> Result<()> {
+    fn power_off(&self, timeout_ms: u64) -> Result<()>;
+
+    /// Use sysfs to suspend the VM with optional retry support.
+    ///
+    /// Specify the suspend to RAM or DISK via `suspend_mode`.
+    /// If the attempt to suspend the VM fails, retry every `retry_interval_ms`
+    /// ms until `timeout_ms` ms is hit. No retry if timeout_ms is set to zero.
+    /// Return Ok when the platform resumes from a successful suspend. Or
+    /// return an error code when it fails to suspend.
+    fn suspend(&self, mode: &SuspendMode, timeout_ms: u64, retry_interval_ms: u64) -> Result<()>;
+
+    /// Poke sysfs to find the suspend modes that the device kernel thinks
+    /// it can support.
+    ///
+    /// Note that the supportability of a suspend mode also depends on the host,
+    /// and thus this API won't be able to tell if a suspend mode is actually
+    /// supported by the platform as a whole.
+    fn get_supported_suspend_modes(&self) -> Result<Vec<SuspendMode>>;
+}
+
+impl PlatformPower for PlatformPowerController {
+    fn new(path: &str, sysprop: &str) -> Self {
+        Self { sysfs_power_state_path: String::from(path), sysprop_powerctl: String::from(sysprop) }
+    }
+
+    fn power_off(&self, timeout_ms: u64) -> Result<()> {
         info!("Start powering off...");
         if let Err(e) = system_properties::write(&self.sysprop_powerctl, "shutdown") {
             error!("Failed to power off: {}", e);
@@ -85,19 +111,7 @@ impl PlatformPowerController {
         Err(anyhow!("Unexpected return from a poweroff!"))
     }
 
-    /// Use sysfs to suspend the VM with optional retry support.
-    ///
-    /// Specify the suspend to RAM or DISK via `suspend_mode`.
-    /// If the attempt to suspend the VM fails, retry every `retry_interval_ms`
-    /// ms until `timeout_ms` ms is hit. No retry if timeout_ms is set to zero.
-    /// Return Ok when the platform resumes from a successful suspend. Or
-    /// return an error code when it fails to suspend.
-    pub fn suspend(
-        &self,
-        mode: &SuspendMode,
-        timeout_ms: u64,
-        retry_interval_ms: u64,
-    ) -> Result<()> {
+    fn suspend(&self, mode: &SuspendMode, timeout_ms: u64, retry_interval_ms: u64) -> Result<()> {
         let now = Instant::now();
         let data = mode.to_label();
         info!("Start {}...", mode);
@@ -117,13 +131,7 @@ impl PlatformPowerController {
         bail!("Timeout exceeded, failed to suspend!")
     }
 
-    /// Poke sysfs to find the suspend modes that the device kernel thinks
-    /// it can support.
-    ///
-    /// Note that the supportability of a suspend mode also depends on the host,
-    /// and thus this API won't be able to tell if a suspend mode is actually
-    /// supported by the platform as a whole.
-    pub fn get_supported_suspend_modes(&self) -> Result<Vec<SuspendMode>> {
+    fn get_supported_suspend_modes(&self) -> Result<Vec<SuspendMode>> {
         let mut file = File::open(&self.sysfs_power_state_path)?;
         let mut s = String::new();
         file.read_to_string(&mut s)?;
