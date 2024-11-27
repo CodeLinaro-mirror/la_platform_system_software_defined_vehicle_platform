@@ -14,8 +14,7 @@ const OEM_UPDATE_STATE_PROPERTY: &str = "persist.sdv.oem_update_state";
 const OEM_OLD_BOOT_ID_PROPERTY: &str = "persist.sdv.oem_old_boot_id";
 const PROC_FS_BOOT_ID_PATH: &str = "/proc/sys/kernel/random/boot_id";
 
-/// TODO(b/378423974): Remove once all variants are used.
-#[allow(dead_code)]
+/// OemUpdater update state
 #[derive(Debug, PartialEq, Clone)]
 pub enum UpdateState {
     /// OemUpdater is ready for an update request.
@@ -30,7 +29,7 @@ pub enum UpdateState {
     ActivePostReboot,
     /// OemUpdater has received a commit signal.
     Commit,
-    /// OemUpdater has received a rollback signal.
+    /// OemUpdater has received a rollback signal and is awaiting a reboot.
     RollbackReboot,
     /// OemUpdater has received a rollback signal.
     Rollback,
