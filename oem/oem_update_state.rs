@@ -124,8 +124,16 @@ impl UpdateStatus {
             }
             Err(e) => return Err(e),
             Ok(state) => {
-                if update_status.did_system_reboot()? && state == UpdateState::ActivePreReboot {
-                    update_status.update(UpdateState::ActivePostReboot)?;
+                if !update_status.did_system_reboot()? {
+                    return Ok(update_status);
+                }
+
+                match state {
+                    UpdateState::ActivePreReboot => {
+                        update_status.update(UpdateState::ActivePostReboot)?
+                    }
+                    UpdateState::RollbackReboot => update_status.update(UpdateState::Ready)?,
+                    _ => (),
                 }
             }
         };
