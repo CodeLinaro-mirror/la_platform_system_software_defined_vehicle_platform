@@ -403,7 +403,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_telemetry_rust_wrapper.*",
     ],
     "proto/**/*": [
-      r"^libsdv_telemetry_metadata_proto_rust.*",
       r"^libsdv_telemetry_proto_cpp.*",
       r"^libsdv_telemetry_proto_python.*",
       r"^libsdv_telemetry_proto_rust.*",
