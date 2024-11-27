@@ -8,9 +8,9 @@ pub mod oem_updater_error;
 use crate::oem_update_state::{UpdateState, UpdateStatus};
 use crate::oem_updater_error::OemUpdaterError;
 
-use log::error;
+use log::{error, info};
 use mockall::automock;
-use nix::mount::{mount, MsFlags};
+use nix::mount::{mount, umount2, MntFlags, MsFlags};
 use rustutils::system_properties;
 use std::convert::{Into, TryFrom};
 use std::fmt;
@@ -107,11 +107,44 @@ impl OemUpdaterImpl {
     /// Rollback the previous oem partition update.
     pub fn rollback(&self) -> Result<(), OemUpdaterError> {
         let mut update_status = self.update_status.lock().unwrap();
+        let current_state = update_status.get_current_state()?;
+
+        match current_state {
+            UpdateState::Prepare => {
+                // In the Prepare state, the '/oem_updates' path has been mounted as writable and should be unmounted.
+                let path = Path::new(OEM_UPDATE_PATH);
+                if let Err(e) = self.mounter.umount2(path) {
+                    return Err(OemUpdaterError::UnmountError {
+                        error: e,
+                        path: path.to_string_lossy().to_string(),
+                    });
+                }
+            }
+            UpdateState::Active | UpdateState::ActivePreReboot | UpdateState::ActivePostReboot => {
+                // It's possible that the active and current slot are the same, indicating that the active slot failed to be updated.
+                let active_slot = self.get_active_slot()?;
+                let current_slot = self.get_current_slot()?;
+
+                if active_slot == current_slot {
+                    info!("Active and current slot are both {:?}, no swapping of active slot required.", active_slot.as_str());
+                    return Ok(());
+                }
+
+                // In any of these states, the active slot has been switched and must be swapped.
+                self.system_properties
+                    .write(ACTIVE_OEM_SLOT_PROPERTY, &active_slot.get_other_slot().to_string())?;
+
+                // If in ActivePostReboot, set the state to RollbackReboot and wait for a reboot.
+                if current_state == UpdateState::ActivePostReboot {
+                    update_status.update(UpdateState::RollbackReboot)?;
+                    return Ok(());
+                }
+            }
+            _ => {}
+        }
+
         update_status.update(UpdateState::Rollback)?;
-
-        // TODO: implement rollback functionality
         update_status.update(UpdateState::Ready)?;
-
         Ok(())
     }
 
@@ -144,7 +177,7 @@ impl OemUpdaterImpl {
 }
 
 /// oem partition slot.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Slot {
     /// A
     A,
@@ -239,6 +272,9 @@ pub trait LibcMounter: Send + Sync {
         fstype: &str,
         flags: MsFlags,
     ) -> Result<(), nix::Error>;
+
+    /// Unmounts the path specified.
+    fn umount2(&self, path: &Path) -> Result<(), nix::Error>;
 }
 
 struct LibcMounterImpl;
@@ -252,5 +288,9 @@ impl LibcMounter for LibcMounterImpl {
         flags: MsFlags,
     ) -> Result<(), nix::Error> {
         mount(Some(source), target, Some(fstype), flags, Some(""))
+    }
+
+    fn umount2(&self, path: &Path) -> Result<(), nix::Error> {
+        umount2(path, MntFlags::empty())
     }
 }

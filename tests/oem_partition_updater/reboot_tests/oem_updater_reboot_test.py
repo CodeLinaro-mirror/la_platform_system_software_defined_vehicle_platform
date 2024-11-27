@@ -32,8 +32,8 @@ class SdvOemUpdaterRebootTest(base_test.BaseTestClass):
 
         self.device.adb.shell(self.UPDATE_CLIENT_PATH + " commit")
         asserts.assert_in("Ready", self.get_current_state())
-    
-    def test_prepare_update_and_reboot(self):
+
+    def test_prepare_update_commit_and_reboot(self):
         self.device.adb.root()
         asserts.assert_in("Ready", self.get_current_state())
 
@@ -52,6 +52,23 @@ class SdvOemUpdaterRebootTest(base_test.BaseTestClass):
         asserts.assert_in("ActivePostReboot", self.get_current_state())
 
         self.device.adb.shell(self.UPDATE_CLIENT_PATH + " commit")
+        asserts.assert_in("Ready", self.get_current_state())
+
+    def test_prepare_update_rollback_and_reboot(self):
+        self.device.adb.root()
+        asserts.assert_in("Ready", self.get_current_state())
+
+        self.device.adb.shell(self.UPDATE_CLIENT_PATH + " prepare")
+        asserts.assert_in("Prepare", self.get_current_state())
+
+        self.device.adb.shell(self.UPDATE_CLIENT_PATH + " activate")
+        asserts.assert_in("ActivePreReboot", self.get_current_state())
+        self.device.reboot()
+        asserts.assert_in("ActivePostReboot", self.get_current_state())
+
+        self.device.adb.shell(self.UPDATE_CLIENT_PATH + " rollback")
+        asserts.assert_in("RollbackReboot", self.get_current_state())
+        self.device.reboot()
         asserts.assert_in("Ready", self.get_current_state())
 
 

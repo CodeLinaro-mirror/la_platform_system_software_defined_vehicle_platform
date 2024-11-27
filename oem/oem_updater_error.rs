@@ -29,6 +29,15 @@ pub enum OemUpdaterError {
         target_path: String,
     },
 
+    /// Unmounting error
+    #[error("Failed to unmount: {error} for path: {path}")]
+    UnmountError {
+        /// Error
+        error: Errno,
+        /// Path
+        path: String,
+    },
+
     /// Invalid Slot
     #[error("Invalid slot name: {slot_name} ")]
     InvalidSlotError {

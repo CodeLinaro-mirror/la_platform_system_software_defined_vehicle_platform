@@ -1,8 +1,8 @@
 // Copyright 2024 Google LLC
 
-use regex::Regex;
 use sdv_oem_partition_updater_test_utils::FakeSystemProperties;
 use sdv_oem_updater_impl::oem_update_state::UpdateState;
+use sdv_oem_updater_impl::oem_updater_error::OemUpdaterError;
 use sdv_oem_updater_impl::{MockLibcMounter, OemUpdaterImpl, SystemProperties};
 use std::sync::Arc;
 
@@ -22,6 +22,8 @@ mod tests {
         let fake_system_properties = Arc::new(FakeSystemProperties::new());
         let mut mock_mounter = MockLibcMounter::new();
         mock_mounter.expect_mount().returning(|_, _, _, _| Ok(()));
+        mock_mounter.expect_umount2().returning(|_| Ok(()));
+        assert!(fake_system_properties.write(ACTIVE_OEM_SLOT_PROPERTY, SLOT_A).is_ok());
         assert!(fake_system_properties.write(CURRENT_OEM_SLOT_PROPERTY, SLOT_A).is_ok());
         assert!(fake_system_properties
             .write(SLOT_B_DEVICE_PROPERTY, SLOT_B_BLOCK_DEVICE_PATH)
@@ -59,18 +61,15 @@ mod tests {
             OemUpdaterImpl::new(Some(fake_system_properties.clone()), Some(Box::new(mock_mounter)))
                 .unwrap();
 
-        let writable_path = oem_updater_impl.prepare();
-
-        assert!(writable_path.is_err());
-
-        if let Err(e) = writable_path {
-            let error_message = e.to_string();
-            let re = Regex::new(
-                r"Failed to mount: .* for source path: .* and target path: /oem_updates",
-            )
-            .unwrap();
-            assert!(re.is_match(&error_message));
-        }
+        let err = oem_updater_impl.prepare().unwrap_err();
+        assert!(
+            matches!(
+                err,
+                OemUpdaterError::MountError { error: _, ref source_path, ref target_path } if *source_path == "/dev/block/by-name/custom_1" && *target_path == "/oem_updates"
+            ),
+            "prepare() should return a MountError, but it returned {:?}",
+            err
+        );
     }
 
     #[test]
@@ -164,6 +163,121 @@ mod tests {
     }
 
     #[test]
+    fn test_rollback_prepare_success() {
+        let (oem_updater_impl, _) = setup_oem_updater_impl();
+        assert!(oem_updater_impl.prepare().is_ok());
+
+        assert!(oem_updater_impl.rollback().is_ok());
+        assert_eq!(oem_updater_impl.get_current_state().unwrap(), UpdateState::Ready);
+    }
+
+    #[test]
+    fn test_rollback_active_pre_reboot_success() {
+        let (oem_updater_impl, _) = setup_oem_updater_impl();
+        assert!(oem_updater_impl.prepare().is_ok());
+        assert!(oem_updater_impl.activate().is_ok());
+
+        assert!(oem_updater_impl.rollback().is_ok());
+        assert_eq!(oem_updater_impl.get_current_state().unwrap(), UpdateState::Ready);
+    }
+
+    #[test]
+    fn test_rollback_active_post_reboot_success() {
+        let (oem_updater_impl, fake_system_properties) = setup_oem_updater_impl();
+        assert!(oem_updater_impl.prepare().is_ok());
+        assert!(oem_updater_impl.activate().is_ok());
+        assert!(fake_system_properties
+            .write(OEM_UPDATE_STATE_PROPERTY, UpdateState::ActivePostReboot.into())
+            .is_ok());
+
+        assert!(oem_updater_impl.rollback().is_ok());
+        assert_eq!(oem_updater_impl.get_current_state().unwrap(), UpdateState::RollbackReboot);
+    }
+
+    #[test]
+    fn test_rollback_prepare_failure() {
+        let fake_system_properties = Arc::new(FakeSystemProperties::new());
+        let mut mock_mounter = MockLibcMounter::new();
+        mock_mounter.expect_mount().returning(|_, _, _, _| Ok(()));
+        mock_mounter.expect_umount2().returning(|_| Err(nix::Error::EACCES));
+        assert!(fake_system_properties.write(CURRENT_OEM_SLOT_PROPERTY, SLOT_A).is_ok());
+        assert!(fake_system_properties
+            .write(SLOT_B_DEVICE_PROPERTY, SLOT_B_BLOCK_DEVICE_PATH)
+            .is_ok());
+        let oem_updater_impl =
+            OemUpdaterImpl::new(Some(fake_system_properties.clone()), Some(Box::new(mock_mounter)))
+                .unwrap();
+
+        assert!(oem_updater_impl.prepare().is_ok());
+
+        let err = oem_updater_impl.rollback().unwrap_err();
+        assert!(
+            matches!(
+                err,
+                OemUpdaterError::UnmountError { error: _, ref path } if *path == "/oem_updates"
+            ),
+            "rollback() should return an UnmountError, but it returned {:?}",
+            err
+        );
+    }
+
+    #[test]
+    fn test_rollback_active_pre_reboot_failure() {
+        let (oem_updater_impl, fake_system_properties) = setup_oem_updater_impl();
+        assert!(oem_updater_impl.prepare().is_ok());
+        assert!(oem_updater_impl.activate().is_ok());
+
+        assert!(fake_system_properties.write(ACTIVE_OEM_SLOT_PROPERTY, EMPTY_SLOT).is_ok());
+
+        let err = oem_updater_impl.rollback().unwrap_err();
+        assert!(
+            matches!(
+                err,
+                OemUpdaterError::InvalidSlotError { ref slot_name } if *slot_name == *EMPTY_SLOT
+            ),
+            "rollback() should return an InvalidSlotError, but it returned {:?}",
+            err
+        );
+    }
+
+    #[test]
+    fn test_rollback_twice_failure() {
+        let (oem_updater_impl, fake_system_properties) = setup_oem_updater_impl();
+        assert!(oem_updater_impl.prepare().is_ok());
+        assert!(oem_updater_impl.activate().is_ok());
+        assert!(fake_system_properties
+            .write(OEM_UPDATE_STATE_PROPERTY, UpdateState::ActivePostReboot.into())
+            .is_ok());
+
+        assert!(oem_updater_impl.rollback().is_ok());
+        assert_eq!(oem_updater_impl.get_current_state().unwrap(), UpdateState::RollbackReboot);
+
+        let err = oem_updater_impl.rollback().unwrap_err();
+        assert!(
+            matches!(
+                err,
+                OemUpdaterError::InvalidRequestError { ref reason } if *reason == "Invalid transition from RollbackReboot to Rollback"
+            ),
+            "rollback() should return a InvalidRequestError, but it returned {:?}",
+            err
+        );
+    }
+
+    #[test]
+    fn test_rollback_active_current_equivalent() {
+        let (oem_updater_impl, fake_system_properties) = setup_oem_updater_impl();
+        assert!(oem_updater_impl.prepare().is_ok());
+        assert!(oem_updater_impl.activate().is_ok());
+
+        assert!(fake_system_properties.write(ACTIVE_OEM_SLOT_PROPERTY, SLOT_B).is_ok());
+        assert!(fake_system_properties.write(CURRENT_OEM_SLOT_PROPERTY, SLOT_B).is_ok());
+
+        assert!(oem_updater_impl.rollback().is_ok());
+        assert_eq!(oem_updater_impl.get_current_slot().unwrap().to_string(), SLOT_B);
+        assert_eq!(oem_updater_impl.get_active_slot().unwrap().to_string(), SLOT_B);
+    }
+
+    #[test]
     fn test_prepare_transitions() {
         let (oem_updater_impl, _) = setup_oem_updater_impl();
 
@@ -193,8 +307,7 @@ mod tests {
         assert!(oem_updater_impl.activate().is_ok());
 
         assert!(oem_updater_impl.commit().is_err());
-
-        // TODO(b/375338705): Add rollback transitions when they are implemented.
+        assert!(oem_updater_impl.rollback().is_ok());
     }
 
     #[test]
@@ -211,5 +324,22 @@ mod tests {
 
         // Assert that another update can be prepared after committing the previous update.
         assert!(oem_updater_impl.prepare().is_ok());
+    }
+
+    #[test]
+    fn test_rollback_transitions() {
+        let (oem_updater_impl, fake_system_properties) = setup_oem_updater_impl();
+
+        assert!(oem_updater_impl.prepare().is_ok());
+        assert!(oem_updater_impl.activate().is_ok());
+
+        assert!(fake_system_properties
+            .write(OEM_UPDATE_STATE_PROPERTY, UpdateState::ActivePostReboot.into())
+            .is_ok());
+
+        assert!(oem_updater_impl.rollback().is_ok());
+
+        // Assert that another update cannot be prepared after rolling back the previous update without a reboot.
+        assert!(oem_updater_impl.prepare().is_err());
     }
 }

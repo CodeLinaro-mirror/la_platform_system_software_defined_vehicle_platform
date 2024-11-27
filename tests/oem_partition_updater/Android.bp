@@ -13,7 +13,6 @@ rust_test {
     ],
     rustlibs: [
         "libsdv_oem_updater_impl",
-        "libregex",
         "libnix",
         "libsdv_oem_partition_updater_test_utils",
     ],
