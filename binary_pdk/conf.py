@@ -187,36 +187,11 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_mw_rs_com_sdv_oem_sample_concal_sample_oem_con_cal_client_service_bundle.*$",
       r"^libsdv_mw_rs_com_sdv_oem_sample_concal_sample_oem_con_cal_service_bundle.*$",
     ],
-    "samples/user_preferences/generated/sdv/user_preferences/user_controllable/user_controllable_service/**/*":[
-      r"libsdvgenerated_rpc_sdv_user_preferences_user_controllable_user_controllable_service.*$",
-    ],
-    "samples/user_preferences/generated/sdv/user_preferences/user_preferences_admin_service/**/*": [
-      r"^libsdvgenerated_rpc_sdv_user_preferences_user_preferences_admin_service.*$",
-    ],
-    "samples/user_preferences/generated/sdv/user_preferences/user_preferences_management_service/**/*": [
-      r"^libsdvgenerated_rpc_sdv_user_preferences_user_preferences_management_service.*$",
-    ],
-    "samples/user_preferences/generated/sdv/user_preferences/user_preferences_registry_service/**/*": [
-      r"^libsdvgenerated_rpc_sdv_user_preferences_user_preferences_registry_service.*$",
-    ],
-    "samples/user_preferences/generated/sdv/sample/user_preferences/user_preferences_server/**/*": [
-      r"^libsdvgenerated_user_preferences_server.*$",
-    ],
-    "samples/user_preferences/generated/sdv/user_preferences/view/change_notifier/**/*": [
-      r"^libsdvgenerated_rpc_sdv_user_preferences_view_change_notifier.*$",
-    ],
-    "samples/user_preferences/utils/**/*": [
-      r"^libuser_preferences_utils.*$",
-    ],
     "samples/user_preferences/v1/utils/**/*": [
       r"^libuser_preferences_utils_stable.*$",
     ],
     "user_preferences/vsidl/**/*": [
-      r"^libuser_preferences_api.*$",
       r"^libuser_preferences_api_stable.*$",
-    ],
-    "samples/user_preferences/catalog/**/*": [
-      r"^libuser_preferences_sample.*$"
     ],
     "samples/user_preferences/v1/generated_rs/**/*": [
       r"libsdv_mw_rs_com_sdv_oem_user_preferences_hmi_service.*$",
