@@ -16,19 +16,19 @@ mod tinyalsa;
 use ring_buffer::RingBuffer;
 use tinyalsa::{round_down_to_multiple_of, FrameCount, Pcm, PcmConfig, PcmFlags};
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(transparent)]
 struct MonoFrame {
     samples: [i16; 1],
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(transparent)]
 struct StereoFrame {
     samples: [i16; 2],
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(transparent)]
 struct SurroundFrame {
     samples: [i16; 6],
@@ -37,7 +37,7 @@ struct SurroundFrame {
 /// A single audio frame, containing a fixed number of samples.
 ///
 /// Only [i16] samples are supported.
-trait Frame: Sized + Clone + Copy {
+trait Frame: Sized + Clone + Copy + PartialEq + Eq {
     fn zero() -> Self;
     fn to_mono(self) -> MonoFrame;
     fn to_stereo(self) -> StereoFrame;
@@ -353,6 +353,269 @@ impl<I: MixerInput> Mixer<I> {
 
         Ok(scratch.as_bytes())
     }
+}
+
+#[cfg(test)]
+mod test {
+    use super::{AsBytes, Frame, MixerInput, Pcm, PcmConfig, RingBuffer};
+    use std::os::fd::BorrowedFd;
+    use std::time::Duration;
+
+    pub(crate) struct TestInput {
+        pub(crate) config: PcmConfig,
+        pub(crate) buffer: RingBuffer,
+    }
+
+    impl TestInput {
+        pub(crate) fn new(config: PcmConfig, contents: &[impl Frame]) -> Self {
+            let test_duration = Duration::from_millis(20);
+            let buffer_size = config.buffer_size_for_duration(test_duration);
+            let mut buffer = RingBuffer::with_capacity(buffer_size);
+            let contents_bytes = contents.as_bytes();
+            assert_eq!(buffer.write(contents_bytes), contents_bytes.len());
+            Self { config, buffer }
+        }
+    }
+
+    impl MixerInput for TestInput {
+        fn fd(&self) -> BorrowedFd<'_> {
+            unimplemented!()
+        }
+        fn config(&self) -> &PcmConfig {
+            &self.config
+        }
+        fn buffer(&self) -> &RingBuffer {
+            &self.buffer
+        }
+        fn buffer_mut(&mut self) -> &mut RingBuffer {
+            &mut self.buffer
+        }
+        fn pcm(&mut self) -> &mut Pcm {
+            unimplemented!()
+        }
+    }
+}
+
+#[test]
+fn test_mix_mono() {
+    use test::TestInput;
+
+    let config = PcmConfig::default().with_channels(1);
+    let inputs = vec![
+        TestInput::new(
+            config,
+            &[MonoFrame { samples: [1] }, MonoFrame { samples: [2] }, MonoFrame { samples: [3] }],
+        ),
+        TestInput::new(
+            config,
+            &[
+                MonoFrame { samples: [10] },
+                MonoFrame { samples: [20] },
+                MonoFrame { samples: [30] },
+            ],
+        ),
+        TestInput::new(
+            config,
+            &[
+                MonoFrame { samples: [100] },
+                MonoFrame { samples: [200] },
+                MonoFrame { samples: [300] },
+            ],
+        ),
+    ];
+    let mut mixer = Mixer::new(inputs).expect("failed to create mixer");
+
+    let result = mixer.mix().expect("failed to mix");
+    let frames = result.as_frames::<StereoFrame>();
+
+    assert_eq!(result.len(), 3 * std::mem::size_of::<StereoFrame>());
+    assert_eq!(frames.len(), 3);
+    assert_eq!(
+        frames,
+        [
+            StereoFrame { samples: [111, 111] },
+            StereoFrame { samples: [222, 222] },
+            StereoFrame { samples: [333, 333] },
+        ]
+    );
+}
+
+#[test]
+fn test_mix_stereo() {
+    use test::TestInput;
+
+    let config = PcmConfig::default().with_channels(2);
+    let inputs = vec![
+        TestInput::new(
+            config,
+            &[
+                StereoFrame { samples: [1, 4] },
+                StereoFrame { samples: [2, 5] },
+                StereoFrame { samples: [3, 6] },
+            ],
+        ),
+        TestInput::new(
+            config,
+            &[
+                StereoFrame { samples: [10, 40] },
+                StereoFrame { samples: [20, 50] },
+                StereoFrame { samples: [30, 60] },
+            ],
+        ),
+        TestInput::new(
+            config,
+            &[
+                StereoFrame { samples: [100, 400] },
+                StereoFrame { samples: [200, 500] },
+                StereoFrame { samples: [300, 600] },
+            ],
+        ),
+    ];
+    let mut mixer = Mixer::new(inputs).expect("failed to create mixer");
+
+    let result = mixer.mix().expect("failed to mix");
+    let frames = result.as_frames::<StereoFrame>();
+
+    assert_eq!(result.len(), 3 * std::mem::size_of::<StereoFrame>());
+    assert_eq!(frames.len(), 3);
+    assert_eq!(
+        frames,
+        [
+            StereoFrame { samples: [111, 444] },
+            StereoFrame { samples: [222, 555] },
+            StereoFrame { samples: [333, 666] },
+        ]
+    );
+}
+
+#[test]
+fn test_mix_surround() {
+    use test::TestInput;
+
+    let config = PcmConfig::default().with_channels(6);
+    let inputs = vec![
+        TestInput::new(
+            config,
+            &[
+                SurroundFrame { samples: [1, -1, 4, -4, 7, -7] },
+                SurroundFrame { samples: [2, -2, 5, -5, 8, -8] },
+                SurroundFrame { samples: [3, -3, 6, -6, 9, -9] },
+            ],
+        ),
+        TestInput::new(
+            config,
+            &[
+                SurroundFrame { samples: [10, -10, 40, -40, 70, -70] },
+                SurroundFrame { samples: [20, -20, 50, -50, 80, -80] },
+                SurroundFrame { samples: [30, -30, 60, -60, 90, -90] },
+            ],
+        ),
+        TestInput::new(
+            config,
+            &[
+                SurroundFrame { samples: [100, -100, 400, -400, 700, -700] },
+                SurroundFrame { samples: [200, -200, 500, -500, 800, -800] },
+                SurroundFrame { samples: [300, -300, 600, -600, 900, -900] },
+            ],
+        ),
+    ];
+    let mut mixer = Mixer::new(inputs).expect("failed to create mixer");
+
+    let result = mixer.mix().expect("failed to mix");
+    let frames = result.as_frames::<StereoFrame>();
+
+    assert_eq!(result.len(), 3 * std::mem::size_of::<StereoFrame>());
+    assert_eq!(frames.len(), 3);
+    // Downmixing 6-channel audio should group odd/even channels
+    assert_eq!(
+        frames,
+        [
+            StereoFrame { samples: [111 + 444 + 777, -111 - 444 - 777] },
+            StereoFrame { samples: [222 + 555 + 888, -222 - 555 - 888] },
+            StereoFrame { samples: [333 + 666 + 999, -333 - 666 - 999] },
+        ]
+    );
+}
+
+#[test]
+fn test_mix_varied() {
+    use test::TestInput;
+
+    let inputs = vec![
+        TestInput::new(
+            PcmConfig::default().with_channels(1),
+            &[MonoFrame { samples: [1] }, MonoFrame { samples: [2] }, MonoFrame { samples: [3] }],
+        ),
+        TestInput::new(
+            PcmConfig::default().with_channels(2),
+            &[
+                StereoFrame { samples: [10, 40] },
+                StereoFrame { samples: [20, 50] },
+                StereoFrame { samples: [30, 60] },
+            ],
+        ),
+        TestInput::new(
+            PcmConfig::default().with_channels(6),
+            &[
+                SurroundFrame { samples: [100, -100, 400, -400, 700, -700] },
+                SurroundFrame { samples: [200, -200, 500, -500, 800, -800] },
+                SurroundFrame { samples: [300, -300, 600, -600, 900, -900] },
+            ],
+        ),
+    ];
+    let mut mixer = Mixer::new(inputs).expect("failed to create mixer");
+
+    let result = mixer.mix().expect("failed to mix");
+    let frames = result.as_frames::<StereoFrame>();
+
+    assert_eq!(result.len(), 3 * std::mem::size_of::<StereoFrame>());
+    assert_eq!(frames.len(), 3);
+    assert_eq!(
+        frames,
+        [
+            // Mono channel duplicated to both output channels.
+            // Surround channels grouped by even/odd.
+            StereoFrame { samples: [1 + 10 + 100 + 400 + 700, 1 + 40 - 100 - 400 - 700] },
+            StereoFrame { samples: [2 + 20 + 200 + 500 + 800, 2 + 50 - 200 - 500 - 800] },
+            StereoFrame { samples: [3 + 30 + 300 + 600 + 900, 3 + 60 - 300 - 600 - 900] },
+        ]
+    );
+}
+
+#[test]
+fn test_mix_mono_with_saturation() {
+    use test::TestInput;
+
+    let config = PcmConfig::default().with_channels(1);
+    let inputs = vec![
+        TestInput::new(
+            config,
+            &[
+                MonoFrame { samples: [0] },
+                MonoFrame { samples: [i16::MIN] },
+                MonoFrame { samples: [i16::MAX] },
+            ],
+        ),
+        TestInput::new(
+            config,
+            &[MonoFrame { samples: [0] }, MonoFrame { samples: [-1] }, MonoFrame { samples: [1] }],
+        ),
+    ];
+    let mut mixer = Mixer::new(inputs).expect("failed to create mixer");
+
+    let result = mixer.mix().expect("failed to mix");
+    let frames = result.as_frames::<StereoFrame>();
+
+    assert_eq!(result.len(), 3 * std::mem::size_of::<StereoFrame>());
+    assert_eq!(frames.len(), 3);
+    assert_eq!(
+        frames,
+        [
+            StereoFrame { samples: [0, 0] },
+            StereoFrame { samples: [i16::MIN, i16::MIN] },
+            StereoFrame { samples: [i16::MAX, i16::MAX] },
+        ]
+    );
 }
 
 #[derive(serde::Deserialize, serde::Serialize, Clone)]
