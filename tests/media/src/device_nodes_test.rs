@@ -2,7 +2,7 @@
 
 use std::fs::DirEntry;
 use std::os::unix::fs::FileTypeExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 fn is_device_file_matching_name(entry: &DirEntry, regex: &str) -> bool {
     // We need to use bytes regex because file_name() is OsString, not String so it may not be UTF-8.
@@ -15,18 +15,26 @@ fn list_files(path: &Path) -> Result<Vec<DirEntry>, std::io::Error> {
     std::fs::read_dir(path)?.collect()
 }
 
-fn matching_device_exists(dir: &Path, filename_regex: &str) -> bool {
+fn list_matching_devices(dir: &Path, filename_regex: &str) -> Vec<PathBuf> {
     list_files(dir)
         .unwrap_or_else(|e| panic!("failed to list {}: {}", dir.display(), e))
-        .iter()
-        .any(|e| is_device_file_matching_name(e, filename_regex))
+        .into_iter()
+        .filter(|entry| is_device_file_matching_name(entry, filename_regex))
+        .map(|entry| PathBuf::from(entry.file_name()))
+        .collect()
+}
+
+fn matching_device_exists(dir: &Path, filename_regex: &str) -> bool {
+    !list_matching_devices(dir, filename_regex).is_empty()
 }
 
 #[test]
-fn test_playback_device_exists() {
-    // Check if an ALSA playback device (/dev/snd/pcmC*D*c) exists. If this fails, the audio driver
-    // did not load correctly.
-    assert!(matching_device_exists(Path::new("/dev/snd"), r"^pcmC\d+D\d+p$"));
+fn test_playback_devices_exist() {
+    // Count available ALSA playback devices (/dev/snd/pcmC*D*c). We expect at least 7:
+    // - 1 backed by virtio-snd provided by Cuttlefish,
+    // - 6 loopback devices.
+    // If this fails, the audio driver(s) did not load correctly.
+    assert!(list_matching_devices(Path::new("/dev/snd"), r"^pcmC\d+D\d+p$").len() >= 7);
 }
 
 #[test]
