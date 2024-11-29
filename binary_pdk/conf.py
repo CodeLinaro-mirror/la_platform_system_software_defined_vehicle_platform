@@ -155,9 +155,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       "^libconcal_api_stable.*$",
       "^libconcal_protos_stable.*$",
     ],
-    "concal/vsidl/**/*": [
-      r"^libconcal_api.*$",
-    ],
     "diagnostics/middleware_extension/**/*": [
       r"^libsdv_mw_rs_diag.*$",
     ],
