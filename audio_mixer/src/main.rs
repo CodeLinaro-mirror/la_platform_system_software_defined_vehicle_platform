@@ -787,11 +787,22 @@ struct PcmDevice {
     channels: Option<u32>,
     /// A matrix used to shuffle data around channels.
     channel_map: Option<ChannelMap>,
+    /// Maximum number of clients that can play audio through this device at the same time.
+    ///
+    /// The mixer will attempt to create that many PCM capture streams, so setting this higher than
+    /// the number supported by the ALSA loopback device will fail.
+    max_clients: Option<u32>,
 }
 
 impl Default for PcmDevice {
     fn default() -> Self {
-        Self { name: "hw:0,0".to_owned(), rate: None, channels: None, channel_map: None }
+        Self {
+            name: "hw:0,0".to_owned(),
+            rate: None,
+            channels: None,
+            channel_map: None,
+            max_clients: None,
+        }
     }
 }
 
@@ -859,8 +870,10 @@ fn try_main() -> Result<()> {
     let buffer_duration = Duration::from_millis(40);
 
     let inputs = inputs
-        .into_iter()
-        .map(|dev| AlsaInput::new(dev, buffer_duration))
+        .iter()
+        .flat_map(|dev| {
+            (0..dev.max_clients.unwrap_or(1)).map(|_| AlsaInput::new(dev.clone(), buffer_duration))
+        })
         .collect::<std::result::Result<Vec<_>, _>>()
         .context("failed to open input PCMs")?;
     let mut mixer = Mixer::new(inputs).context("failed to create mixer")?;
