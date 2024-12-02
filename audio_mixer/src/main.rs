@@ -5,7 +5,7 @@
 
 use anyhow::{bail, Context, Result};
 use clap::Parser;
-use log::info;
+use log::{error, info};
 use std::os::fd::BorrowedFd;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -690,7 +690,7 @@ fn get_config() -> Result<Config> {
     Ok(config)
 }
 
-fn main() -> Result<()> {
+fn try_main() -> Result<()> {
     let Config { inputs, output } = get_config()?;
     let buffer_duration = Duration::from_millis(40);
 
@@ -726,4 +726,9 @@ fn main() -> Result<()> {
             output_buffer.advance(written);
         }
     }
+}
+
+fn main() -> Result<()> {
+    sdv_log::init_logger("sdv_audio_mixer")?;
+    try_main().inspect_err(|e| error!("{e:#?}"))
 }

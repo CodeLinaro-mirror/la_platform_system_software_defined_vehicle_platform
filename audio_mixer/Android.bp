@@ -20,10 +20,11 @@ rust_defaults {
         "liblibc",
         "liblog_rust",
         "librustix",
+        "librustutils",
+        "libsdv_log_rust",
         "libserde",
         "libserde_json",
         "libtinyalsa_bindgen",
-        "librustutils",
     ],
 }
 
