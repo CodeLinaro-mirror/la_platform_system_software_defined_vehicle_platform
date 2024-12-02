@@ -3,9 +3,9 @@
 //! A simple audio mixer that pulls audio from multiple PCM devices using tinyalsa over FFI,
 //! combines them and writes the result out to another PCM device.
 
-use anyhow::{Context, Result};
+use anyhow::{bail, Context, Result};
 use clap::Parser;
-use log::{error, info};
+use log::info;
 use std::os::fd::BorrowedFd;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -650,18 +650,6 @@ struct Config {
     output: PcmDevice,
 }
 
-impl Default for Config {
-    fn default() -> Self {
-        Self {
-            inputs: ["hw:1,0", "hw:1,1", "hw:2,0", "hw:2,1", "hw:3,0", "hw:3,1"]
-                .into_iter()
-                .map(|name| PcmDevice { name: name.to_owned(), ..Default::default() })
-                .collect(),
-            output: PcmDevice { name: "hw:0,0".to_owned(), ..Default::default() },
-        }
-    }
-}
-
 #[derive(clap::Parser)]
 struct Args {
     #[arg(
@@ -689,8 +677,7 @@ fn get_config() -> Result<Config> {
     let config = match std::fs::read_to_string(&config_path) {
         Ok(config) => serde_json::from_str(&config)?,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            error!("audio mixer config file not found: {}, using defaults", config_path.display());
-            Config::default()
+            bail!("audio mixer config file not found: {}", config_path.display());
         }
         Err(other_error) => return Err(other_error.into()),
     };
