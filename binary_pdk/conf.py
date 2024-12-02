@@ -211,13 +211,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
         r"^libsdv_proto_reflection_rs.*$",
     ],
 
-    "health_monitor/catalog/*": [
-      "^libhealth_api.*$",
-      "^libhealth_protos.*$",
-      "^libhealth_vsidl.*$",
-      "^libhealth_vsidl_with_bp_file.*$",
-    ],
-
     # RPC agent interfaces
     "rpc_agent/aidl/**/*": [
       r"^google\.sdv\.rpc-aidl.*$",
@@ -334,6 +327,8 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     "health_monitor/stable/catalog/**/*": [
       r"^libhealth_api_stable.*$",
       r"^libhealth_protos_stable.*$",
+      r"^libhealth_vsidl_stable.*$",
+      r"^libhealth_vsidl_stable_with_bp_file.*$",
     ],
     "health_monitor/stable/generated_rs/**/*": [
         r"^libsdv_mw_rs_com_sdv_google_health_health_monitor_service_bundle.*$",
