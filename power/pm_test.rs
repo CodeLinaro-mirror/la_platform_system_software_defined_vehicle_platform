@@ -1,6 +1,7 @@
 // Copyright 2024 Google LLC
 
 mod pm;
+use crate::pm::PlatformPower;
 use crate::pm::PlatformPowerController;
 use crate::pm::SuspendMode;
 use rustutils::system_properties;

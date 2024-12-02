@@ -9,6 +9,7 @@ rust_defaults {
     defaults: ["sdv@rust_defaults"],
     crate_name: "sdv_pm",
     rustlibs: [
+        "libmockall",
         "libanyhow",
         "liblog_rust",
         "librustutils",
