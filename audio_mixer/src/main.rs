@@ -6,6 +6,7 @@
 use anyhow::{Context, Result};
 use clap::Parser;
 use log::{error, info};
+use std::os::fd::BorrowedFd;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -33,6 +34,9 @@ struct SurroundFrame {
     samples: [i16; 6],
 }
 
+/// A single audio frame, containing a fixed number of samples.
+///
+/// Only [i16] samples are supported.
 trait Frame: Sized + Clone + Copy {
     fn zero() -> Self;
     fn to_mono(self) -> MonoFrame;
@@ -190,51 +194,91 @@ impl<F: Frame> AsBytes for [F] {
     }
 }
 
-struct MixerInput {
+/// A single audio input to the mixer.
+///
+/// The user is responsible for polling [MixerInput::fd()], reading the data from
+/// [MixerInput::pcm()] when the file descriptor becomes readable and putting it in
+/// [MixerInput::buffer_mut()].
+trait MixerInput {
+    /// File descriptor associated with the mixer input. Can be poll()-ed to get a notification
+    /// when audio data is available.
+    fn fd(&self) -> BorrowedFd<'_>;
+
+    /// PCM config of this particular input, containing description of the byte format of audio
+    /// data returned from this input.
+    fn config(&self) -> &PcmConfig;
+
+    /// An internal buffer containing data read from this input.
+    fn buffer(&self) -> &RingBuffer;
+
+    /// A mutable reference to the internal buffer. Note that reading from the buffer requires
+    /// marking returned data as read, so both reads and writes need &mut.
+    fn buffer_mut(&mut self) -> &mut RingBuffer;
+
+    /// PCM accessor for this mixer input.
+    fn pcm(&mut self) -> &mut Pcm;
+
+    /// Number of frames available to read from self.buffer().
+    fn buffer_len_in_frames(&self) -> usize {
+        self.buffer().len() / self.config().frame_size_bytes()
+    }
+
+    /// Maximum number of frames self.buffer() can hold.
+    fn buffer_capacity_in_frames(&self) -> usize {
+        self.buffer().capacity() / self.config().frame_size_bytes()
+    }
+}
+
+/// TinyALSA-backed implementation of [MixerInput].
+struct AlsaInput {
     pcm: Pcm,
     config: PcmConfig,
     buffer: RingBuffer,
 }
 
-impl MixerInput {
-    /// Number of frames available to read from self.buffer().
-    fn buffer_len_frames(&self) -> usize {
-        self.buffer.len() / self.config.frame_size_bytes()
+impl AlsaInput {
+    /// Create a new [AlsaInput] associated with a PCM described by [config], with internal buffer
+    /// large enough to hold at least [buffer_duration] worth of audio data.
+    fn new(dev: PcmDevice, buffer_duration: Duration) -> Result<Self> {
+        let config = dev.to_pcm_config();
+        let ring_buffer_size = config.buffer_size_for_duration(buffer_duration);
+        let buffer = RingBuffer::with_capacity(ring_buffer_size);
+        eprintln!("PCM {}: rate {}, channels {}", &dev.name, config.rate(), config.channels());
+        let pcm = Pcm::open_by_name(&dev.name, PcmFlags::In, config)?;
+        Ok(AlsaInput { pcm, config, buffer })
     }
 }
 
-struct Mixer {
-    inputs: Vec<MixerInput>,
-    // only stereo supported as the output
+impl MixerInput for AlsaInput {
+    fn fd(&self) -> BorrowedFd<'_> {
+        self.pcm.fd()
+    }
+    fn config(&self) -> &PcmConfig {
+        &self.config
+    }
+    fn buffer(&self) -> &RingBuffer {
+        &self.buffer
+    }
+    fn buffer_mut(&mut self) -> &mut RingBuffer {
+        &mut self.buffer
+    }
+    fn pcm(&mut self) -> &mut Pcm {
+        &mut self.pcm
+    }
+}
+
+struct Mixer<I: MixerInput> {
+    inputs: Vec<I>,
+    // only stereo is supported as the output
     tmp_buffer: Vec<StereoFrame>,
 }
 
-impl Mixer {
-    /// Create a new Mixer that pulls audio from [inputs]. The PCMs are initialized using [config],
-    /// and the intermediate buffer for storing mixed audio will be large enough to hold
-    /// [buffer_duration] worth of audio.
-    pub fn new(inputs: &[PcmDevice], buffer_duration: Duration) -> Result<Self> {
-        let inputs = inputs
-            .iter()
-            .map(|dev| -> Result<MixerInput> {
-                let config: PcmConfig = dev.to_pcm_config();
-                let ring_buffer_size = config.buffer_size_for_duration(buffer_duration);
-                let buffer = RingBuffer::with_capacity(ring_buffer_size);
-                eprintln!(
-                    "PCM {}: rate {}, channels {}",
-                    &dev.name,
-                    config.rate(),
-                    config.channels()
-                );
-                let pcm = Pcm::open_by_name(&dev.name, PcmFlags::In, config)?;
-                Ok(MixerInput { pcm, config, buffer })
-            })
-            .collect::<std::result::Result<Vec<_>, _>>()
-            .context("failed to open input PCMs")?;
-
-        let max_buffer_size = inputs.iter().map(|input| input.buffer.capacity()).max().unwrap_or(0);
-        let tmp_buffer =
-            vec![StereoFrame::zero(); max_buffer_size / std::mem::size_of::<StereoFrame>()];
+impl<I: MixerInput> Mixer<I> {
+    /// Create a new Mixer that pulls audio from [inputs].
+    pub fn new(inputs: Vec<I>) -> Result<Self> {
+        let max_frames =
+            inputs.iter().map(<I as MixerInput>::buffer_capacity_in_frames).max().unwrap_or(0);
+        let tmp_buffer = vec![StereoFrame::zero(); max_frames];
 
         Ok(Self { inputs, tmp_buffer })
     }
@@ -243,7 +287,7 @@ impl Mixer {
     pub fn poll_inputs(&mut self) -> Result<()> {
         use rustix::event::{poll, PollFd, PollFlags};
 
-        let fds: Vec<_> = self.inputs.iter().map(|input| input.pcm.fd()).collect();
+        let fds: Vec<_> = self.inputs.iter().map(|input| input.fd()).collect();
         let mut pollfds: Vec<_> = fds.iter().map(|fd| PollFd::new(fd, PollFlags::IN)).collect();
         poll(pollfds.as_mut(), -1).context("poll failed")?;
 
@@ -264,10 +308,10 @@ impl Mixer {
         for idx in ready {
             let input = &mut self.inputs[idx];
             let read = input
-                .pcm
+                .pcm()
                 .read(self.tmp_buffer.as_mut_slice().as_bytes_mut())
                 .context("failed to read input PCM buffer")?;
-            input.buffer.write(read);
+            input.buffer_mut().write(read);
         }
 
         Ok(())
@@ -276,14 +320,15 @@ impl Mixer {
     /// Mix all the inputs and return a buffer that contains the result.
     pub fn mix(&mut self) -> Result<&[u8]> {
         let max_available_frames =
-            self.inputs.iter().map(MixerInput::buffer_len_frames).max().unwrap_or(0);
+            self.inputs.iter().map(<I as MixerInput>::buffer_len_in_frames).max().unwrap_or(0);
 
         let scratch = &mut self.tmp_buffer[..max_available_frames];
         scratch.fill(StereoFrame::zero());
-        for input in &mut self.inputs {
-            let avail =
-                input.buffer.read_at_most(max_available_frames * input.config.frame_size_bytes());
-            match input.config.channels() {
+        for input in self.inputs.iter_mut() {
+            let channels = input.config().channels();
+            let to_read = max_available_frames * input.config().frame_size_bytes();
+            let avail = input.buffer_mut().read_at_most(to_read);
+            match channels {
                 1 => {
                     let frames = avail.as_frames::<MonoFrame>();
                     for (output, input) in scratch.iter_mut().zip(frames) {
@@ -399,7 +444,13 @@ fn main() -> Result<()> {
     let Config { inputs, output } = get_config()?;
     let buffer_duration = Duration::from_millis(40);
 
-    let mut mixer = Mixer::new(&inputs, buffer_duration).context("failed to create mixer")?;
+    let inputs = inputs
+        .into_iter()
+        .map(|dev| AlsaInput::new(dev, buffer_duration))
+        .collect::<std::result::Result<Vec<_>, _>>()
+        .context("failed to open input PCMs")?;
+    let mut mixer = Mixer::new(inputs).context("failed to create mixer")?;
+
     let output_config: PcmConfig = output.to_pcm_config();
     let mut output_pcm = Pcm::open_by_name(&output.name, PcmFlags::Out, output_config)
         .context("failed to open output PCM")?;
