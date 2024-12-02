@@ -34,15 +34,115 @@ struct SurroundFrame {
     samples: [i16; 6],
 }
 
+#[derive(serde::Deserialize, serde::Serialize, Clone, Copy, Debug)]
+#[serde(transparent)]
+struct ChannelMap {
+    /// A 6x6 matrix used to represent which input channels contribute to which output channels,
+    /// and how much.
+    ///
+    /// TL;DR: [to_channel][from_channel] = 0..=255; 0 = silence, 255 = max volume
+    ///
+    /// Each row can be used to determine how to combine the input frame to recreate one of the
+    /// output frame's channels. 0 means the channel is ignored, 255 means it will be copied.
+    /// Intermediate values make the input channel's sound quieter.
+    ///
+    /// For example, [128, 128, 0, 0, 0, 0] means: create an output channel out of first input
+    /// channel at ~50% volume and the second input channel at ~50% volume.
+    map: [[u8; 6]; 6],
+}
+
+impl ChannelMap {
+    const fn identity() -> Self {
+        Self {
+            map: [
+                [255, 0, 0, 0, 0, 0],
+                [0, 255, 0, 0, 0, 0],
+                [0, 0, 255, 0, 0, 0],
+                [0, 0, 0, 255, 0, 0],
+                [0, 0, 0, 0, 255, 0],
+                [0, 0, 0, 0, 0, 255],
+            ],
+        }
+    }
+
+    const fn mono_to_stereo() -> Self {
+        Self {
+            map: [
+                // Duplicate the mono channel to 0/1
+                [255, 0, 0, 0, 0, 0],
+                [255, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0],
+            ],
+        }
+    }
+
+    const fn surround_to_stereo() -> Self {
+        Self {
+            map: [
+                // Even channels -> stereo channel 0
+                // Odd channels -> stereo channel 1
+                [255, 0, 255, 0, 255, 0],
+                [0, 255, 0, 255, 0, 255],
+                [0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0],
+            ],
+        }
+    }
+
+    fn map<const N: usize>(&self, values: [i16; N], dest_channel: usize) -> i16 {
+        values
+            .into_iter()
+            .enumerate()
+            // Calculate on 32-bit values to avoid losing precision.
+            .map(|(idx, val)| i32::from(val) * i32::from(self.map[dest_channel][idx]) / 255i32)
+            .sum::<i32>()
+            .clamp(i16::MIN.into(), i16::MAX.into())
+            .try_into()
+            .unwrap() // should never panic, value was clamped into i16 range
+    }
+}
+
 /// A single audio frame, containing a fixed number of samples.
 ///
 /// Only [i16] samples are supported.
 trait Frame: Sized + Clone + Copy + PartialEq + Eq {
     fn zero() -> Self;
-    fn to_mono(self) -> MonoFrame;
-    fn to_stereo(self) -> StereoFrame;
-    fn to_surround(self) -> SurroundFrame;
-    fn mix_with(self, other: impl Frame) -> Self;
+    fn to_mono(self, channel_map: &ChannelMap) -> MonoFrame;
+    fn to_stereo(self, channel_map: &ChannelMap) -> StereoFrame;
+    fn to_surround(self, channel_map: &ChannelMap) -> SurroundFrame;
+    fn mix_with(self, other: impl Frame, channel_map: &ChannelMap) -> Self;
+}
+
+impl MonoFrame {
+    fn from_mapped<const N: usize>(samples: [i16; N], channel_map: &ChannelMap) -> Self {
+        Self { samples: [channel_map.map(samples, 0)] }
+    }
+}
+
+impl StereoFrame {
+    fn from_mapped<const N: usize>(samples: [i16; N], channel_map: &ChannelMap) -> Self {
+        Self { samples: [channel_map.map(samples, 0), channel_map.map(samples, 1)] }
+    }
+}
+
+impl SurroundFrame {
+    fn from_mapped<const N: usize>(samples: [i16; N], channel_map: &ChannelMap) -> Self {
+        Self {
+            samples: [
+                channel_map.map(samples, 0),
+                channel_map.map(samples, 1),
+                channel_map.map(samples, 2),
+                channel_map.map(samples, 3),
+                channel_map.map(samples, 4),
+                channel_map.map(samples, 5),
+            ],
+        }
+    }
 }
 
 impl Frame for MonoFrame {
@@ -50,20 +150,20 @@ impl Frame for MonoFrame {
         Self { samples: [0i16; 1] }
     }
 
-    fn to_mono(self) -> MonoFrame {
-        self
+    fn to_mono(self, channel_map: &ChannelMap) -> MonoFrame {
+        MonoFrame::from_mapped(self.samples, channel_map)
     }
 
-    fn to_stereo(self) -> StereoFrame {
-        StereoFrame { samples: [self.samples[0]; 2] }
+    fn to_stereo(self, channel_map: &ChannelMap) -> StereoFrame {
+        StereoFrame::from_mapped(self.samples, channel_map)
     }
 
-    fn to_surround(self) -> SurroundFrame {
-        SurroundFrame { samples: [self.samples[0]; 6] }
+    fn to_surround(self, channel_map: &ChannelMap) -> SurroundFrame {
+        SurroundFrame::from_mapped(self.samples, channel_map)
     }
 
-    fn mix_with(self, other: impl Frame) -> Self {
-        let other = other.to_mono();
+    fn mix_with(self, other: impl Frame, channel_map: &ChannelMap) -> Self {
+        let other = other.to_mono(channel_map);
         Self { samples: [self.samples[0].saturating_add(other.samples[0])] }
     }
 }
@@ -73,34 +173,20 @@ impl Frame for StereoFrame {
         Self { samples: [0i16; 2] }
     }
 
-    fn to_mono(self) -> MonoFrame {
-        MonoFrame { samples: [self.samples[0].saturating_add(self.samples[1])] }
+    fn to_mono(self, channel_map: &ChannelMap) -> MonoFrame {
+        MonoFrame::from_mapped(self.samples, channel_map)
     }
 
-    fn to_stereo(self) -> StereoFrame {
-        self
+    fn to_stereo(self, channel_map: &ChannelMap) -> StereoFrame {
+        StereoFrame::from_mapped(self.samples, channel_map)
     }
 
-    fn to_surround(self) -> SurroundFrame {
-        // Assumes frame layout:
-        // [front_left,
-        //  front_right,
-        //  center_left,
-        //  center_right,
-        //  rear_left,
-        //  rear_right]
-        let mut surround = SurroundFrame::zero();
-        surround.samples[0] = self.samples[0];
-        surround.samples[2] = self.samples[0];
-        surround.samples[4] = self.samples[0];
-        surround.samples[1] = self.samples[1];
-        surround.samples[3] = self.samples[1];
-        surround.samples[5] = self.samples[1];
-        surround
+    fn to_surround(self, channel_map: &ChannelMap) -> SurroundFrame {
+        SurroundFrame::from_mapped(self.samples, channel_map)
     }
 
-    fn mix_with(self, other: impl Frame) -> Self {
-        let other = other.to_stereo();
+    fn mix_with(self, other: impl Frame, channel_map: &ChannelMap) -> Self {
+        let other = other.to_stereo(channel_map);
         Self {
             samples: [
                 self.samples[0].saturating_add(other.samples[0]),
@@ -115,32 +201,20 @@ impl Frame for SurroundFrame {
         Self { samples: [0i16; 6] }
     }
 
-    fn to_mono(self) -> MonoFrame {
-        MonoFrame { samples: [self.samples.into_iter().fold(0, |a, b| a.saturating_add(b))] }
+    fn to_mono(self, channel_map: &ChannelMap) -> MonoFrame {
+        MonoFrame::from_mapped(self.samples, channel_map)
     }
 
-    fn to_stereo(self) -> StereoFrame {
-        // Assumes frame layout:
-        // [front_left,
-        //  front_right,
-        //  center_left,
-        //  center_right,
-        //  rear_left,
-        //  rear_right]
-        StereoFrame {
-            samples: [
-                self.samples[0].saturating_add(self.samples[2]).saturating_add(self.samples[4]),
-                self.samples[1].saturating_add(self.samples[3]).saturating_add(self.samples[5]),
-            ],
-        }
+    fn to_stereo(self, channel_map: &ChannelMap) -> StereoFrame {
+        StereoFrame::from_mapped(self.samples, channel_map)
     }
 
-    fn to_surround(self) -> SurroundFrame {
-        self
+    fn to_surround(self, channel_map: &ChannelMap) -> SurroundFrame {
+        SurroundFrame::from_mapped(self.samples, channel_map)
     }
 
-    fn mix_with(self, other: impl Frame) -> Self {
-        let other = other.to_surround();
+    fn mix_with(self, other: impl Frame, channel_map: &ChannelMap) -> Self {
+        let other = other.to_surround(channel_map);
         Self {
             samples: [
                 self.samples[0].saturating_add(other.samples[0]),
@@ -152,6 +226,52 @@ impl Frame for SurroundFrame {
             ],
         }
     }
+}
+
+#[test]
+fn test_mono_map_identity() {
+    let channel_map = ChannelMap::identity();
+    let frame = MonoFrame { samples: [1] };
+
+    assert_eq!(frame.to_mono(&channel_map), frame);
+    assert_eq!(frame.to_stereo(&channel_map), StereoFrame { samples: [1, 0] });
+    assert_eq!(frame.to_surround(&channel_map), SurroundFrame { samples: [1, 0, 0, 0, 0, 0] });
+}
+
+#[test]
+fn test_stereo_map_identity() {
+    let channel_map = ChannelMap::identity();
+    let frame = StereoFrame { samples: [1, 2] };
+
+    assert_eq!(frame.to_mono(&channel_map), MonoFrame { samples: [1] });
+    assert_eq!(frame.to_stereo(&channel_map), frame);
+    assert_eq!(frame.to_surround(&channel_map), SurroundFrame { samples: [1, 2, 0, 0, 0, 0] });
+}
+
+#[test]
+fn test_surround_map_identity() {
+    let channel_map = ChannelMap::identity();
+    let frame = SurroundFrame { samples: [1, 2, 3, 4, 5, 6] };
+
+    assert_eq!(frame.to_mono(&channel_map), MonoFrame { samples: [1] });
+    assert_eq!(frame.to_stereo(&channel_map), StereoFrame { samples: [1, 2] });
+    assert_eq!(frame.to_surround(&channel_map), SurroundFrame { samples: [1, 2, 3, 4, 5, 6] });
+}
+
+#[test]
+fn test_mono_map_to_stereo() {
+    let channel_map = ChannelMap::mono_to_stereo();
+    let frame = MonoFrame { samples: [1] };
+
+    assert_eq!(frame.to_stereo(&channel_map), StereoFrame { samples: [1, 1] });
+}
+
+#[test]
+fn test_surround_map_to_stereo() {
+    let channel_map = ChannelMap::surround_to_stereo();
+    let frame = SurroundFrame { samples: [1, 2, 3, 4, 5, 6] };
+
+    assert_eq!(frame.to_stereo(&channel_map), StereoFrame { samples: [1 + 3 + 5, 2 + 4 + 6] });
 }
 
 trait AsBytes {
@@ -218,6 +338,8 @@ trait MixerInput {
     /// PCM accessor for this mixer input.
     fn pcm(&mut self) -> &mut Pcm;
 
+    fn channel_map(&self) -> &ChannelMap;
+
     /// Number of frames available to read from self.buffer().
     fn buffer_len_in_frames(&self) -> usize {
         self.buffer().len() / self.config().frame_size_bytes()
@@ -234,6 +356,7 @@ struct AlsaInput {
     pcm: Pcm,
     config: PcmConfig,
     buffer: RingBuffer,
+    channel_map: ChannelMap,
 }
 
 impl AlsaInput {
@@ -245,7 +368,17 @@ impl AlsaInput {
         let buffer = RingBuffer::with_capacity(ring_buffer_size);
         eprintln!("PCM {}: rate {}, channels {}", &dev.name, config.rate(), config.channels());
         let pcm = Pcm::open_by_name(&dev.name, PcmFlags::In, config)?;
-        Ok(AlsaInput { pcm, config, buffer })
+        let channel_map = if let Some(channel_map) = dev.channel_map {
+            channel_map
+        } else {
+            match config.channels() {
+                1 => ChannelMap::mono_to_stereo(),
+                2 => ChannelMap::identity(),
+                6 => ChannelMap::surround_to_stereo(),
+                channels => todo!("unsupported channel count: {}", channels),
+            }
+        };
+        Ok(AlsaInput { pcm, config, buffer, channel_map })
     }
 }
 
@@ -264,6 +397,9 @@ impl MixerInput for AlsaInput {
     }
     fn pcm(&mut self) -> &mut Pcm {
         &mut self.pcm
+    }
+    fn channel_map(&self) -> &ChannelMap {
+        &self.channel_map
     }
 }
 
@@ -325,26 +461,27 @@ impl<I: MixerInput> Mixer<I> {
         let scratch = &mut self.tmp_buffer[..max_available_frames];
         scratch.fill(StereoFrame::zero());
         for input in self.inputs.iter_mut() {
+            let channel_map = *input.channel_map();
             let channels = input.config().channels();
             let to_read = max_available_frames * input.config().frame_size_bytes();
             let avail = input.buffer_mut().read_at_most(to_read);
             match channels {
                 1 => {
                     let frames = avail.as_frames::<MonoFrame>();
-                    for (output, input) in scratch.iter_mut().zip(frames) {
-                        *output = output.mix_with(input.to_stereo());
+                    for (output, &input) in scratch.iter_mut().zip(frames) {
+                        *output = output.mix_with(input, &channel_map);
                     }
                 }
                 2 => {
                     let frames = avail.as_frames::<StereoFrame>();
-                    for (output, input) in scratch.iter_mut().zip(frames) {
-                        *output = output.mix_with(*input);
+                    for (output, &input) in scratch.iter_mut().zip(frames) {
+                        *output = output.mix_with(input, &channel_map);
                     }
                 }
                 6 => {
                     let frames = avail.as_frames::<SurroundFrame>();
-                    for (output, input) in scratch.iter_mut().zip(frames) {
-                        *output = output.mix_with(input.to_stereo());
+                    for (output, &input) in scratch.iter_mut().zip(frames) {
+                        *output = output.mix_with(input, &channel_map);
                     }
                 }
                 channels => todo!("unsupported channel count: {}", channels),
@@ -357,23 +494,28 @@ impl<I: MixerInput> Mixer<I> {
 
 #[cfg(test)]
 mod test {
-    use super::{AsBytes, Frame, MixerInput, Pcm, PcmConfig, RingBuffer};
+    use super::{AsBytes, ChannelMap, Frame, MixerInput, Pcm, PcmConfig, RingBuffer};
     use std::os::fd::BorrowedFd;
     use std::time::Duration;
 
     pub(crate) struct TestInput {
         pub(crate) config: PcmConfig,
         pub(crate) buffer: RingBuffer,
+        pub(crate) channel_map: ChannelMap,
     }
 
     impl TestInput {
-        pub(crate) fn new(config: PcmConfig, contents: &[impl Frame]) -> Self {
+        pub(crate) fn new(
+            config: PcmConfig,
+            channel_map: ChannelMap,
+            contents: &[impl Frame],
+        ) -> Self {
             let test_duration = Duration::from_millis(20);
             let buffer_size = config.buffer_size_for_duration(test_duration);
             let mut buffer = RingBuffer::with_capacity(buffer_size);
             let contents_bytes = contents.as_bytes();
             assert_eq!(buffer.write(contents_bytes), contents_bytes.len());
-            Self { config, buffer }
+            Self { config, buffer, channel_map }
         }
     }
 
@@ -393,6 +535,9 @@ mod test {
         fn pcm(&mut self) -> &mut Pcm {
             unimplemented!()
         }
+        fn channel_map(&self) -> &ChannelMap {
+            &self.channel_map
+        }
     }
 }
 
@@ -404,10 +549,12 @@ fn test_mix_mono() {
     let inputs = vec![
         TestInput::new(
             config,
+            ChannelMap::mono_to_stereo(),
             &[MonoFrame { samples: [1] }, MonoFrame { samples: [2] }, MonoFrame { samples: [3] }],
         ),
         TestInput::new(
             config,
+            ChannelMap::mono_to_stereo(),
             &[
                 MonoFrame { samples: [10] },
                 MonoFrame { samples: [20] },
@@ -416,6 +563,7 @@ fn test_mix_mono() {
         ),
         TestInput::new(
             config,
+            ChannelMap::mono_to_stereo(),
             &[
                 MonoFrame { samples: [100] },
                 MonoFrame { samples: [200] },
@@ -448,6 +596,7 @@ fn test_mix_stereo() {
     let inputs = vec![
         TestInput::new(
             config,
+            ChannelMap::identity(),
             &[
                 StereoFrame { samples: [1, 4] },
                 StereoFrame { samples: [2, 5] },
@@ -456,6 +605,7 @@ fn test_mix_stereo() {
         ),
         TestInput::new(
             config,
+            ChannelMap::identity(),
             &[
                 StereoFrame { samples: [10, 40] },
                 StereoFrame { samples: [20, 50] },
@@ -464,6 +614,7 @@ fn test_mix_stereo() {
         ),
         TestInput::new(
             config,
+            ChannelMap::identity(),
             &[
                 StereoFrame { samples: [100, 400] },
                 StereoFrame { samples: [200, 500] },
@@ -496,6 +647,7 @@ fn test_mix_surround() {
     let inputs = vec![
         TestInput::new(
             config,
+            ChannelMap::surround_to_stereo(),
             &[
                 SurroundFrame { samples: [1, -1, 4, -4, 7, -7] },
                 SurroundFrame { samples: [2, -2, 5, -5, 8, -8] },
@@ -504,6 +656,7 @@ fn test_mix_surround() {
         ),
         TestInput::new(
             config,
+            ChannelMap::surround_to_stereo(),
             &[
                 SurroundFrame { samples: [10, -10, 40, -40, 70, -70] },
                 SurroundFrame { samples: [20, -20, 50, -50, 80, -80] },
@@ -512,6 +665,7 @@ fn test_mix_surround() {
         ),
         TestInput::new(
             config,
+            ChannelMap::surround_to_stereo(),
             &[
                 SurroundFrame { samples: [100, -100, 400, -400, 700, -700] },
                 SurroundFrame { samples: [200, -200, 500, -500, 800, -800] },
@@ -544,10 +698,12 @@ fn test_mix_varied() {
     let inputs = vec![
         TestInput::new(
             PcmConfig::default().with_channels(1),
+            ChannelMap::mono_to_stereo(),
             &[MonoFrame { samples: [1] }, MonoFrame { samples: [2] }, MonoFrame { samples: [3] }],
         ),
         TestInput::new(
             PcmConfig::default().with_channels(2),
+            ChannelMap::identity(),
             &[
                 StereoFrame { samples: [10, 40] },
                 StereoFrame { samples: [20, 50] },
@@ -556,6 +712,7 @@ fn test_mix_varied() {
         ),
         TestInput::new(
             PcmConfig::default().with_channels(6),
+            ChannelMap::surround_to_stereo(),
             &[
                 SurroundFrame { samples: [100, -100, 400, -400, 700, -700] },
                 SurroundFrame { samples: [200, -200, 500, -500, 800, -800] },
@@ -590,6 +747,7 @@ fn test_mix_mono_with_saturation() {
     let inputs = vec![
         TestInput::new(
             config,
+            ChannelMap::mono_to_stereo(),
             &[
                 MonoFrame { samples: [0] },
                 MonoFrame { samples: [i16::MIN] },
@@ -598,6 +756,7 @@ fn test_mix_mono_with_saturation() {
         ),
         TestInput::new(
             config,
+            ChannelMap::mono_to_stereo(),
             &[MonoFrame { samples: [0] }, MonoFrame { samples: [-1] }, MonoFrame { samples: [1] }],
         ),
     ];
@@ -620,14 +779,19 @@ fn test_mix_mono_with_saturation() {
 
 #[derive(serde::Deserialize, serde::Serialize, Clone)]
 struct PcmDevice {
+    /// PCM device name, as recognized by tinyalsa. For example: hw:1,0.
     name: String,
+    /// PCM sample rate (samples per second), for example 44100.
     rate: Option<u32>,
+    /// Number of channels in a PCM frame.
     channels: Option<u32>,
+    /// A matrix used to shuffle data around channels.
+    channel_map: Option<ChannelMap>,
 }
 
 impl Default for PcmDevice {
     fn default() -> Self {
-        Self { name: "hw:0,0".to_owned(), rate: None, channels: None }
+        Self { name: "hw:0,0".to_owned(), rate: None, channels: None, channel_map: None }
     }
 }
 
