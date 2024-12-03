@@ -87,6 +87,7 @@ libtower_service(minSdkVersion:34)
 libtracing(minSdkVersion:34)
 libtracing_core(minSdkVersion:34)
 libtry_lock(minSdkVersion:34)
+libupdate_manager_api(minSdkVersion:35)
 libwant(minSdkVersion:34)
 libzerocopy(minSdkVersion:34)
 
