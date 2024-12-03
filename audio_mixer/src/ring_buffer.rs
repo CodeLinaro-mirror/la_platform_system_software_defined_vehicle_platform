@@ -30,6 +30,11 @@ impl RingBuffer {
         self.avail
     }
 
+    /// Return maximum number of bytes that can be stored in the buffer.
+    pub fn capacity(&self) -> usize {
+        self.buf.len()
+    }
+
     /// Return a slice with the contents.
     ///
     /// May return less than self.len() if unread data is not stored in a consecutive chunk of
@@ -70,6 +75,7 @@ impl RingBuffer {
     ///
     /// May return less than self.len() if unread data is not stored in a consecutive chunk of
     /// memory.
+    #[cfg(test)]
     pub fn read(&mut self) -> &[u8] {
         self.read_at_most(self.avail)
     }
@@ -111,7 +117,7 @@ fn ring_buffer_empty_after_create() {
     let buf = RingBuffer::with_capacity(10);
 
     assert_eq!(buf.len(), 0);
-    assert_eq!(buf.get(), &[]);
+    assert_eq!(buf.get(), &[0u8; 0]);
 }
 
 #[test]
@@ -175,7 +181,7 @@ fn ring_buffer_advance_too_much() {
     buf.advance(5);
 
     assert_eq!(buf.len(), 0);
-    assert_eq!(buf.get(), &[]);
+    assert_eq!(buf.get(), &[0u8; 0]);
 }
 
 #[test]
@@ -185,16 +191,16 @@ fn ring_buffer_advance_empty() {
     buf.advance(5);
 
     assert_eq!(buf.len(), 0);
-    assert_eq!(buf.get(), &[]);
+    assert_eq!(buf.get(), &[0u8; 0]);
 }
 
 #[test]
 fn ring_buffer_read_empty() {
     let mut buf = RingBuffer::with_capacity(10);
 
-    assert_eq!(buf.read(), &[]);
+    assert_eq!(buf.read(), &[0u8; 0]);
     assert_eq!(buf.len(), 0);
-    assert_eq!(buf.get(), &[]);
+    assert_eq!(buf.get(), &[0u8; 0]);
 }
 
 #[test]
@@ -205,7 +211,7 @@ fn ring_buffer_read_contiguous() {
 
     assert_eq!(buf.read(), TEST_DATA);
     assert_eq!(buf.len(), 0);
-    assert_eq!(buf.get(), &[]);
+    assert_eq!(buf.get(), &[0u8; 0]);
 }
 
 #[test]
@@ -219,5 +225,5 @@ fn ring_buffer_read_non_contiguous() {
     assert_eq!(buf.read(), &TEST_DATA[1..5]);
     assert_eq!(buf.read(), &TEST_DATA[5..]);
     assert_eq!(buf.len(), 0);
-    assert_eq!(buf.get(), &[]);
+    assert_eq!(buf.get(), &[0u8; 0]);
 }

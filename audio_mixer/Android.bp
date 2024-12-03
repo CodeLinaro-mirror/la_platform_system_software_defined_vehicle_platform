@@ -16,9 +16,14 @@ rust_defaults {
     rustlibs: [
         "libanyhow",
         "libbitflags",
+        "libclap",
         "liblibc",
+        "liblog_rust",
         "librustix",
+        "libserde",
+        "libserde_json",
         "libtinyalsa_bindgen",
+        "librustutils",
     ],
 }
 
@@ -27,6 +32,15 @@ rust_binary {
     defaults: ["sdv_audio_mixer@rust_defaults"],
     system_ext_specific: true,
     init_rc: ["sdv_audio_mixer.rc"],
+    required: [
+        "sdv_audio_mixer_config",
+    ],
+}
+
+prebuilt_etc {
+    name: "sdv_audio_mixer_config",
+    srcs: ["sdv_audio_mixer.conf"],
+    system_ext_specific: true,
 }
 
 rust_test {
