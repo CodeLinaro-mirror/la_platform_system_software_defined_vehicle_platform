@@ -6,6 +6,8 @@ package {
     default_applicable_licenses: ["sdv_license"],
 }
 
+// TODO: b/382022932, b/381536855 - migrate to v1 APIs
+/*
 rust_library {
     name: "libsdvgenerated_benchmark_subscriber",
     crate_name: "sdvgenerated",
@@ -26,3 +28,4 @@ rust_library {
     vendor_available: true,
     product_available: true,
 }
+*/
