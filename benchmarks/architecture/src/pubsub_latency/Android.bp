@@ -3,6 +3,8 @@ package {
     default_applicable_licenses: ["sdv_license"],
 }
 
+// TODO: b/382022932, b/381536855 - migrate to v1 APIs
+/*
 rust_binary {
     name: "sdv_benchmark_publisher_latency",
     crate_name: "sdv_benchmark",
@@ -36,3 +38,4 @@ rust_binary {
     ],
     product_specific: true,
 }
+*/
