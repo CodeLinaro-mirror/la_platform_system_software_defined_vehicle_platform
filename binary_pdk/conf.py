@@ -280,6 +280,10 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     "data_tunnel/libsdv_dt/cpp/include/*": [],
     "data_tunnel/libsdv_dt_core/include/*": [],
 
+    # SOME/IP protos are available
+    "some_ip/proto/**/*": [
+      r"^someip_stack_protos.*$",
+    ],
     # SOME/IP AIDLs are available
     "some_ip/aidl/**/*": [
       r"^google\.sdv\.someip.*$",
