@@ -261,6 +261,7 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     # SD public interfaces
     "service_discovery/aidl/public/**/*": [
       r"^google\.sdv\.authz-aidl.*$",
+      r"^google\.sdv\.ca-aidl.*$",
       r"^google\.sdv\.sd-aidl.*$",
       r"^google\.sdv\.identity-aidl.*$",
       r"^google\.sdv\.mesh\.provisioning-aidl.*$",
