@@ -264,7 +264,7 @@ mod tests {
     }
 
     #[test]
-    fn test_rollback_active_current_equivalent() {
+    fn test_rollback_active_pre_reboot_slots_equivalent() {
         let (oem_updater_impl, fake_system_properties) = setup_oem_updater_impl();
         assert!(oem_updater_impl.prepare().is_ok());
         assert!(oem_updater_impl.activate().is_ok());
@@ -273,6 +273,28 @@ mod tests {
         assert!(fake_system_properties.write(CURRENT_OEM_SLOT_PROPERTY, SLOT_B).is_ok());
 
         assert!(oem_updater_impl.rollback().is_ok());
+        // In this case, the active slot failed to be flipped. Thus, ensure that the OemUpdater has transitioned back to Ready.
+        assert_eq!(oem_updater_impl.get_current_state().unwrap(), UpdateState::Ready);
+        assert_eq!(oem_updater_impl.get_current_slot().unwrap().to_string(), SLOT_B);
+        assert_eq!(oem_updater_impl.get_active_slot().unwrap().to_string(), SLOT_B);
+    }
+
+    #[test]
+    fn test_rollback_active_post_reboot_slots_equivalent() {
+        let (oem_updater_impl, fake_system_properties) = setup_oem_updater_impl();
+        assert!(oem_updater_impl.prepare().is_ok());
+        assert!(oem_updater_impl.activate().is_ok());
+
+        assert!(fake_system_properties.write(ACTIVE_OEM_SLOT_PROPERTY, SLOT_B).is_ok());
+        assert!(fake_system_properties.write(CURRENT_OEM_SLOT_PROPERTY, SLOT_B).is_ok());
+
+        assert!(fake_system_properties
+            .write(OEM_UPDATE_STATE_PROPERTY, UpdateState::ActivePostReboot.into())
+            .is_ok());
+
+        assert!(oem_updater_impl.rollback().is_ok());
+        // In this case, the active slot failed to be flipped. Thus, ensure that the OemUpdater has transitioned back to RollbackReboot.
+        assert_eq!(oem_updater_impl.get_current_state().unwrap(), UpdateState::RollbackReboot);
         assert_eq!(oem_updater_impl.get_current_slot().unwrap().to_string(), SLOT_B);
         assert_eq!(oem_updater_impl.get_active_slot().unwrap().to_string(), SLOT_B);
     }
