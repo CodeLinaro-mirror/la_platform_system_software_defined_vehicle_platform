@@ -12,6 +12,14 @@ fi
 
 SERIAL=$1
 
+# Use the fastboot from the build environment when it's set. This also makes the script use the
+# fastboot from the build artifacts in the QA flow.
+if [ -z "$ANDROID_HOST_OUT" ]; then
+  FASTBOOT="fastboot"
+else
+  FASTBOOT="$ANDROID_HOST_OUT/bin/fastboot"
+fi
+
 # Exit early if any command fails
 set -e
 
@@ -21,12 +29,12 @@ set -o xtrace
 adb -s "$SERIAL" wait-for-device
 adb -s "$SERIAL" reboot bootloader
 sleep 5 # give some time to the reboot to happen
-fastboot connect tcp:"$SERIAL"
+"$FASTBOOT" connect tcp:"$SERIAL"
 sleep 2
 # TODO: b/376256325 - the userdata and metadata partitions should be wiped automatically when
 #       changing between AVB locked and unlocked modes, these manual steps to wipe them should not
 #       be needed with SDV Core Cutlefish, they are not needed with the IVI Cuttlefish target.
-fastboot -s tcp:"$SERIAL" erase userdata
-fastboot -s tcp:"$SERIAL" erase metadata
-fastboot -s tcp:"$SERIAL" flashing lock
-fastboot -s tcp:"$SERIAL" reboot # you need to manually Ctrl+C as the wait never ends.
+"$FASTBOOT" -s tcp:"$SERIAL" erase userdata
+"$FASTBOOT" -s tcp:"$SERIAL" erase metadata
+"$FASTBOOT" -s tcp:"$SERIAL" flashing lock
+"$FASTBOOT" -s tcp:"$SERIAL" reboot # you need to manually Ctrl+C as the wait never ends.
