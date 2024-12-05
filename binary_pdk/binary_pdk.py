@@ -6,6 +6,8 @@ import shutil
 from pathlib import Path
 
 import log
+from binary_pdk_file_report import BinaryPDKTextFileReport
+from binary_pdk_file_reporter import BinaryPDKFileReporter
 from conf import (
   ARCHIVED_MODULES,
   DEVICE_PREBUILT_DIR,
@@ -60,7 +62,11 @@ def glob_once(path, glob):
 
   return output.pop()
 
-def recursive_copy(base_dir, glob, destination_dir):
+def recursive_copy(base_dir: Path, glob: str, destination_dir: Path, file_reporter: BinaryPDKFileReporter):
+  def wrapped_copy(source:str, destination: str) -> str:
+    file_reporter.add_copied_file(glob, source_file=Path(source), destination_file=Path(destination))
+    return shutil.copy2(source, destination)
+
   destination_dir = Path(destination_dir)
   destination_dir.mkdir(parents=True, exist_ok=True)
 
@@ -71,11 +77,13 @@ def recursive_copy(base_dir, glob, destination_dir):
   for source in sources:
     relative_path = source.relative_to(base_dir)
     destination_path = destination_dir / relative_path
+
+    # Use copy2 to preserve metadata
     if source.is_file():
       destination_path.parent.mkdir(parents=True, exist_ok=True)
-      shutil.copy2(source, destination_path)  # Use copy2 to preserve metadata
+      wrapped_copy(source, destination_path)
     elif source.is_dir():
-      shutil.copytree(source, destination_path, dirs_exist_ok=True)
+      shutil.copytree(source, destination_path, dirs_exist_ok=True, copy_function=wrapped_copy)
 
 def load_modules_of_interest(packages_dir: Path, target_name: str, target_override_path: Path | None = None) -> list[str]:
   override_modules = None
@@ -100,11 +108,14 @@ def load_modules_of_interest(packages_dir: Path, target_name: str, target_overri
   return device_modules + device_samples + host_modules + host_samples
 
 def main(args):
-  product_out_dir = args.out_dir / "target/product" / args.target_name
+  product_out_dir: Path = args.out_dir / "target/product" / args.target_name
   host_files = args.out_dir / "host"
   module_info = ModuleInfo(
     glob_once(product_out_dir, "module-info.json"), args.target_name
   )
+  report_destination = product_out_dir / SDV_BINARY_PDK_DIR / "file_report.txt"
+  txt_file_report = BinaryPDKTextFileReport(report_path=report_destination, source_dir=args.src_dir, destination_dir=args.binary_dir)
+  file_reporter = BinaryPDKFileReporter(report=txt_file_report)
 
   log.info("Archiving modules")
   for base_dir, globs in ARCHIVED_MODULES.items():
@@ -112,7 +123,7 @@ def main(args):
     dest_dir = args.binary_dir / SDV_BIN_DIR / base_dir
     for glob in globs.keys():
       log.debug("   %s/%s", base_dir, glob)
-      recursive_copy(src_dir, glob, dest_dir)
+      recursive_copy(src_dir, glob, dest_dir, file_reporter)
 
   packages_dir = product_out_dir / SDV_BINARY_PDK_DIR / "packages"
   modules_of_interest = load_modules_of_interest(packages_dir, args.target_name, args.target_overrides)
@@ -132,12 +143,12 @@ def main(args):
 
   log.debug("Required modules are: %s", required_modules)
 
-  device_archive = OutFiles(product_out_dir)
+  device_archive = OutFiles(product_out_dir, file_reporter=file_reporter)
   archive = {
     FileType.INIT_RC: device_archive,
     FileType.TARGET_FILE: device_archive,
     FileType.VINTF_FRAGMENT: device_archive,
-    FileType.HOST_FILE: OutFiles(host_files),
+    FileType.HOST_FILE: OutFiles(host_files, file_reporter=file_reporter),
   }
 
   for module_name in required_modules:
@@ -178,7 +189,7 @@ def main(args):
         if not archived_files:
           raise FileNotFoundError("Missing file from archive", installed_file)
 
-        log.debug("    Found in archive: %s", archived_files)
+        log.debug("    Found in [%s] archive: %s", file_type, archived_files)
 
         if file_type in (FileType.TARGET_FILE, FileType.VINTF_FRAGMENT, FileType.INIT_RC):
           dest_file = device_prebuilt_dir / installed_file
@@ -190,14 +201,16 @@ def main(args):
         dest_file.parent.mkdir(parents=True, exist_ok=True)
 
         for archived_file in archived_files:
-          extracted_file = archive[file_type].extract(str(archived_file), "/tmp")
+          extracted_file = archive[file_type].copy(str(archived_file), str(dest_file.parent))
           if len(extracted_file) != 1:
-            raise RuntimeError("  More than one file found in archive.")
+            raise RuntimeError(f"  More than one file found for {str(archived_file)} at {str(archive[file_type].host_archive)}.")
 
           log.debug("  Inject prebuilt %s", installed_file)
-          shutil.move(extracted_file[0], dest_file)
 
     android_bp = AndroidBP(base_dir / "Android.bp")
     log.info("  Appending %s", android_bp)
 
     android_bp.add_module(module)
+
+  file_reporter.generate_report()
+  log.info("Wrote file report to %s", report_destination)
