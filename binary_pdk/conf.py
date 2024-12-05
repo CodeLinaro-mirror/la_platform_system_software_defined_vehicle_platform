@@ -210,6 +210,11 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     "common/protos/*": [
         r"^libsdv_proto_reflection_rs.*$",
     ],
+    "crypto_rpc/**/*": [
+      r"^crypto_rpc@rust_defaults.*$",
+      r"^libcrypto_rpc_rs.*$",
+      r"^libcrypto_rpc_unit_tests.*$",
+    ],
 
     # RPC agent interfaces
     "rpc_agent/aidl/**/*": [
