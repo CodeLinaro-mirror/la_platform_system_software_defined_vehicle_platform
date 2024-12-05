@@ -127,12 +127,13 @@ impl OemUpdaterImpl {
 
                 if active_slot == current_slot {
                     info!("Active and current slot are both {:?}, no swapping of active slot required.", active_slot.as_str());
-                    return Ok(());
+                } else {
+                    // The active slot has been switched and must be swapped.
+                    self.system_properties.write(
+                        ACTIVE_OEM_SLOT_PROPERTY,
+                        &active_slot.get_other_slot().to_string(),
+                    )?;
                 }
-
-                // In any of these states, the active slot has been switched and must be swapped.
-                self.system_properties
-                    .write(ACTIVE_OEM_SLOT_PROPERTY, &active_slot.get_other_slot().to_string())?;
 
                 // If in ActivePostReboot, set the state to RollbackReboot and wait for a reboot.
                 if current_state == UpdateState::ActivePostReboot {
