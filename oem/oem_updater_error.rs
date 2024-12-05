@@ -81,9 +81,9 @@ pub enum OemUpdaterError {
         property_name: String,
     },
 
-    /// Error while reading from a file
-    #[error("Failed to read from path '{path_name}': {source}")]
-    FileReadError {
+    /// Error while reading from or writing to a file
+    #[error("Failed to read/write from path '{path_name}': {source}")]
+    IoError {
         /// File path name
         path_name: String,
         /// Source error

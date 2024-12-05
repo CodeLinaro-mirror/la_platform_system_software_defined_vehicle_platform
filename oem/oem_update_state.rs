@@ -172,12 +172,11 @@ impl UpdateStatus {
     }
 
     fn did_system_reboot(&self) -> Result<bool, OemUpdaterError> {
-        let boot_id = fs::read_to_string(PROC_FS_BOOT_ID_PATH).map_err(|e| {
-            OemUpdaterError::FileReadError {
+        let boot_id =
+            fs::read_to_string(PROC_FS_BOOT_ID_PATH).map_err(|e| OemUpdaterError::IoError {
                 path_name: PROC_FS_BOOT_ID_PATH.to_string(),
                 source: Box::new(e),
-            }
-        })?;
+            })?;
 
         let old_boot_id = match self.system_properties.read(OEM_OLD_BOOT_ID_PROPERTY) {
             Ok(value) => value,

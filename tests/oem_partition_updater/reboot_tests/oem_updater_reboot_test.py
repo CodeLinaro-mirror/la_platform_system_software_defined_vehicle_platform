@@ -71,6 +71,28 @@ class SdvOemUpdaterRebootTest(base_test.BaseTestClass):
         self.device.reboot()
         asserts.assert_in("Ready", self.get_current_state())
 
+    def test_prepare_reset_system_properties(self):
+        self.device.adb.root()
+        asserts.assert_in("Ready", self.get_current_state())
+
+        self.device.adb.shell(self.UPDATE_CLIENT_PATH + " prepare")
+        asserts.assert_in("Prepare", self.get_current_state())
+
+        self.device.adb.shell(self.UPDATE_CLIENT_PATH + " activate")
+        asserts.assert_in("ActivePreReboot", self.get_current_state())
+
+        prev_active_slot = self.device.adb.shell(self.UPDATE_CLIENT_PATH + " get-active-slot").decode('utf-8').strip()
+
+        # Wipe the active slot, simulating wiping the data partition.
+        self.device.adb.shell("setprop persist.sdv.active_oem_slot ''")
+        self.device.reboot()
+
+        # Ensure that the same active slot is maintained after rebooting.
+        active_slot = self.device.adb.shell(self.UPDATE_CLIENT_PATH + " get-active-slot").decode('utf-8').strip()
+        asserts.assert_in(prev_active_slot, active_slot)
+
+        self.device.adb.shell(self.UPDATE_CLIENT_PATH + " commit")
+        asserts.assert_in("Ready", self.get_current_state())
 
 if __name__ == '__main__':
     index = sys.argv.index('--')
