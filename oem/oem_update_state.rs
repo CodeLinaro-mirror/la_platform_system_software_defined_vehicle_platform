@@ -103,6 +103,7 @@ pub struct UpdateStatus {
 }
 
 impl UpdateStatus {
+    // LINT.IfChange(update_status_constructor)
     /// UpdateStatus constructor
     pub fn new(
         system_properties: Option<Arc<dyn SystemProperties>>,
@@ -139,6 +140,7 @@ impl UpdateStatus {
 
         Ok(update_status)
     }
+    // LINT.ThenChange(/tests/oem_partition_updater/oem_partition_updater_test.rs:update_status_constructor)
 
     /// UpdateStatus constructor with initial state
     pub fn new_with_state(

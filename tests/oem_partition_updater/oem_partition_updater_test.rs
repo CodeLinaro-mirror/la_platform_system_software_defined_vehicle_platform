@@ -39,6 +39,24 @@ mod tests {
         )
     }
 
+    // LINT.IfChange(update_status_constructor)
+    fn fake_reboot(fake_system_properties: Arc<FakeSystemProperties>) {
+        match fake_system_properties.read(OEM_UPDATE_STATE_PROPERTY).unwrap().as_str() {
+            "ActivePreReboot" => {
+                assert!(fake_system_properties
+                    .write(OEM_UPDATE_STATE_PROPERTY, UpdateState::ActivePostReboot.into())
+                    .is_ok());
+            }
+            "RollbackReboot" => {
+                assert!(fake_system_properties
+                    .write(OEM_UPDATE_STATE_PROPERTY, UpdateState::Ready.into())
+                    .is_ok());
+            }
+            _ => {}
+        }
+    }
+    // LINT.ThenChange(/oem/oem_update_state.rs:update_status_constructor)
+
     #[test]
     fn test_prepare_success() {
         let (oem_updater_impl, _) = setup_oem_updater_impl();
@@ -186,9 +204,7 @@ mod tests {
         let (oem_updater_impl, fake_system_properties) = setup_oem_updater_impl();
         assert!(oem_updater_impl.prepare().is_ok());
         assert!(oem_updater_impl.activate().is_ok());
-        assert!(fake_system_properties
-            .write(OEM_UPDATE_STATE_PROPERTY, UpdateState::ActivePostReboot.into())
-            .is_ok());
+        fake_reboot(fake_system_properties);
 
         assert!(oem_updater_impl.rollback().is_ok());
         assert_eq!(oem_updater_impl.get_current_state().unwrap(), UpdateState::RollbackReboot);
@@ -245,9 +261,7 @@ mod tests {
         let (oem_updater_impl, fake_system_properties) = setup_oem_updater_impl();
         assert!(oem_updater_impl.prepare().is_ok());
         assert!(oem_updater_impl.activate().is_ok());
-        assert!(fake_system_properties
-            .write(OEM_UPDATE_STATE_PROPERTY, UpdateState::ActivePostReboot.into())
-            .is_ok());
+        fake_reboot(fake_system_properties);
 
         assert!(oem_updater_impl.rollback().is_ok());
         assert_eq!(oem_updater_impl.get_current_state().unwrap(), UpdateState::RollbackReboot);
@@ -288,9 +302,7 @@ mod tests {
         assert!(fake_system_properties.write(ACTIVE_OEM_SLOT_PROPERTY, SLOT_B).is_ok());
         assert!(fake_system_properties.write(CURRENT_OEM_SLOT_PROPERTY, SLOT_B).is_ok());
 
-        assert!(fake_system_properties
-            .write(OEM_UPDATE_STATE_PROPERTY, UpdateState::ActivePostReboot.into())
-            .is_ok());
+        fake_reboot(fake_system_properties);
 
         assert!(oem_updater_impl.rollback().is_ok());
         // In this case, the active slot failed to be flipped. Thus, ensure that the OemUpdater has transitioned back to RollbackReboot.
@@ -339,9 +351,7 @@ mod tests {
         assert!(oem_updater_impl.prepare().is_ok());
         assert!(oem_updater_impl.activate().is_ok());
 
-        assert!(fake_system_properties
-            .write(OEM_UPDATE_STATE_PROPERTY, UpdateState::ActivePostReboot.into())
-            .is_ok());
+        fake_reboot(fake_system_properties);
         assert!(oem_updater_impl.commit().is_ok());
 
         // Assert that another update can be prepared after committing the previous update.
@@ -355,10 +365,7 @@ mod tests {
         assert!(oem_updater_impl.prepare().is_ok());
         assert!(oem_updater_impl.activate().is_ok());
 
-        assert!(fake_system_properties
-            .write(OEM_UPDATE_STATE_PROPERTY, UpdateState::ActivePostReboot.into())
-            .is_ok());
-
+        fake_reboot(fake_system_properties);
         assert!(oem_updater_impl.rollback().is_ok());
 
         // Assert that another update cannot be prepared after rolling back the previous update without a reboot.
