@@ -14,6 +14,9 @@ use nix::mount::{mount, umount2, MntFlags, MsFlags};
 use rustutils::system_properties;
 use std::convert::{Into, TryFrom};
 use std::fmt;
+use std::fs::OpenOptions;
+use std::io::Read;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -21,6 +24,7 @@ const OEM_UPDATE_PATH: &str = "/oem_updates";
 const ACTIVE_OEM_SLOT_PROPERTY: &str = "persist.sdv.active_oem_slot";
 // TODO(b/379199763): Determine if this read-only property can be set by the bootloader instead.
 const CURRENT_OEM_SLOT_PROPERTY: &str = "ro.boot.sdv.current_oem_slot";
+const METADATA_FILE_PATH: &str = "/oem_updates/metadata";
 
 /// Oem Updater Implementation
 pub struct OemUpdaterImpl {
@@ -81,15 +85,16 @@ impl OemUpdaterImpl {
         let mut update_status = self.update_status.lock().unwrap();
         update_status.update(UpdateState::Active)?;
 
-        match self.get_current_slot() {
-            Ok(current_slot) => self
-                .system_properties
-                .write(ACTIVE_OEM_SLOT_PROPERTY, &current_slot.get_other_slot().to_string()),
-            Err(err) => {
-                error!("Error getting current slot: {}", err);
-                return Err(err);
-            }
-        }?;
+        if let Err(err) = self.get_current_slot() {
+            error!("Error getting current slot: {}", err);
+        } else {
+            let current_slot = self.get_current_slot().unwrap();
+            let active_slot = current_slot.get_other_slot();
+
+            self.system_properties.write(ACTIVE_OEM_SLOT_PROPERTY, &active_slot.to_string())?;
+            self.write_metadata()?;
+        }
+
         update_status.update(UpdateState::ActivePreReboot)?;
 
         Ok(())
@@ -174,6 +179,43 @@ impl OemUpdaterImpl {
     pub fn get_current_state(&self) -> Result<UpdateState, OemUpdaterError> {
         let update_status = self.update_status.lock().unwrap();
         update_status.get_current_state()
+    }
+
+    fn write_metadata(&self) -> Result<(), OemUpdaterError> {
+        let mut file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(METADATA_FILE_PATH)
+            .map_err(|e| OemUpdaterError::IoError {
+                path_name: METADATA_FILE_PATH.to_string(),
+                source: Box::new(e),
+            })?;
+
+        let mut content = String::new();
+        file.read_to_string(&mut content).map_err(|e| OemUpdaterError::IoError {
+            path_name: METADATA_FILE_PATH.to_string(),
+            source: Box::new(e),
+        })?;
+
+        let active_slot = self.get_active_slot()?;
+        let mut counter: i32 =
+            content.trim().parse().unwrap_or(if active_slot == Slot::A { 1 } else { 0 });
+        counter += 2;
+
+        // Truncate the file to 0 bytes before overwriting with the new value.
+        file.set_len(0).map_err(|e| OemUpdaterError::IoError {
+            path_name: METADATA_FILE_PATH.to_string(),
+            source: Box::new(e),
+        })?;
+
+        write!(file, "{}", counter).map_err(|e| OemUpdaterError::IoError {
+            path_name: METADATA_FILE_PATH.to_string(),
+            source: Box::new(e),
+        })?;
+
+        Ok(())
     }
 }
 
