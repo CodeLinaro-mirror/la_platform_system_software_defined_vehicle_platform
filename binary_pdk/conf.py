@@ -315,6 +315,11 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libvsidl_v1_proto_rs.*$",
     ],
     "vsidl/protos/**/*": [],
+    # VSIDL provider agent api
+    "vsidl_provider_agent/api/**/*": [
+      r"^libvsidl_provider_agent_protos.*$",
+      r"^libvsidl_provider_agent_api.*$",
+    ],
     # Lifecycle Manager
     "lifecycle_management/clientlib/srcs/rust/Android.bp": [],
     "lifecycle_management/clientlib/srcs/rust/src/*": [
