@@ -7,12 +7,9 @@ use crate::{OemSystemProperties, SystemProperties};
 
 use log::info;
 use std::convert::{From, TryFrom};
-use std::fs;
 use std::sync::Arc;
 
 const OEM_UPDATE_STATE_PROPERTY: &str = "persist.sdv.oem_update_state";
-const OEM_OLD_BOOT_ID_PROPERTY: &str = "persist.sdv.oem_old_boot_id";
-const PROC_FS_BOOT_ID_PATH: &str = "/proc/sys/kernel/random/boot_id";
 
 /// OemUpdater update state
 #[derive(Debug, PartialEq, Clone)]
@@ -107,6 +104,7 @@ impl UpdateStatus {
     /// UpdateStatus constructor
     pub fn new(
         system_properties: Option<Arc<dyn SystemProperties>>,
+        did_system_reboot: bool,
     ) -> Result<Self, OemUpdaterError> {
         let mut update_status = UpdateStatus {
             system_properties: system_properties.unwrap_or_else(|| Arc::new(OemSystemProperties)),
@@ -124,7 +122,7 @@ impl UpdateStatus {
             }
             Err(e) => return Err(e),
             Ok(state) => {
-                if !update_status.did_system_reboot()? {
+                if !did_system_reboot {
                     return Ok(update_status);
                 }
 
@@ -169,34 +167,5 @@ impl UpdateStatus {
     pub fn get_current_state(&self) -> Result<UpdateState, OemUpdaterError> {
         let oem_update_state_property = self.system_properties.read(OEM_UPDATE_STATE_PROPERTY)?;
         UpdateState::try_from(oem_update_state_property.as_str())
-    }
-
-    fn did_system_reboot(&self) -> Result<bool, OemUpdaterError> {
-        let boot_id =
-            fs::read_to_string(PROC_FS_BOOT_ID_PATH).map_err(|e| OemUpdaterError::IoError {
-                path_name: PROC_FS_BOOT_ID_PATH.to_string(),
-                source: Box::new(e),
-            })?;
-
-        let old_boot_id = match self.system_properties.read(OEM_OLD_BOOT_ID_PROPERTY) {
-            Ok(value) => value,
-            Err(OemUpdaterError::PropertyNotDefined { property_name: _ }) => {
-                info!(
-                    "The old boot id is not set, setting {:?} to {:?}",
-                    OEM_OLD_BOOT_ID_PROPERTY, boot_id
-                );
-                self.system_properties.write(OEM_OLD_BOOT_ID_PROPERTY, boot_id.as_str())?;
-                return Ok(true);
-            }
-            Err(e) => return Err(e),
-        };
-
-        if boot_id != old_boot_id {
-            info!("Setting old boot id to current boot id: {:?}", boot_id);
-            self.system_properties.write(OEM_OLD_BOOT_ID_PROPERTY, boot_id.as_str())?;
-            Ok(true)
-        } else {
-            Ok(false)
-        }
     }
 }

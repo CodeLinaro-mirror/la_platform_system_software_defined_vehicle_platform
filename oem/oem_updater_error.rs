@@ -38,6 +38,15 @@ pub enum OemUpdaterError {
         path: String,
     },
 
+    /// Remounting error
+    #[error("Failed to remount: {error} for path: {path}")]
+    RemountError {
+        /// Error
+        error: Errno,
+        /// Path
+        path: String,
+    },
+
     /// Invalid Slot
     #[error("Invalid slot name: {slot_name} ")]
     InvalidSlotError {

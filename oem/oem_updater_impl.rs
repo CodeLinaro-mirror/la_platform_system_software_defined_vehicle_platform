@@ -14,17 +14,21 @@ use nix::mount::{mount, umount2, MntFlags, MsFlags};
 use rustutils::system_properties;
 use std::convert::{Into, TryFrom};
 use std::fmt;
+use std::fs;
 use std::fs::OpenOptions;
 use std::io::Read;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+const OEM_PATH: &str = "/oem";
 const OEM_UPDATE_PATH: &str = "/oem_updates";
+const ACTIVE_SLOT_FILE_PATH: &str = "/oem_updates/metadata/active_slot";
 const ACTIVE_OEM_SLOT_PROPERTY: &str = "persist.sdv.active_oem_slot";
 // TODO(b/379199763): Determine if this read-only property can be set by the bootloader instead.
 const CURRENT_OEM_SLOT_PROPERTY: &str = "ro.boot.sdv.current_oem_slot";
-const METADATA_FILE_PATH: &str = "/oem_updates/metadata";
+const OEM_OLD_BOOT_ID_PROPERTY: &str = "persist.sdv.oem_old_boot_id";
+const PROC_FS_BOOT_ID_PATH: &str = "/proc/sys/kernel/random/boot_id";
 
 /// Oem Updater Implementation
 pub struct OemUpdaterImpl {
@@ -40,16 +44,27 @@ impl OemUpdaterImpl {
         mounter: Option<Box<dyn LibcMounter>>,
     ) -> Result<Self, OemUpdaterError> {
         let system_properties = system_properties.unwrap_or_else(|| Arc::new(OemSystemProperties));
+        let did_system_reboot = Self::did_system_reboot(system_properties.clone())?;
 
         // Ensure that the current update status is initialized correctly. Otherwise, notify the caller that the OemUpdaterImpl failed to initialize.
-        let update_status = UpdateStatus::new(Some(system_properties.clone()))
+        let update_status = UpdateStatus::new(Some(system_properties.clone()), did_system_reboot)
             .map_err(|e| OemUpdaterError::InitializationError(Box::new(e)))?;
 
-        Ok(Self {
+        let current_state = update_status.get_current_state()?;
+
+        let oem_updater_impl = OemUpdaterImpl {
             system_properties,
             mounter: mounter.unwrap_or_else(|| Box::new(LibcMounterImpl)),
             update_status: update_status.into(),
-        })
+        };
+
+        // If the current update status is Prepare, ensure that the /oem_updates path is remounted.
+        if did_system_reboot && current_state == UpdateState::Prepare {
+            info!("Initial current state is Prepare. Remounting /oem_updates.");
+            oem_updater_impl.mount_oem_updates()?;
+        }
+
+        Ok(oem_updater_impl)
     }
 
     /// Prepare for an oem partition update.
@@ -57,7 +72,12 @@ impl OemUpdaterImpl {
     pub fn prepare(&self) -> Result<PathBuf, OemUpdaterError> {
         let mut update_status = self.update_status.lock().unwrap();
         update_status.update(UpdateState::Prepare)?;
+        self.remount_and_write_update_state(UpdateState::Prepare)?;
 
+        self.mount_oem_updates()
+    }
+
+    fn mount_oem_updates(&self) -> Result<PathBuf, OemUpdaterError> {
         let writable_slot = self.get_current_slot()?.get_other_slot();
         let source_path_str = self.get_block_device_path(writable_slot)?;
         let source_path = Path::new(&source_path_str);
@@ -92,10 +112,14 @@ impl OemUpdaterImpl {
             let active_slot = current_slot.get_other_slot();
 
             self.system_properties.write(ACTIVE_OEM_SLOT_PROPERTY, &active_slot.to_string())?;
-            self.write_metadata()?;
+            self.write_active_slot()?;
         }
 
         update_status.update(UpdateState::ActivePreReboot)?;
+        self.write_update_state(
+            UpdateState::ActivePreReboot,
+            &format!("{}{}", OEM_UPDATE_PATH, "/metadata/update_state"),
+        )?;
 
         Ok(())
     }
@@ -105,6 +129,7 @@ impl OemUpdaterImpl {
         let mut update_status = self.update_status.lock().unwrap();
         update_status.update(UpdateState::Commit)?;
         update_status.update(UpdateState::Ready)?;
+        self.remount_and_write_update_state(UpdateState::Ready)?;
 
         Ok(())
     }
@@ -143,6 +168,8 @@ impl OemUpdaterImpl {
                 // If in ActivePostReboot, set the state to RollbackReboot and wait for a reboot.
                 if current_state == UpdateState::ActivePostReboot {
                     update_status.update(UpdateState::RollbackReboot)?;
+
+                    self.remount_and_write_update_state(UpdateState::RollbackReboot)?;
                     return Ok(());
                 }
             }
@@ -151,6 +178,7 @@ impl OemUpdaterImpl {
 
         update_status.update(UpdateState::Rollback)?;
         update_status.update(UpdateState::Ready)?;
+        self.remount_and_write_update_state(UpdateState::Ready)?;
         Ok(())
     }
 
@@ -181,21 +209,109 @@ impl OemUpdaterImpl {
         update_status.get_current_state()
     }
 
-    fn write_metadata(&self) -> Result<(), OemUpdaterError> {
+    fn did_system_reboot(
+        system_properties: Arc<dyn SystemProperties>,
+    ) -> Result<bool, OemUpdaterError> {
+        let boot_id =
+            fs::read_to_string(PROC_FS_BOOT_ID_PATH).map_err(|e| OemUpdaterError::IoError {
+                path_name: PROC_FS_BOOT_ID_PATH.to_string(),
+                source: Box::new(e),
+            })?;
+
+        let old_boot_id = match system_properties.read(OEM_OLD_BOOT_ID_PROPERTY) {
+            Ok(value) => value,
+            Err(OemUpdaterError::PropertyNotDefined { property_name: _ }) => {
+                info!(
+                    "The old boot id is not set, setting {:?} to {:?}",
+                    OEM_OLD_BOOT_ID_PROPERTY, boot_id
+                );
+                system_properties.write(OEM_OLD_BOOT_ID_PROPERTY, boot_id.as_str())?;
+                return Ok(true);
+            }
+            Err(e) => return Err(e),
+        };
+
+        if boot_id != old_boot_id {
+            info!("Setting old boot id to current boot id: {:?}", boot_id);
+            system_properties.write(OEM_OLD_BOOT_ID_PROPERTY, boot_id.as_str())?;
+            Ok(true)
+        } else {
+            Ok(false)
+        }
+    }
+
+    /// Remount /oem as writable and write update status.
+    fn remount_and_write_update_state(
+        &self,
+        update_state: UpdateState,
+    ) -> Result<(), OemUpdaterError> {
+        let remount_flags = MsFlags::MS_NOATIME
+            | MsFlags::MS_NOSUID
+            | MsFlags::MS_NODEV
+            | MsFlags::MS_NOEXEC
+            | MsFlags::MS_REMOUNT;
+
+        // The /oem path is the active slot. Store the current oem update state on the active slot.
+        let target_path = Path::new(OEM_PATH);
+        self.mounter.mount(Path::new(""), target_path, "f2fs", remount_flags).map_err(|e| {
+            OemUpdaterError::RemountError {
+                error: e,
+                path: target_path.to_string_lossy().to_string(),
+            }
+        })?;
+
+        self.write_update_state(
+            update_state,
+            &format!("{}{}", OEM_PATH, "/metadata/update_state"),
+        )?;
+
+        self.mounter
+            .mount(Path::new(""), target_path, "f2fs", remount_flags | MsFlags::MS_RDONLY)
+            .map_err(|e| OemUpdaterError::RemountError {
+                error: e,
+                path: target_path.to_string_lossy().to_string(),
+            })?;
+
+        Ok(())
+    }
+
+    fn write_update_state(
+        &self,
+        update_state: UpdateState,
+        file_path: &str,
+    ) -> Result<(), OemUpdaterError> {
+        let update_state_str: &str = update_state.into();
+        let mut file =
+            OpenOptions::new().write(true).create(true).truncate(true).open(file_path).map_err(
+                |e| OemUpdaterError::IoError {
+                    path_name: file_path.to_string(),
+                    source: Box::new(e),
+                },
+            )?;
+
+        write!(file, "{}", update_state_str).map_err(|e| OemUpdaterError::IoError {
+            path_name: file_path.to_string(),
+            source: Box::new(e),
+        })?;
+
+        Ok(())
+    }
+
+    fn write_active_slot(&self) -> Result<(), OemUpdaterError> {
         let mut file = OpenOptions::new()
             .read(true)
             .write(true)
             .create(true)
             .truncate(false)
-            .open(METADATA_FILE_PATH)
+            .open(ACTIVE_SLOT_FILE_PATH)
             .map_err(|e| OemUpdaterError::IoError {
-                path_name: METADATA_FILE_PATH.to_string(),
+                path_name: ACTIVE_SLOT_FILE_PATH.to_string(),
                 source: Box::new(e),
             })?;
 
         let mut content = String::new();
         file.read_to_string(&mut content).map_err(|e| OemUpdaterError::IoError {
-            path_name: METADATA_FILE_PATH.to_string(),
+            path_name: ACTIVE_SLOT_FILE_PATH.to_string(),
             source: Box::new(e),
         })?;
 
@@ -206,12 +322,12 @@ impl OemUpdaterImpl {
 
         // Truncate the file to 0 bytes before overwriting with the new value.
         file.set_len(0).map_err(|e| OemUpdaterError::IoError {
-            path_name: METADATA_FILE_PATH.to_string(),
+            path_name: ACTIVE_SLOT_FILE_PATH.to_string(),
             source: Box::new(e),
         })?;
 
         write!(file, "{}", counter).map_err(|e| OemUpdaterError::IoError {
-            path_name: METADATA_FILE_PATH.to_string(),
+            path_name: ACTIVE_SLOT_FILE_PATH.to_string(),
             source: Box::new(e),
         })?;
 
