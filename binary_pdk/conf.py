@@ -298,14 +298,9 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_config_provider.*$",
     ],
     "vsidl/middleware/**/*": [
-      r"^libsdv_middleware_pubsub.*$",
       r"^libsdv_mw_local_comms.*$",
       r"^libsdv_mw_rs_comms.*$",
       r"^libsdv_mw_rs_sdv_comms.*$",
-      r"^libsdvmiddleware_common.*$",
-      r"^libsdvmiddleware_rpc_grpc_proto.*$",
-      r"^libsdvmiddleware_rpc_grpc_transport.*$",
-      r"^libsdvmiddleware_rpc.*$",
     ],
     # Common SDV libraries
     "sdv/Android.bp": [],
@@ -317,7 +312,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     ],
     # This is the Android.bp for the vsidl/protos which is archived in the next key
     "vsidl/Android.bp": [
-      r"^libvsidl_reflection.*$",
       r"^libvsidl_v1_proto_rs.*$",
     ],
     "vsidl/protos/**/*": [],
