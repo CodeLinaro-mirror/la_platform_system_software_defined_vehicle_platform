@@ -174,6 +174,9 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"libcom_sdv_google_diagnostics_security_access_security_access_service_rpc_rs.*$",
       r"libsdv_mw_rs_com_sdv_google_diagnostics_diagnostics_manager.*$",
     ],
+    "catalog/Android.bp": [
+      r"^sdv_v1_catalog_files.*$",
+    ],
     "samples/concal/stable/generated_rs/**/*": [
       r"^libcom_sdv_google_concal_calib_client_calibratable_service_rpc_rs.*$",
       r"^libcom_sdv_google_concal_calib_con_cal_calibration_notification_service_rpc_rs.*$",
@@ -204,6 +207,14 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     "vpm/stable/vsidl/**/*": [
       r"^libsdv_vpm_api.*$",
     ],
+    "vpm/generated_rs/**/*": [
+      r"^libsdv_mw_rs_com_sdv_google_vpm_client_vpm_system_client.*$",
+      r"^libcom_sdv_google_vpm_client_power_notification_service_rpc_rs.*$",
+      r"^libsdv_mw_rs_com_sdv_google_vpm_vehicle_client_subscriber_vehicle_state_subscriber.*$",
+      r"^libsdv_mw_rs_com_sdv_google_vpm_vpm_system_service_bundle.*$",
+      r"^libcom_sdv_google_vpm_vpm_system_service_rpc_rs.*$",
+      r"^libsdv_mw_rs_test_sdv_vpm_vpm_system_client.*$",
+    ],
   },
   "core_services": {
     # SDV common proto
@@ -214,6 +225,14 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^crypto_rpc@rust_defaults.*$",
       r"^libcrypto_rpc_rs.*$",
       r"^libcrypto_rpc_unit_tests.*$",
+    ],
+
+    "orchestration/engine/stable/generated_rs/**/*": [
+      r"^libcom_sdv_google_orchestrator_custom_state_service_rpc_rs.*$",
+    ],
+
+    "orchestration/engine/stable/vsidl/**/*": [
+      r"^libsdv_orch_api_stable.*$",
     ],
 
     # RPC agent interfaces
@@ -306,6 +325,17 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     "sdv/Android.bp": [],
     "sdv/src/*": [
       r"^libsdv_rs.*$",
+    ],
+    "update_manager/catalog/*": [
+      r"^libupdate_manager_api.*$",
+      r"^libupdate_manager_protos.*$",
+      r"^update_manager_v1_catalog_files.*$",
+    ],
+    "update_manager/generated_rs/**/*": [
+      r"^libsdv_mw_rs_com_sdv_google_update_manager_update_manager_agent.*$",
+      r"^libcom_sdv_google_update_manager_update_manager_service_rpc_rs.*$",
+      r"^libsdv_mw_rs_com_sdv_google_update_manager_update_manager_client.*$",
+      r"^libcom_sdv_google_update_manager_update_manager_listener_service_rpc_rs.*$",
     ],
     "vsidl/common/**/*": [
       r"^libsdv_vsidl_common.*$",
