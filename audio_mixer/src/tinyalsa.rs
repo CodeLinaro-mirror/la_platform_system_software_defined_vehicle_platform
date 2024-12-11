@@ -167,7 +167,6 @@ impl Pcm {
         unsafe { tinyalsa_bindgen::pcm_is_ready(self.ptr.as_ptr()) != 0 }
     }
 
-    #[allow(dead_code)]
     pub fn name(&self) -> &str {
         &self.name
     }

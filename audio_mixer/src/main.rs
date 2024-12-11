@@ -5,9 +5,11 @@
 
 use anyhow::{bail, Context, Result};
 use clap::Parser;
-use log::{error, info};
+use log::{debug, error, info};
+use std::collections::HashMap;
 use std::os::fd::BorrowedFd;
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 mod ring_buffer;
@@ -122,11 +124,31 @@ impl MonoFrame {
     fn from_mapped<const N: usize>(samples: [i16; N], channel_map: &ChannelMap) -> Self {
         Self { samples: [channel_map.map(samples, 0)] }
     }
+
+    fn apply_volume(mut self, volume_percent: [i32; 1]) -> Self {
+        for (sample, volume) in self.samples.iter_mut().zip(volume_percent.iter()) {
+            *sample = (i32::from(*sample) * volume / 100)
+                .clamp(i16::MIN.into(), i16::MAX.into())
+                .try_into()
+                .unwrap();
+        }
+        self
+    }
 }
 
 impl StereoFrame {
     fn from_mapped<const N: usize>(samples: [i16; N], channel_map: &ChannelMap) -> Self {
         Self { samples: [channel_map.map(samples, 0), channel_map.map(samples, 1)] }
+    }
+
+    fn apply_volume(mut self, volume_percent: [i32; 2]) -> Self {
+        for (sample, volume) in self.samples.iter_mut().zip(volume_percent.iter()) {
+            *sample = (i32::from(*sample) * volume / 100)
+                .clamp(i16::MIN.into(), i16::MAX.into())
+                .try_into()
+                .unwrap();
+        }
+        self
     }
 }
 
@@ -142,6 +164,16 @@ impl SurroundFrame {
                 channel_map.map(samples, 5),
             ],
         }
+    }
+
+    fn apply_volume(mut self, volume_percent: [i32; 6]) -> Self {
+        for (sample, volume) in self.samples.iter_mut().zip(volume_percent.iter()) {
+            *sample = (i32::from(*sample) * volume / 100)
+                .clamp(i16::MIN.into(), i16::MAX.into())
+                .try_into()
+                .unwrap();
+        }
+        self
     }
 }
 
@@ -321,7 +353,6 @@ impl<F: Frame> AsBytes for [F] {
 /// [MixerInput::buffer_mut()].
 trait MixerInput {
     /// Input name, in the same format as is recognized by tinyalsa (for example, "hw:0,0").
-    #[allow(dead_code)]
     fn name(&self) -> &str;
 
     /// File descriptor associated with the mixer input. Can be poll()-ed to get a notification
@@ -412,10 +443,42 @@ impl MixerInput for AlsaInput {
     }
 }
 
+struct VolumeControls {
+    controls: HashMap<String, Mutex<Vec<i32>>>,
+}
+
+const MAX_VOLUME: i32 = 100i32;
+
+impl VolumeControls {
+    fn new_from_inputs(inputs: &[impl MixerInput]) -> Self {
+        let controls: HashMap<String, Mutex<Vec<i32>>> = inputs
+            .iter()
+            .map(|i| {
+                let name = i.name().to_owned();
+                let channels =
+                    i.config().channels().try_into().expect("sizeof(u32) > sizeof(usize)");
+                let volume = vec![MAX_VOLUME; channels];
+                (name, Mutex::new(volume))
+            })
+            .collect();
+
+        Self { controls }
+    }
+
+    fn get_for_device(&self, device_name: &str) -> Vec<i32> {
+        let Some(volume) = self.controls.get(device_name) else {
+            debug!("requested volume for invalid device: {device_name}");
+            return Vec::new();
+        };
+        volume.lock().unwrap().clone()
+    }
+}
+
 struct Mixer<I: MixerInput> {
     inputs: Vec<I>,
     // only stereo is supported as the output
     tmp_buffer: Vec<StereoFrame>,
+    volume_controls: Arc<VolumeControls>,
 }
 
 impl<I: MixerInput> Mixer<I> {
@@ -424,8 +487,14 @@ impl<I: MixerInput> Mixer<I> {
         let max_frames =
             inputs.iter().map(<I as MixerInput>::buffer_capacity_in_frames).max().unwrap_or(0);
         let tmp_buffer = vec![StereoFrame::zero(); max_frames];
+        let volume_controls = Arc::new(VolumeControls::new_from_inputs(&inputs));
 
-        Ok(Self { inputs, tmp_buffer })
+        Ok(Self { inputs, tmp_buffer, volume_controls })
+    }
+
+    #[allow(dead_code)]
+    pub fn volume_controls(&self) -> Arc<VolumeControls> {
+        self.volume_controls.clone()
     }
 
     /// Wait until more data becomes available on any input and read it.
@@ -470,27 +539,33 @@ impl<I: MixerInput> Mixer<I> {
         let scratch = &mut self.tmp_buffer[..max_available_frames];
         scratch.fill(StereoFrame::zero());
         for input in self.inputs.iter_mut() {
-            let channel_map = *input.channel_map();
             let channels = input.config().channels();
+            let channel_map = *input.channel_map();
+            let volume = self.volume_controls.get_for_device(input.name());
+
             let to_read = max_available_frames * input.config().frame_size_bytes();
             let avail = input.buffer_mut().read_at_most(to_read);
+
             match channels {
                 1 => {
+                    let volume = <[i32; 1]>::try_from(volume).unwrap_or([MAX_VOLUME; 1]);
                     let frames = avail.as_frames::<MonoFrame>();
                     for (output, &input) in scratch.iter_mut().zip(frames) {
-                        *output = output.mix_with(input, &channel_map);
+                        *output = output.mix_with(input.apply_volume(volume), &channel_map);
                     }
                 }
                 2 => {
+                    let volume = <[i32; 2]>::try_from(volume).unwrap_or([MAX_VOLUME; 2]);
                     let frames = avail.as_frames::<StereoFrame>();
                     for (output, &input) in scratch.iter_mut().zip(frames) {
-                        *output = output.mix_with(input, &channel_map);
+                        *output = output.mix_with(input.apply_volume(volume), &channel_map);
                     }
                 }
                 6 => {
+                    let volume = <[i32; 6]>::try_from(volume).unwrap_or([MAX_VOLUME; 6]);
                     let frames = avail.as_frames::<SurroundFrame>();
                     for (output, &input) in scratch.iter_mut().zip(frames) {
-                        *output = output.mix_with(input, &channel_map);
+                        *output = output.mix_with(input.apply_volume(volume), &channel_map);
                     }
                 }
                 channels => todo!("unsupported channel count: {}", channels),
