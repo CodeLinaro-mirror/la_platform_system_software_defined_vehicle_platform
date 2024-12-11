@@ -315,6 +315,7 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     # core_services/vsidl
     "vsidl/provider/**/*": [
       r"^libsdv_config_provider.*$",
+      r"^generate_vsidl_someip_files_test_v1_catalog_files.*$",
     ],
     "vsidl/middleware/**/*": [
       r"^libsdv_mw_local_comms.*$",
