@@ -293,11 +293,7 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libbinary_layout$",
     ],
 
-    # Data tunnel headers and Rust wrappers
-    "data_tunnel/libsdv_dt/rs/**/*": [
-      r"^libsdv_dt_rust.*$",
-    ],
-    "data_tunnel/libsdv_dt/cpp/include/*": [],
+    # Data tunnel core C++ library
     "data_tunnel/libsdv_dt_core/include/*": [],
 
     # SOME/IP protos are available
@@ -457,10 +453,6 @@ IGNORED_CLASSES = [
 # Extra configurations per module. The values defined here will appear in the
 # generated Android.bp file.
 SDV_MODULES_TEMPLATES = {
-  # libsdv_dt header files
-  "libsdv_dt": {
-    "export_include_dirs": ["libsdv_dt/cpp/include"]
-  },
   # libsdv_dt_core header files
   "libsdv_dt_core": {
     "export_include_dirs": ["libsdv_dt_core/include"]
