@@ -5,7 +5,7 @@
 
 use anyhow::{bail, Context, Result};
 use clap::Parser;
-use log::{debug, error, info};
+use log::{debug, error, info, warn};
 use std::collections::HashMap;
 use std::os::fd::BorrowedFd;
 use std::path::PathBuf;
@@ -377,6 +377,9 @@ trait MixerInput {
     /// mixing.
     fn channel_map(&self) -> &ChannelMap;
 
+    /// ID used to represent the input in the volume control API.
+    fn volume_control_id(&self) -> &str;
+
     /// Number of frames available to read from self.buffer().
     fn buffer_len_in_frames(&self) -> usize {
         self.buffer().len() / self.config().frame_size_bytes()
@@ -394,6 +397,58 @@ struct AlsaInput {
     config: PcmConfig,
     buffer: RingBuffer,
     channel_map: ChannelMap,
+    volume_control_id: String,
+}
+
+// Extract (card_id, device_id) out of a device name in the form of "hw:CARD,DEVICE".
+fn get_ids_from_device_name(device_name: &str) -> Option<(u32, u32)> {
+    let mut iterator = device_name.strip_prefix("hw:").map(|s| s.split(','))?;
+    let card = iterator.next().and_then(|s| s.parse::<u32>().ok())?;
+    let device = iterator.next().and_then(|s| s.parse::<u32>().ok())?;
+    if iterator.next().is_some() {
+        None
+    } else {
+        Some((card, device))
+    }
+}
+
+// For a give device name (like "hw:1,0"), return one that should be used when exposing volume
+// controls.
+//
+// The volume control ID is a string that represents tinyalsa device, like "hw:1,0", just as the
+// device name. However, it is be different than the device name for snd-aloop devices, where
+// the capture end and the matching playback end differ. For example, playing audio to hw:1,0 is
+// received by the sdv_audio_mixer process on hw:1,1 (and vice versa).
+//
+// See https://www.alsa-project.org/wiki/Matrix:Module-aloop
+fn volume_control_id_for_device(device_name: &str) -> String {
+    let Some((card, device)) = get_ids_from_device_name(device_name) else {
+        debug!("not a recognized device name: {device_name}; expected: hw:CARD_ID,DEVICE_ID");
+        return device_name.to_owned();
+    };
+
+    let device_filename = PathBuf::from(format!("/sys/class/sound/pcmC{card}D{device}p"));
+    let path = match device_filename.canonicalize() {
+        Ok(path) => path.display().to_string(),
+        Err(e) => {
+            warn!(
+                concat!(
+                    "Failed to check if {} is backed by snd-aloop; assuming ",
+                    "no. If this is wrong, it will result in unexpected ",
+                    "behavior of audio volume controls. Reason: {:?}"
+                ),
+                device_name, e
+            );
+            return device_name.to_owned();
+        }
+    };
+    let is_loopback = path.starts_with("/sys/devices/platform/snd_aloop");
+
+    if is_loopback {
+        format!("hw:{},{}", card, if device == 0 { 1 } else { 0 })
+    } else {
+        device_name.to_owned()
+    }
 }
 
 impl AlsaInput {
@@ -415,7 +470,9 @@ impl AlsaInput {
                 channels => todo!("unsupported channel count: {}", channels),
             }
         };
-        Ok(AlsaInput { pcm, config, buffer, channel_map })
+        let volume_control_id = volume_control_id_for_device(&dev.name);
+        debug!("volume control ID = {} for {}", &volume_control_id, &dev.name);
+        Ok(AlsaInput { pcm, config, buffer, channel_map, volume_control_id })
     }
 }
 
@@ -440,6 +497,9 @@ impl MixerInput for AlsaInput {
     }
     fn channel_map(&self) -> &ChannelMap {
         &self.channel_map
+    }
+    fn volume_control_id(&self) -> &str {
+        &self.volume_control_id
     }
 }
 
@@ -541,7 +601,7 @@ impl<I: MixerInput> Mixer<I> {
         for input in self.inputs.iter_mut() {
             let channels = input.config().channels();
             let channel_map = *input.channel_map();
-            let volume = self.volume_controls.get_for_device(input.name());
+            let volume = self.volume_controls.get_for_device(input.volume_control_id());
 
             let to_read = max_available_frames * input.config().frame_size_bytes();
             let avail = input.buffer_mut().read_at_most(to_read);
@@ -605,7 +665,7 @@ mod test {
 
     impl MixerInput for TestInput {
         fn name(&self) -> &str {
-            unimplemented!()
+            "hw:0,0"
         }
         fn fd(&self) -> BorrowedFd<'_> {
             unimplemented!()
@@ -624,6 +684,9 @@ mod test {
         }
         fn channel_map(&self) -> &ChannelMap {
             &self.channel_map
+        }
+        fn volume_control_id(&self) -> &str {
+            "hw:0,0"
         }
     }
 }
