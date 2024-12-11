@@ -1,0 +1,19 @@
+// Copyright 2024 Google LLC
+
+package {
+    default_team: "trendy_team_automotive",
+    default_applicable_licenses: ["sdv_license"],
+}
+
+python_test_host {
+    name: "oem_updater_e2e_test",
+    main: "oem_updater_e2e_test.py",
+    srcs: ["oem_updater_e2e_test.py"],
+    libs: ["mobly"],
+    data: [
+        "oem_updater_e2e_test_config.yaml",
+    ],
+    test_options: {
+        unit_test: false,
+    },
+}
