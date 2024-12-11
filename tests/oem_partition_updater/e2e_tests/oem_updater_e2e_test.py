@@ -21,6 +21,9 @@ class SdvOemUpdaterE2ETest(base_test.BaseTestClass):
         self.device = self.register_controller(android_device)[0]
         self.UPDATE_CLIENT_PATH = "/product/bin/sdv_oem_partition_update_client"
 
+    def setup_test(self):
+        self.device.adb.root()
+
     def teardown_test(self):
         # Clean up test files
         self.device.adb.shell("mount -o rw,remount /oem")
@@ -36,27 +39,57 @@ class SdvOemUpdaterE2ETest(base_test.BaseTestClass):
         else:
             asserts.fail(f"Expected {error_message} error, but command succeeded.")
 
+    def assert_full_update(self, payload_data):
+        self.device.adb.shell(self.UPDATE_CLIENT_PATH + " prepare")
+        self.device.adb.shell(f"echo {payload_data} > /oem_updates/{PAYLOAD_FILE}")
+        self.device.adb.shell(self.UPDATE_CLIENT_PATH + " activate")
+        self.device.reboot()
+        self.device.adb.shell(self.UPDATE_CLIENT_PATH + " commit")
+        payload_output = self.device.adb.shell(f"cat /oem/{PAYLOAD_FILE}").decode('utf-8').strip()
+        asserts.assert_equal(payload_data, payload_output)
+
     def test_oem_dir_contents_update(self):
         payload_data = "test"
-        self.device.adb.root()
         self.device.adb.shell(self.UPDATE_CLIENT_PATH + " prepare")
 
         self.device.adb.shell(f"echo {payload_data} > /oem_updates/{PAYLOAD_FILE}")
 
         self.device.adb.shell(self.UPDATE_CLIENT_PATH + " activate")
         self.device.reboot()
+
+        # Ensure that the correct payload file is present after the active slot is switched.
+        payload_output = self.device.adb.shell(f"cat /oem/{PAYLOAD_FILE}").decode('utf-8').strip()
+        asserts.assert_equal(payload_data, payload_output)
+
         self.device.adb.shell(self.UPDATE_CLIENT_PATH + " commit")
 
         payload_output = self.device.adb.shell(f"cat /oem/{PAYLOAD_FILE}").decode('utf-8').strip()
         asserts.assert_equal(payload_data, payload_output)
         self.assert_read_only("/oem/test.txt", "Read-only file system")
 
+    def test_oem_dir_contents_after_two_updates(self):
+        self.assert_full_update("update1")
+        self.assert_full_update("update2")
+
+    def test_oem_dir_contents_after_rollback(self):
+        payload_data = "update1"
+        self.assert_full_update(payload_data)
+
+        # Rollback to Update 1
+        self.device.adb.shell(self.UPDATE_CLIENT_PATH + " prepare")
+        self.device.adb.shell(f"echo update2 > /oem_updates/{PAYLOAD_FILE}")
+        self.device.adb.shell(self.UPDATE_CLIENT_PATH + " activate")
+        self.device.reboot()
+        self.device.adb.shell(self.UPDATE_CLIENT_PATH + " rollback")
+        self.device.reboot()
+
+        payload_output = self.device.adb.shell(f"cat /oem/{PAYLOAD_FILE}").decode('utf-8').strip()
+        asserts.assert_equal(payload_data, payload_output)
+
     def test_oem_updates_dir_read_only(self):
-        self.device.adb.root()
         self.assert_read_only("/oem_updates/test.txt", "Read-only file system")
 
     def test_oem_dir_read_only(self):
-        self.device.adb.root()
         self.assert_read_only("/oem/test.txt", "Read-only file system")
 
 if __name__ == '__main__':

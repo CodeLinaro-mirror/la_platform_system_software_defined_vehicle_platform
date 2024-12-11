@@ -155,7 +155,7 @@ impl OemUpdaterImpl {
                 let active_slot = self.get_active_slot()?;
                 let current_slot = self.get_current_slot()?;
 
-                if active_slot == current_slot {
+                if active_slot == current_slot && current_state != UpdateState::ActivePostReboot {
                     info!("Active and current slot are both {:?}, no swapping of active slot required.", active_slot.as_str());
                 } else {
                     // The active slot has been switched and must be swapped.
