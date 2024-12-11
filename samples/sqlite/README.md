@@ -23,13 +23,13 @@ Rust and C++.
 3.  Observe the logs in logcat:
 
     ```bash
-    adb logcat -d | grep sqlite_rust
+    adb logcat -s sqlite_rust_sample_se.. -d
     ```
 
     Output:
 
     ```
-    I sqlite_rust_sample_se..: Creating or opening database at /data/service_bundle_data/rust.sqlite.db...
+    I sqlite_rust_sample_se..: Creating or opening database at /data/service_bundle_data/sqlite.db...
     I sqlite_rust_sample_se..: Users stored in the database: [User { id: 1, name: "Monsieur Durand" }, User { id: 2, name: "Erika Mustermann" }, User { id: 3, name: "John Doe" }]
     ```
 
@@ -42,7 +42,7 @@ Rust and C++.
 5.  Observe the logs in logcat:
 
     ```bash
-    adb logcat -d | grep lifecycle_service_bundle_runner
+    adb logcat -s lifecycle_service_bundle_runner -d
     ```
 
     Output:
