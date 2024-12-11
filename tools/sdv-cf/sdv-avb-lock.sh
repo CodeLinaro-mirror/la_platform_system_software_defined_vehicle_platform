@@ -28,7 +28,7 @@ set -o xtrace
 
 adb -s "$SERIAL" wait-for-device
 adb -s "$SERIAL" reboot bootloader
-sleep 5 # give some time to the reboot to happen
+sleep 10 # give some time to the reboot to happen
 "$FASTBOOT" connect tcp:"$SERIAL"
 sleep 2
 # TODO: b/376256325 - the userdata and metadata partitions should be wiped automatically when
