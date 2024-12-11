@@ -353,13 +353,13 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_lifecycle_client_rust.*$",
     ],
     # Health Monitor
-    "health_monitor/stable/catalog/**/*": [
-      r"^libhealth_api_stable.*$",
-      r"^libhealth_protos_stable.*$",
-      r"^libhealth_vsidl_stable.*$",
-      r"^libhealth_vsidl_stable_with_bp_file.*$",
+    "health_monitor/catalog/**/*": [
+      r"^libhealth_api.*$",
+      r"^libhealth_protos.*$",
+      r"^libhealth_vsidl.*$",
+      r"^libhealth_vsidl_with_bp_file.*$",
     ],
-    "health_monitor/stable/generated_rs/**/*": [
+    "health_monitor/generated_rs/**/*": [
         r"^libsdv_mw_rs_com_sdv_google_health_health_monitor_service_bundle.*$",
         r"^libcom_sdv_google_health_health_monitor_registration_service_rpc_rs.*$",
         r"^libcom_sdv_google_health_health_monitor_service_rpc_rs.*$",
