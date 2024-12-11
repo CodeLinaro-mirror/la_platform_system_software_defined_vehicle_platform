@@ -320,6 +320,10 @@ impl<F: Frame> AsBytes for [F] {
 /// [MixerInput::pcm()] when the file descriptor becomes readable and putting it in
 /// [MixerInput::buffer_mut()].
 trait MixerInput {
+    /// Input name, in the same format as is recognized by tinyalsa (for example, "hw:0,0").
+    #[allow(dead_code)]
+    fn name(&self) -> &str;
+
     /// File descriptor associated with the mixer input. Can be poll()-ed to get a notification
     /// when audio data is available.
     fn fd(&self) -> BorrowedFd<'_>;
@@ -338,6 +342,8 @@ trait MixerInput {
     /// PCM accessor for this mixer input.
     fn pcm(&mut self) -> &mut Pcm;
 
+    /// Channel mapping that should be applied to data read from [MixerInput::buffer()] when
+    /// mixing.
     fn channel_map(&self) -> &ChannelMap;
 
     /// Number of frames available to read from self.buffer().
@@ -383,6 +389,9 @@ impl AlsaInput {
 }
 
 impl MixerInput for AlsaInput {
+    fn name(&self) -> &str {
+        self.pcm.name()
+    }
     fn fd(&self) -> BorrowedFd<'_> {
         self.pcm.fd()
     }
@@ -520,6 +529,9 @@ mod test {
     }
 
     impl MixerInput for TestInput {
+        fn name(&self) -> &str {
+            unimplemented!()
+        }
         fn fd(&self) -> BorrowedFd<'_> {
             unimplemented!()
         }
