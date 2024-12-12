@@ -14,8 +14,7 @@ use nix::mount::{mount, umount2, MntFlags, MsFlags};
 use rustutils::system_properties;
 use std::convert::{Into, TryFrom};
 use std::fmt;
-use std::fs;
-use std::fs::OpenOptions;
+use std::fs::{create_dir_all, read_to_string, OpenOptions};
 use std::io::Read;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -213,7 +212,7 @@ impl OemUpdaterImpl {
         system_properties: Arc<dyn SystemProperties>,
     ) -> Result<bool, OemUpdaterError> {
         let boot_id =
-            fs::read_to_string(PROC_FS_BOOT_ID_PATH).map_err(|e| OemUpdaterError::IoError {
+            read_to_string(PROC_FS_BOOT_ID_PATH).map_err(|e| OemUpdaterError::IoError {
                 path_name: PROC_FS_BOOT_ID_PATH.to_string(),
                 source: Box::new(e),
             })?;
@@ -280,6 +279,10 @@ impl OemUpdaterImpl {
         update_state: UpdateState,
         file_path: &str,
     ) -> Result<(), OemUpdaterError> {
+        create_dir_all(std::path::Path::new(file_path).parent().unwrap()).map_err(|e| {
+            OemUpdaterError::IoError { path_name: file_path.to_string(), source: Box::new(e) }
+        })?;
+
         let update_state_str: &str = update_state.into();
         let mut file =
             OpenOptions::new().write(true).create(true).truncate(true).open(file_path).map_err(
@@ -298,6 +301,13 @@ impl OemUpdaterImpl {
     }
 
     fn write_active_slot(&self) -> Result<(), OemUpdaterError> {
+        create_dir_all(std::path::Path::new(ACTIVE_SLOT_FILE_PATH).parent().unwrap()).map_err(
+            |e| OemUpdaterError::IoError {
+                path_name: ACTIVE_SLOT_FILE_PATH.to_string(),
+                source: Box::new(e),
+            },
+        )?;
+
         let mut file = OpenOptions::new()
             .read(true)
             .write(true)
