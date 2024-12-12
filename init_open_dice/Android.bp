@@ -151,6 +151,7 @@ rust_binary {
     ],
     stem: "init_open_dice",
     vendor: true,
+    cfgs: ["init_open_dice_vendor"],
 }
 
 rust_defaults {
