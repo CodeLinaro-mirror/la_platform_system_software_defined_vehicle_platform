@@ -51,6 +51,9 @@
     {
       "name": "init_open_dice_tests"
     },
+    {
+      "name": "vts_kernel_checkpoint_test"
+    },
     // Run apexd tests in postsubmit only. It's not going to be affected by SDV
     // changes, but we still want to know they work on SDV.
     {
