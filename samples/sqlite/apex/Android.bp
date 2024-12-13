@@ -20,8 +20,8 @@ apex {
         // Linker configuration to enable loading library from apex.
         "com.sdv.google.sample.sqlite.linker-config",
     ],
-    // TODO: b/333868045 - make it updatable when all SDV dependencies are ready.
-    updatable: false,
+    updatable: true,
+    min_sdk_version: "35",
     // This module is installed into /product partition.
     product_specific: true,
     key: "com.android.sdv.samples.key",
