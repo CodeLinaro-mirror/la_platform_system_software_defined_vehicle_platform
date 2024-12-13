@@ -10,7 +10,7 @@ rust_protobuf {
     crate_name: "benchmark_messages_catalog",
     protos: [
         "*.proto",
-        ":libconcal_protos_stable",
+        ":libconcal_protos",
     ],
     source_stem: "benchmark_messages_catalog_source",
     rustlibs: ["libvsidl_syntax"],

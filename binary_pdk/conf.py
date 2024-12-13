@@ -151,9 +151,9 @@ class ModuleFiles:
 ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
   "automotive_services": {
     "concal/README.md": [],
-    "concal/stable/catalog/*": [
-      "^libconcal_api_stable.*$",
-      "^libconcal_protos_stable.*$",
+    "concal/catalog/*": [
+      "^libconcal_api.*$",
+      "^libconcal_protos.*$",
     ],
     "diagnostics/middleware_extension/**/*": [
       r"^libsdv_mw_rs_diag.*$",
@@ -177,7 +177,7 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     "catalog/Android.bp": [
       r"^sdv_v1_catalog_files.*$",
     ],
-    "samples/concal/stable/generated_rs/**/*": [
+    "samples/concal/src/generated_rs/**/*": [
       r"^libcom_sdv_google_concal_calib_client_calibratable_service_rpc_rs.*$",
       r"^libcom_sdv_google_concal_calib_con_cal_calibration_notification_service_rpc_rs.*$",
       r"^libcom_sdv_google_concal_calib_server_con_cal_calibration_service_rpc_rs.*$",
