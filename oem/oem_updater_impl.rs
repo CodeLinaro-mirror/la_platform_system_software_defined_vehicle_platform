@@ -33,6 +33,7 @@ const PROC_FS_BOOT_ID_PATH: &str = "/proc/sys/kernel/random/boot_id";
 pub struct OemUpdaterImpl {
     system_properties: Arc<dyn SystemProperties>,
     mounter: Box<dyn LibcMounter>,
+    metadata_writer: Arc<dyn MetadataWriter>,
     update_status: Mutex<UpdateStatus>,
 }
 
@@ -41,6 +42,7 @@ impl OemUpdaterImpl {
     pub fn new(
         system_properties: Option<Arc<dyn SystemProperties>>,
         mounter: Option<Box<dyn LibcMounter>>,
+        metadata_writer: Option<Arc<dyn MetadataWriter>>,
     ) -> Result<Self, OemUpdaterError> {
         let system_properties = system_properties.unwrap_or_else(|| Arc::new(OemSystemProperties));
         let did_system_reboot = Self::did_system_reboot(system_properties.clone())?;
@@ -54,6 +56,7 @@ impl OemUpdaterImpl {
         let oem_updater_impl = OemUpdaterImpl {
             system_properties,
             mounter: mounter.unwrap_or_else(|| Box::new(LibcMounterImpl)),
+            metadata_writer: metadata_writer.unwrap_or_else(|| Arc::new(MetadataWriterImpl)),
             update_status: update_status.into(),
         };
 
@@ -111,11 +114,11 @@ impl OemUpdaterImpl {
             let active_slot = current_slot.get_other_slot();
 
             self.system_properties.write(ACTIVE_OEM_SLOT_PROPERTY, &active_slot.to_string())?;
-            self.write_active_slot()?;
+            self.metadata_writer.write_active_slot(self.get_active_slot()?)?;
         }
 
         update_status.update(UpdateState::ActivePreReboot)?;
-        self.write_update_state(
+        self.metadata_writer.write_update_state(
             UpdateState::ActivePreReboot,
             &format!("{}{}", OEM_UPDATE_PATH, "/metadata/update_state"),
         )?;
@@ -259,7 +262,7 @@ impl OemUpdaterImpl {
             }
         })?;
 
-        self.write_update_state(
+        self.metadata_writer.write_update_state(
             update_state,
             &format!("{}{}", OEM_PATH, "/metadata/update_state"),
         )?;
@@ -270,76 +273,6 @@ impl OemUpdaterImpl {
                 error: e,
                 path: target_path.to_string_lossy().to_string(),
             })?;
-
-        Ok(())
-    }
-
-    fn write_update_state(
-        &self,
-        update_state: UpdateState,
-        file_path: &str,
-    ) -> Result<(), OemUpdaterError> {
-        create_dir_all(std::path::Path::new(file_path).parent().unwrap()).map_err(|e| {
-            OemUpdaterError::IoError { path_name: file_path.to_string(), source: Box::new(e) }
-        })?;
-
-        let update_state_str: &str = update_state.into();
-        let mut file =
-            OpenOptions::new().write(true).create(true).truncate(true).open(file_path).map_err(
-                |e| OemUpdaterError::IoError {
-                    path_name: file_path.to_string(),
-                    source: Box::new(e),
-                },
-            )?;
-
-        write!(file, "{}", update_state_str).map_err(|e| OemUpdaterError::IoError {
-            path_name: file_path.to_string(),
-            source: Box::new(e),
-        })?;
-
-        Ok(())
-    }
-
-    fn write_active_slot(&self) -> Result<(), OemUpdaterError> {
-        create_dir_all(std::path::Path::new(ACTIVE_SLOT_FILE_PATH).parent().unwrap()).map_err(
-            |e| OemUpdaterError::IoError {
-                path_name: ACTIVE_SLOT_FILE_PATH.to_string(),
-                source: Box::new(e),
-            },
-        )?;
-
-        let mut file = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .open(ACTIVE_SLOT_FILE_PATH)
-            .map_err(|e| OemUpdaterError::IoError {
-                path_name: ACTIVE_SLOT_FILE_PATH.to_string(),
-                source: Box::new(e),
-            })?;
-
-        let mut content = String::new();
-        file.read_to_string(&mut content).map_err(|e| OemUpdaterError::IoError {
-            path_name: ACTIVE_SLOT_FILE_PATH.to_string(),
-            source: Box::new(e),
-        })?;
-
-        let active_slot = self.get_active_slot()?;
-        let mut counter: i32 =
-            content.trim().parse().unwrap_or(if active_slot == Slot::A { 1 } else { 0 });
-        counter += 2;
-
-        // Truncate the file to 0 bytes before overwriting with the new value.
-        file.set_len(0).map_err(|e| OemUpdaterError::IoError {
-            path_name: ACTIVE_SLOT_FILE_PATH.to_string(),
-            source: Box::new(e),
-        })?;
-
-        write!(file, "{}", counter).map_err(|e| OemUpdaterError::IoError {
-            path_name: ACTIVE_SLOT_FILE_PATH.to_string(),
-            source: Box::new(e),
-        })?;
 
         Ok(())
     }
@@ -461,5 +394,92 @@ impl LibcMounter for LibcMounterImpl {
 
     fn umount2(&self, path: &Path) -> Result<(), nix::Error> {
         umount2(path, MntFlags::empty())
+    }
+}
+
+/// Wrapper used to write metadata disk.
+#[automock]
+pub trait MetadataWriter: Send + Sync {
+    /// Write update status.
+    fn write_update_state(
+        &self,
+        update_state: UpdateState,
+        file_path: &str,
+    ) -> Result<(), OemUpdaterError>;
+
+    /// Write active slot.
+    fn write_active_slot(&self, slot: Slot) -> Result<(), OemUpdaterError>;
+}
+
+struct MetadataWriterImpl;
+
+impl MetadataWriter for MetadataWriterImpl {
+    fn write_update_state(
+        &self,
+        update_state: UpdateState,
+        file_path: &str,
+    ) -> Result<(), OemUpdaterError> {
+        create_dir_all(std::path::Path::new(file_path).parent().unwrap()).map_err(|e| {
+            OemUpdaterError::IoError { path_name: file_path.to_string(), source: Box::new(e) }
+        })?;
+
+        let update_state_str: &str = update_state.into();
+        let mut file =
+            OpenOptions::new().write(true).create(true).truncate(true).open(file_path).map_err(
+                |e| OemUpdaterError::IoError {
+                    path_name: file_path.to_string(),
+                    source: Box::new(e),
+                },
+            )?;
+
+        write!(file, "{}", update_state_str).map_err(|e| OemUpdaterError::IoError {
+            path_name: file_path.to_string(),
+            source: Box::new(e),
+        })?;
+
+        Ok(())
+    }
+
+    fn write_active_slot(&self, active_slot: Slot) -> Result<(), OemUpdaterError> {
+        create_dir_all(std::path::Path::new(ACTIVE_SLOT_FILE_PATH).parent().unwrap()).map_err(
+            |e| OemUpdaterError::IoError {
+                path_name: ACTIVE_SLOT_FILE_PATH.to_string(),
+                source: Box::new(e),
+            },
+        )?;
+
+        let mut file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(ACTIVE_SLOT_FILE_PATH)
+            .map_err(|e| OemUpdaterError::IoError {
+                path_name: ACTIVE_SLOT_FILE_PATH.to_string(),
+                source: Box::new(e),
+            })?;
+
+        let mut content = String::new();
+        file.read_to_string(&mut content).map_err(|e| OemUpdaterError::IoError {
+            path_name: ACTIVE_SLOT_FILE_PATH.to_string(),
+            source: Box::new(e),
+        })?;
+
+        let mut counter: i32 =
+            content.trim().parse().unwrap_or(if active_slot == Slot::A { 1 } else { 0 });
+        counter += 2;
+
+        // Truncate the file to 0 bytes before overwriting with the new value.
+        file.set_len(0).map_err(|e| OemUpdaterError::IoError {
+            path_name: ACTIVE_SLOT_FILE_PATH.to_string(),
+            source: Box::new(e),
+        })?;
+
+        write!(file, "{}", counter).map_err(|e| OemUpdaterError::IoError {
+            path_name: ACTIVE_SLOT_FILE_PATH.to_string(),
+            source: Box::new(e),
+        })?;
+
+        Ok(())
     }
 }
