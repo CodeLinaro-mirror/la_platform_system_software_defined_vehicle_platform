@@ -23,6 +23,7 @@ rust_ffi_shared {
     apex_available: [
         "//apex_available:anyapex",
     ],
+    min_sdk_version: "35",
     product_specific: true,
 }
 
