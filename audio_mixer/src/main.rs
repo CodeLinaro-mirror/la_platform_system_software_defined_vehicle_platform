@@ -458,7 +458,7 @@ impl AlsaInput {
         let config = dev.to_pcm_config();
         let ring_buffer_size = config.buffer_size_for_duration(buffer_duration);
         let buffer = RingBuffer::with_capacity(ring_buffer_size);
-        eprintln!("PCM {}: rate {}, channels {}", &dev.name, config.rate(), config.channels());
+        debug!("PCM {}: rate {}, channels {}", &dev.name, config.rate(), config.channels());
         let pcm = Pcm::open_by_name(&dev.name, PcmFlags::In, config)?;
         let channel_map = if let Some(channel_map) = dev.channel_map {
             channel_map
@@ -934,7 +934,7 @@ struct PcmDevice {
     /// PCM sample rate (samples per second), for example 44100.
     rate: Option<u32>,
     /// Number of channels in a PCM frame.
-    channels: Option<u32>,
+    channel_count: Option<u32>,
     /// A matrix used to shuffle data around channels.
     channel_map: Option<ChannelMap>,
     /// Maximum number of clients that can play audio through this device at the same time.
@@ -949,7 +949,7 @@ impl Default for PcmDevice {
         Self {
             name: "hw:0,0".to_owned(),
             rate: None,
-            channels: None,
+            channel_count: None,
             channel_map: None,
             max_clients: None,
         }
@@ -962,7 +962,7 @@ impl PcmDevice {
         if let Some(rate) = self.rate {
             config = config.with_rate(FrameCount::from(rate));
         }
-        if let Some(channels) = self.channels {
+        if let Some(channels) = self.channel_count {
             config = config.with_channels(channels);
         }
         config
