@@ -14,13 +14,28 @@ using android::sdv::samples::sqlite::SQLiteSampleServiceBundle;
 // Registers service bundle to receive lifecycle events.
 REGISTER_SERVICE_BUNDLE(SQLiteSampleServiceBundle);
 
+namespace {
+
+// TODO: b/381209295 - Use the API for determining a service bundle's data directory once available
+std::string get_service_bundle_data_dir_path(sdv_comms::id::ServiceFqin fqin) {
+    return "/data/service_bundle_data/" + std::string(fqin.sdv_package_name()) + "/" +
+            std::string(fqin.service_bundle_name());
+}
+
+}  // namespace
+
 namespace android::sdv::samples::sqlite {
-SQLiteSampleServiceBundle::SQLiteSampleServiceBundle(
-        [[maybe_unused]] sdv_comms::ctx::Context context) :
+SQLiteSampleServiceBundle::SQLiteSampleServiceBundle(sdv_comms::ctx::Context context) :
       ServiceBundle(context) {
     LOG(INFO) << "SQLiteSampleServiceBundle - creating or opening database";
 
-    const std::string kDbPath = "/data/service_bundle_data/cpp.sqlite.db";
+    auto fqinResult = context.GetSelfFqin();
+    if (!fqinResult.has_value()) {
+        LOG(ERROR) << "Failed to obtain FQIN: " << fqinResult.error();
+        return;
+    }
+
+    const std::string kDbPath = get_service_bundle_data_dir_path(fqinResult.value()) + "/sqlite.db";
     const int kSqliteFlags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE;
     const int openResult = sqlite3_open_v2(kDbPath.c_str(), &mDb, kSqliteFlags,
                                            /*zVfsModuleName=*/nullptr);
