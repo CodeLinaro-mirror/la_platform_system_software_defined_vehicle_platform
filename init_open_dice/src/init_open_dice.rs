@@ -38,7 +38,14 @@ fn get_device_path() -> Result<PathBuf> {
     {
         bail!("Invalid DICE handover file name: {file_name}");
     }
-    Ok(PathBuf::from("/product/etc/").join(file_name))
+
+    #[cfg(init_open_dice_vendor)]
+    const HANDOVER_DIR: &str = "/vendor/etc/";
+
+    #[cfg(not(init_open_dice_vendor))]
+    const HANDOVER_DIR: &str = "/product/etc/";
+
+    Ok(PathBuf::from(HANDOVER_DIR).join(file_name))
 }
 
 /// Returns a hard-coded path to the real open-dice device
@@ -47,6 +54,10 @@ fn get_device_path() -> Result<PathBuf> {
     Ok(PathBuf::from("/dev/open-dice0"))
 }
 
+#[cfg(init_open_dice_vendor)]
+const PROP_DEVICE_WIPED: &str = "ro.vendor.init_open_dice.device_wiped";
+
+#[cfg(not(init_open_dice_vendor))]
 const PROP_DEVICE_WIPED: &str = "ro.init_open_dice.device_wiped";
 
 fn main() {
