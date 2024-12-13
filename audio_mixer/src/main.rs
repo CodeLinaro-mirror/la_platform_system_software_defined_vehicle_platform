@@ -5,9 +5,11 @@
 
 use anyhow::{bail, Context, Result};
 use clap::Parser;
-use log::{error, info};
+use log::{debug, error, info, warn};
+use std::collections::HashMap;
 use std::os::fd::BorrowedFd;
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 mod ring_buffer;
@@ -122,11 +124,31 @@ impl MonoFrame {
     fn from_mapped<const N: usize>(samples: [i16; N], channel_map: &ChannelMap) -> Self {
         Self { samples: [channel_map.map(samples, 0)] }
     }
+
+    fn apply_volume(mut self, volume_percent: [i32; 1]) -> Self {
+        for (sample, volume) in self.samples.iter_mut().zip(volume_percent.iter()) {
+            *sample = (i32::from(*sample) * volume / 100)
+                .clamp(i16::MIN.into(), i16::MAX.into())
+                .try_into()
+                .unwrap();
+        }
+        self
+    }
 }
 
 impl StereoFrame {
     fn from_mapped<const N: usize>(samples: [i16; N], channel_map: &ChannelMap) -> Self {
         Self { samples: [channel_map.map(samples, 0), channel_map.map(samples, 1)] }
+    }
+
+    fn apply_volume(mut self, volume_percent: [i32; 2]) -> Self {
+        for (sample, volume) in self.samples.iter_mut().zip(volume_percent.iter()) {
+            *sample = (i32::from(*sample) * volume / 100)
+                .clamp(i16::MIN.into(), i16::MAX.into())
+                .try_into()
+                .unwrap();
+        }
+        self
     }
 }
 
@@ -142,6 +164,16 @@ impl SurroundFrame {
                 channel_map.map(samples, 5),
             ],
         }
+    }
+
+    fn apply_volume(mut self, volume_percent: [i32; 6]) -> Self {
+        for (sample, volume) in self.samples.iter_mut().zip(volume_percent.iter()) {
+            *sample = (i32::from(*sample) * volume / 100)
+                .clamp(i16::MIN.into(), i16::MAX.into())
+                .try_into()
+                .unwrap();
+        }
+        self
     }
 }
 
@@ -320,6 +352,9 @@ impl<F: Frame> AsBytes for [F] {
 /// [MixerInput::pcm()] when the file descriptor becomes readable and putting it in
 /// [MixerInput::buffer_mut()].
 trait MixerInput {
+    /// Input name, in the same format as is recognized by tinyalsa (for example, "hw:0,0").
+    fn name(&self) -> &str;
+
     /// File descriptor associated with the mixer input. Can be poll()-ed to get a notification
     /// when audio data is available.
     fn fd(&self) -> BorrowedFd<'_>;
@@ -338,7 +373,12 @@ trait MixerInput {
     /// PCM accessor for this mixer input.
     fn pcm(&mut self) -> &mut Pcm;
 
+    /// Channel mapping that should be applied to data read from [MixerInput::buffer()] when
+    /// mixing.
     fn channel_map(&self) -> &ChannelMap;
+
+    /// ID used to represent the input in the volume control API.
+    fn volume_control_id(&self) -> &str;
 
     /// Number of frames available to read from self.buffer().
     fn buffer_len_in_frames(&self) -> usize {
@@ -357,6 +397,58 @@ struct AlsaInput {
     config: PcmConfig,
     buffer: RingBuffer,
     channel_map: ChannelMap,
+    volume_control_id: String,
+}
+
+// Extract (card_id, device_id) out of a device name in the form of "hw:CARD,DEVICE".
+fn get_ids_from_device_name(device_name: &str) -> Option<(u32, u32)> {
+    let mut iterator = device_name.strip_prefix("hw:").map(|s| s.split(','))?;
+    let card = iterator.next().and_then(|s| s.parse::<u32>().ok())?;
+    let device = iterator.next().and_then(|s| s.parse::<u32>().ok())?;
+    if iterator.next().is_some() {
+        None
+    } else {
+        Some((card, device))
+    }
+}
+
+// For a give device name (like "hw:1,0"), return one that should be used when exposing volume
+// controls.
+//
+// The volume control ID is a string that represents tinyalsa device, like "hw:1,0", just as the
+// device name. However, it is be different than the device name for snd-aloop devices, where
+// the capture end and the matching playback end differ. For example, playing audio to hw:1,0 is
+// received by the sdv_audio_mixer process on hw:1,1 (and vice versa).
+//
+// See https://www.alsa-project.org/wiki/Matrix:Module-aloop
+fn volume_control_id_for_device(device_name: &str) -> String {
+    let Some((card, device)) = get_ids_from_device_name(device_name) else {
+        debug!("not a recognized device name: {device_name}; expected: hw:CARD_ID,DEVICE_ID");
+        return device_name.to_owned();
+    };
+
+    let device_filename = PathBuf::from(format!("/sys/class/sound/pcmC{card}D{device}p"));
+    let path = match device_filename.canonicalize() {
+        Ok(path) => path.display().to_string(),
+        Err(e) => {
+            warn!(
+                concat!(
+                    "Failed to check if {} is backed by snd-aloop; assuming ",
+                    "no. If this is wrong, it will result in unexpected ",
+                    "behavior of audio volume controls. Reason: {:?}"
+                ),
+                device_name, e
+            );
+            return device_name.to_owned();
+        }
+    };
+    let is_loopback = path.starts_with("/sys/devices/platform/snd_aloop");
+
+    if is_loopback {
+        format!("hw:{},{}", card, if device == 0 { 1 } else { 0 })
+    } else {
+        device_name.to_owned()
+    }
 }
 
 impl AlsaInput {
@@ -366,7 +458,7 @@ impl AlsaInput {
         let config = dev.to_pcm_config();
         let ring_buffer_size = config.buffer_size_for_duration(buffer_duration);
         let buffer = RingBuffer::with_capacity(ring_buffer_size);
-        eprintln!("PCM {}: rate {}, channels {}", &dev.name, config.rate(), config.channels());
+        debug!("PCM {}: rate {}, channels {}", &dev.name, config.rate(), config.channels());
         let pcm = Pcm::open_by_name(&dev.name, PcmFlags::In, config)?;
         let channel_map = if let Some(channel_map) = dev.channel_map {
             channel_map
@@ -378,11 +470,16 @@ impl AlsaInput {
                 channels => todo!("unsupported channel count: {}", channels),
             }
         };
-        Ok(AlsaInput { pcm, config, buffer, channel_map })
+        let volume_control_id = volume_control_id_for_device(&dev.name);
+        debug!("volume control ID = {} for {}", &volume_control_id, &dev.name);
+        Ok(AlsaInput { pcm, config, buffer, channel_map, volume_control_id })
     }
 }
 
 impl MixerInput for AlsaInput {
+    fn name(&self) -> &str {
+        self.pcm.name()
+    }
     fn fd(&self) -> BorrowedFd<'_> {
         self.pcm.fd()
     }
@@ -401,12 +498,47 @@ impl MixerInput for AlsaInput {
     fn channel_map(&self) -> &ChannelMap {
         &self.channel_map
     }
+    fn volume_control_id(&self) -> &str {
+        &self.volume_control_id
+    }
+}
+
+struct VolumeControls {
+    controls: HashMap<String, Mutex<Vec<i32>>>,
+}
+
+const MAX_VOLUME: i32 = 100i32;
+
+impl VolumeControls {
+    fn new_from_inputs(inputs: &[impl MixerInput]) -> Self {
+        let controls: HashMap<String, Mutex<Vec<i32>>> = inputs
+            .iter()
+            .map(|i| {
+                let name = i.name().to_owned();
+                let channels =
+                    i.config().channels().try_into().expect("sizeof(u32) > sizeof(usize)");
+                let volume = vec![MAX_VOLUME; channels];
+                (name, Mutex::new(volume))
+            })
+            .collect();
+
+        Self { controls }
+    }
+
+    fn get_for_device(&self, device_name: &str) -> Vec<i32> {
+        let Some(volume) = self.controls.get(device_name) else {
+            debug!("requested volume for invalid device: {device_name}");
+            return Vec::new();
+        };
+        volume.lock().unwrap().clone()
+    }
 }
 
 struct Mixer<I: MixerInput> {
     inputs: Vec<I>,
     // only stereo is supported as the output
     tmp_buffer: Vec<StereoFrame>,
+    volume_controls: Arc<VolumeControls>,
 }
 
 impl<I: MixerInput> Mixer<I> {
@@ -415,8 +547,14 @@ impl<I: MixerInput> Mixer<I> {
         let max_frames =
             inputs.iter().map(<I as MixerInput>::buffer_capacity_in_frames).max().unwrap_or(0);
         let tmp_buffer = vec![StereoFrame::zero(); max_frames];
+        let volume_controls = Arc::new(VolumeControls::new_from_inputs(&inputs));
 
-        Ok(Self { inputs, tmp_buffer })
+        Ok(Self { inputs, tmp_buffer, volume_controls })
+    }
+
+    #[allow(dead_code)]
+    pub fn volume_controls(&self) -> Arc<VolumeControls> {
+        self.volume_controls.clone()
     }
 
     /// Wait until more data becomes available on any input and read it.
@@ -461,27 +599,33 @@ impl<I: MixerInput> Mixer<I> {
         let scratch = &mut self.tmp_buffer[..max_available_frames];
         scratch.fill(StereoFrame::zero());
         for input in self.inputs.iter_mut() {
-            let channel_map = *input.channel_map();
             let channels = input.config().channels();
+            let channel_map = *input.channel_map();
+            let volume = self.volume_controls.get_for_device(input.volume_control_id());
+
             let to_read = max_available_frames * input.config().frame_size_bytes();
             let avail = input.buffer_mut().read_at_most(to_read);
+
             match channels {
                 1 => {
+                    let volume = <[i32; 1]>::try_from(volume).unwrap_or([MAX_VOLUME; 1]);
                     let frames = avail.as_frames::<MonoFrame>();
                     for (output, &input) in scratch.iter_mut().zip(frames) {
-                        *output = output.mix_with(input, &channel_map);
+                        *output = output.mix_with(input.apply_volume(volume), &channel_map);
                     }
                 }
                 2 => {
+                    let volume = <[i32; 2]>::try_from(volume).unwrap_or([MAX_VOLUME; 2]);
                     let frames = avail.as_frames::<StereoFrame>();
                     for (output, &input) in scratch.iter_mut().zip(frames) {
-                        *output = output.mix_with(input, &channel_map);
+                        *output = output.mix_with(input.apply_volume(volume), &channel_map);
                     }
                 }
                 6 => {
+                    let volume = <[i32; 6]>::try_from(volume).unwrap_or([MAX_VOLUME; 6]);
                     let frames = avail.as_frames::<SurroundFrame>();
                     for (output, &input) in scratch.iter_mut().zip(frames) {
-                        *output = output.mix_with(input, &channel_map);
+                        *output = output.mix_with(input.apply_volume(volume), &channel_map);
                     }
                 }
                 channels => todo!("unsupported channel count: {}", channels),
@@ -520,6 +664,9 @@ mod test {
     }
 
     impl MixerInput for TestInput {
+        fn name(&self) -> &str {
+            "hw:0,0"
+        }
         fn fd(&self) -> BorrowedFd<'_> {
             unimplemented!()
         }
@@ -537,6 +684,9 @@ mod test {
         }
         fn channel_map(&self) -> &ChannelMap {
             &self.channel_map
+        }
+        fn volume_control_id(&self) -> &str {
+            "hw:0,0"
         }
     }
 }
@@ -784,7 +934,7 @@ struct PcmDevice {
     /// PCM sample rate (samples per second), for example 44100.
     rate: Option<u32>,
     /// Number of channels in a PCM frame.
-    channels: Option<u32>,
+    channel_count: Option<u32>,
     /// A matrix used to shuffle data around channels.
     channel_map: Option<ChannelMap>,
     /// Maximum number of clients that can play audio through this device at the same time.
@@ -799,7 +949,7 @@ impl Default for PcmDevice {
         Self {
             name: "hw:0,0".to_owned(),
             rate: None,
-            channels: None,
+            channel_count: None,
             channel_map: None,
             max_clients: None,
         }
@@ -812,7 +962,7 @@ impl PcmDevice {
         if let Some(rate) = self.rate {
             config = config.with_rate(FrameCount::from(rate));
         }
-        if let Some(channels) = self.channels {
+        if let Some(channels) = self.channel_count {
             config = config.with_channels(channels);
         }
         config

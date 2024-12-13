@@ -112,7 +112,10 @@ bitflags::bitflags! {
 }
 
 /// Rust wrapper over tinyaplsa pcm object.
-pub struct Pcm(NonNull<tinyalsa_bindgen::pcm>);
+pub struct Pcm {
+    ptr: NonNull<tinyalsa_bindgen::pcm>,
+    name: String,
+}
 
 #[derive(PartialEq, Eq, PartialOrd, Ord, Clone, Copy, Debug)]
 pub struct FrameCount(u32);
@@ -151,7 +154,7 @@ impl Pcm {
             return Err(err);
         };
 
-        let pcm = Self(pcm);
+        let pcm = Self { ptr: pcm, name: name.to_owned() };
         if !pcm.is_ready() {
             return Err(std::io::ErrorKind::PermissionDenied.into());
         }
@@ -161,17 +164,21 @@ impl Pcm {
 
     fn is_ready(&self) -> bool {
         // SAFETY: pcm was initialized by a successful [open_by_name] call.
-        unsafe { tinyalsa_bindgen::pcm_is_ready(self.0.as_ptr()) != 0 }
+        unsafe { tinyalsa_bindgen::pcm_is_ready(self.ptr.as_ptr()) != 0 }
+    }
+
+    pub fn name(&self) -> &str {
+        &self.name
     }
 
     pub fn bytes_to_frames(&self, bytes: u32) -> FrameCount {
         // SAFETY: pcm was initialized by a successful [open_by_name] call.
-        FrameCount(unsafe { tinyalsa_bindgen::pcm_bytes_to_frames(self.0.as_ptr(), bytes) })
+        FrameCount(unsafe { tinyalsa_bindgen::pcm_bytes_to_frames(self.ptr.as_ptr(), bytes) })
     }
 
     pub fn frames_to_bytes(&self, frames: FrameCount) -> u32 {
         // SAFETY: pcm was initialized by a successful [open_by_name] call.
-        unsafe { tinyalsa_bindgen::pcm_frames_to_bytes(self.0.as_ptr(), frames.0) }
+        unsafe { tinyalsa_bindgen::pcm_frames_to_bytes(self.ptr.as_ptr(), frames.0) }
     }
 
     /// Read bytes from PCM into [out]. Returns a filled subslice of [out].
@@ -185,7 +192,7 @@ impl Pcm {
         // * out is a valid pointer to a buffer that can hold [frames] PCM frames, as calculated by
         //   pcm_frames_to_bytes FFI call.
         let result_frames = unsafe {
-            tinyalsa_bindgen::pcm_readi(self.0.as_ptr(), out.as_mut_ptr() as *mut _, frames.0)
+            tinyalsa_bindgen::pcm_readi(self.ptr.as_ptr(), out.as_mut_ptr() as *mut _, frames.0)
         };
         if result_frames >= 0 {
             let result_frames = FrameCount(result_frames.try_into().unwrap());
@@ -207,7 +214,7 @@ impl Pcm {
         // * out is a valid pointer to a buffer that contains [frames] PCM frames, as calculated by
         //   pcm_bytes_to_frames FFI call.
         let result = unsafe {
-            tinyalsa_bindgen::pcm_writei(self.0.as_ptr(), bytes.as_ptr() as *const _, frames.0)
+            tinyalsa_bindgen::pcm_writei(self.ptr.as_ptr(), bytes.as_ptr() as *const _, frames.0)
         };
         if result >= 0 {
             Ok(usize::try_from(self.frames_to_bytes(FrameCount(u32::try_from(result).unwrap())))
@@ -220,7 +227,7 @@ impl Pcm {
     /// Return a file descriptor associated with this PCM device. Can be used with poll().
     pub fn fd(&self) -> BorrowedFd<'_> {
         // SAFETY: pcm was initialized by a successful [open_by_name] call.
-        unsafe { BorrowedFd::borrow_raw(tinyalsa_bindgen::pcm_get_poll_fd(self.0.as_ptr())) }
+        unsafe { BorrowedFd::borrow_raw(tinyalsa_bindgen::pcm_get_poll_fd(self.ptr.as_ptr())) }
     }
 }
 
@@ -228,7 +235,7 @@ impl Drop for Pcm {
     fn drop(&mut self) {
         // SAFETY: pcm was initialized by a successful [open_by_name] call.
         unsafe {
-            tinyalsa_bindgen::pcm_close(self.0.as_ptr());
+            tinyalsa_bindgen::pcm_close(self.ptr.as_ptr());
         }
     }
 }
