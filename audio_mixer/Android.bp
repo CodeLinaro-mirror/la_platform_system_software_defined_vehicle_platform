@@ -32,6 +32,7 @@ rust_defaults {
         "libanyhow",
         "libbitflags",
         "libclap",
+        "libfutures_util",
         "liblibc",
         "liblog_rust",
         "librustix",
@@ -40,6 +41,9 @@ rust_defaults {
         "libserde",
         "libserde_json",
         "libtinyalsa_bindgen",
+        "libsdv_audio_mixer_api",
+        "libgrpcio",
+        "libprotobuf",
     ],
 }
 

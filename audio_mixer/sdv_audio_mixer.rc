@@ -1,10 +1,11 @@
 # Copyright 2024 Google LLC
 
 service sdv_audio_mixer /system_ext/bin/sdv_audio_mixer
+    socket sdv_audio_mixer stream 0666 system audio
     class core
     disabled
     user system
-    group system
+    group audio
 
 on property:dev.bootcomplete=1
     start sdv_audio_mixer

@@ -37,8 +37,11 @@ impl<const CHANNELS: usize> FrameImpl<CHANNELS> {
         Self { samples: mapped_samples }
     }
 
-    fn apply_volume(mut self, volume_percent: [i32; CHANNELS]) -> Self {
-        for (sample, volume) in self.samples.iter_mut().zip(volume_percent.iter()) {
+    fn apply_volume(mut self, volume_percent: [u32; CHANNELS]) -> Self {
+        for (sample, volume) in self.samples.iter_mut().zip(volume_percent.into_iter()) {
+            let volume = volume.clamp(0, i32::MAX.try_into().expect("i32 < u32::MAX"));
+            let volume = i32::try_from(volume).expect("OK because clamped");
+
             *sample = (i32::from(*sample) * volume / 100)
                 .clamp(i16::MIN.into(), i16::MAX.into())
                 .try_into()
@@ -403,14 +406,14 @@ impl MixerInput for AlsaInput {
 }
 
 struct VolumeControls {
-    controls: HashMap<String, Mutex<Vec<i32>>>,
+    controls: HashMap<String, Mutex<Vec<u32>>>,
 }
 
-const MAX_VOLUME: i32 = 100i32;
+const MAX_VOLUME: u32 = 100u32;
 
 impl VolumeControls {
     fn new_from_inputs(inputs: &[impl MixerInput]) -> Self {
-        let controls: HashMap<String, Mutex<Vec<i32>>> = inputs
+        let controls: HashMap<String, Mutex<Vec<u32>>> = inputs
             .iter()
             .map(|i| {
                 let name = i.name().to_owned();
@@ -424,7 +427,7 @@ impl VolumeControls {
         Self { controls }
     }
 
-    fn get_for_device(&self, device_name: &str) -> Vec<i32> {
+    fn get_for_device(&self, device_name: &str) -> Vec<u32> {
         let Some(volume) = self.controls.get(device_name) else {
             debug!("requested volume for invalid device: {device_name}");
             return Vec::new();
@@ -507,21 +510,21 @@ impl<I: MixerInput> Mixer<I> {
 
             match channels {
                 1 => {
-                    let volume = <[i32; 1]>::try_from(volume).unwrap_or([MAX_VOLUME; 1]);
+                    let volume = <[u32; 1]>::try_from(volume).unwrap_or([MAX_VOLUME; 1]);
                     let frames = avail.as_frames::<MonoFrame>();
                     for (output, &input) in scratch.iter_mut().zip(frames) {
                         *output = output.mix_with(input.apply_volume(volume), &channel_map);
                     }
                 }
                 2 => {
-                    let volume = <[i32; 2]>::try_from(volume).unwrap_or([MAX_VOLUME; 2]);
+                    let volume = <[u32; 2]>::try_from(volume).unwrap_or([MAX_VOLUME; 2]);
                     let frames = avail.as_frames::<StereoFrame>();
                     for (output, &input) in scratch.iter_mut().zip(frames) {
                         *output = output.mix_with(input.apply_volume(volume), &channel_map);
                     }
                 }
                 6 => {
-                    let volume = <[i32; 6]>::try_from(volume).unwrap_or([MAX_VOLUME; 6]);
+                    let volume = <[u32; 6]>::try_from(volume).unwrap_or([MAX_VOLUME; 6]);
                     let frames = avail.as_frames::<SurroundFrame>();
                     for (output, &input) in scratch.iter_mut().zip(frames) {
                         *output = output.mix_with(input.apply_volume(volume), &channel_map);
@@ -872,6 +875,8 @@ impl PcmDevice {
 struct Config {
     inputs: Vec<PcmDevice>,
     output: PcmDevice,
+    // Name of the UNIX socket created under /dev/socket by init, used for adjusting the volume
+    socket_name: String,
 }
 
 #[derive(clap::Parser)]
@@ -914,8 +919,203 @@ fn get_config() -> Result<Config> {
     Ok(config)
 }
 
+mod grpc {
+    use crate::VolumeControls;
+    use anyhow::{bail, Result};
+    use futures_util::{FutureExt, TryFutureExt};
+    use grpcio::{EnvBuilder, RpcContext, RpcStatus, RpcStatusCode, ServerBuilder, UnarySink};
+    use log::{debug, info, warn};
+    use sdv_audio_mixer_api::sdv_audio_mixer::{
+        AudioInputDevice, GetInputDevicesRequest, GetInputDevicesResponse, GetVolumeRequest,
+        GetVolumeResponse, SetVolumeRequest, SetVolumeResponse,
+    };
+    use sdv_audio_mixer_api::sdv_audio_mixer_grpc::{create_audio_mixer, AudioMixer};
+    use std::os::fd::{AsRawFd, IntoRawFd};
+    use std::sync::Arc;
+
+    #[derive(Clone)]
+    pub struct GrpcAudioMixer {
+        volume_controls: Arc<VolumeControls>,
+    }
+
+    impl GrpcAudioMixer {
+        pub fn start_in_background(
+            socket_name: &str,
+            volume_controls: Arc<VolumeControls>,
+        ) -> Result<()> {
+            info!("starting GRPC server on unix:/dev/socket/{}", socket_name);
+
+            let socket = rustutils::sockets::android_get_control_socket(socket_name)?;
+            let backlog = 4;
+            // SAFETY: socket is an unix domain socket coming from a successful
+            // android_get_control_socket call.
+            let ret = unsafe { libc::listen(socket.as_raw_fd(), backlog) };
+            if ret < 0 {
+                bail!(std::io::Error::last_os_error());
+            }
+            let socket_listener = std::os::unix::net::UnixListener::from(socket);
+
+            let mixer = create_audio_mixer(GrpcAudioMixer { volume_controls });
+            let env = Arc::new(EnvBuilder::new().build());
+            // We can't just create the server normally; the listening fd is getting passed
+            // externally from init.
+            let mut server = ServerBuilder::new(env).register_service(mixer).build()?;
+            server.start();
+
+            // Accepting the incoming connections in background thread as it's blocking.
+            std::thread::spawn(move || {
+                loop {
+                    let stream = match socket_listener.accept() {
+                        Ok((stream, addr)) => {
+                            debug!("accepted connection from {addr:?}");
+                            stream
+                        }
+                        Err(e) => {
+                            warn!("UnixListener::accept failed: {e:?}");
+                            continue;
+                        }
+                    };
+                    // SAFETY: fd comes form a successful UnixListener::accept() call.
+                    // We use into_raw_fd, because the call takes ownership of the fd.
+                    unsafe {
+                        server.add_channel_from_fd(stream.into_raw_fd());
+                    }
+                }
+            });
+
+            Ok(())
+        }
+
+        fn get_input_devices(&self) -> Result<GetInputDevicesResponse, RpcStatus> {
+            let devices = self
+                .volume_controls
+                .controls
+                .iter()
+                .map(|(name, volumes)| AudioInputDevice {
+                    name: name.clone(),
+                    num_channels: volumes
+                        .lock()
+                        .unwrap()
+                        .len()
+                        .try_into()
+                        .expect("more than u32::MAX channels?!"),
+                    ..Default::default()
+                })
+                .collect();
+            debug!("getAudioDevices => {:?}", &devices);
+            let response = GetInputDevicesResponse { devices, ..Default::default() };
+            Ok(response)
+        }
+
+        fn get_volume(&self, request: GetVolumeRequest) -> Result<GetVolumeResponse, RpcStatus> {
+            debug!("getVolume {request:?}");
+            let Some(volume_controls) =
+                self.volume_controls.controls.get(&request.audio_device_name)
+            else {
+                return Err(RpcStatus::with_message(
+                    RpcStatusCode::INVALID_ARGUMENT,
+                    format!("unknown device: {}", request.audio_device_name),
+                ));
+            };
+            let volume_controls = volume_controls.lock().unwrap();
+
+            let response = GetVolumeResponse {
+                channel_volume_percent: volume_controls.clone(),
+                ..Default::default()
+            };
+            Ok(response)
+        }
+
+        fn set_volume(&self, request: SetVolumeRequest) -> Result<SetVolumeResponse, RpcStatus> {
+            debug!("setVolume {request:?}");
+            let Some(volume_controls) =
+                self.volume_controls.controls.get(&request.audio_device_name)
+            else {
+                return Err(RpcStatus::with_message(
+                    RpcStatusCode::INVALID_ARGUMENT,
+                    format!("unknown device: {}", request.audio_device_name),
+                ));
+            };
+            let mut volume_controls = volume_controls.lock().unwrap();
+
+            if request.channel == 0 {
+                for channel in volume_controls.iter_mut() {
+                    *channel = request.volume_percent;
+                }
+            } else {
+                // channel is 1-indexed
+                let channel = usize::try_from(request.channel - 1)
+                    .ok()
+                    .and_then(|channel| volume_controls.get_mut(channel));
+                if let Some(channel) = channel {
+                    *channel = request.volume_percent;
+                } else {
+                    return Err(RpcStatus::with_message(
+                        RpcStatusCode::INVALID_ARGUMENT,
+                        format!(
+                            "invalid channel, expected value in range [0; {}], got {}",
+                            volume_controls.len(),
+                            request.channel,
+                        ),
+                    ));
+                }
+            }
+
+            Ok(SetVolumeResponse::new())
+        }
+    }
+
+    fn forward_result<T>(ctx: RpcContext<'_>, sink: UnarySink<T>, result: Result<T, RpcStatus>) {
+        let f = match result {
+            Ok(val) => sink.success(val),
+            Err(e) => sink.fail(e),
+        };
+        let f = f
+            .map_err(|e| {
+                warn!("failed to send RPC reply: {e}");
+            })
+            .map(|_| ());
+        ctx.spawn(f);
+    }
+
+    impl AudioMixer for GrpcAudioMixer {
+        fn get_input_devices(
+            &mut self,
+            ctx: RpcContext<'_>,
+            _req: GetInputDevicesRequest,
+            sink: UnarySink<GetInputDevicesResponse>,
+        ) {
+            forward_result(ctx, sink, GrpcAudioMixer::get_input_devices(self));
+        }
+
+        fn get_volume(
+            &mut self,
+            ctx: RpcContext<'_>,
+            req: GetVolumeRequest,
+            sink: UnarySink<GetVolumeResponse>,
+        ) {
+            forward_result(ctx, sink, GrpcAudioMixer::get_volume(self, req));
+        }
+
+        fn set_volume(
+            &mut self,
+            ctx: RpcContext<'_>,
+            req: SetVolumeRequest,
+            sink: UnarySink<SetVolumeResponse>,
+        ) {
+            forward_result(ctx, sink, GrpcAudioMixer::set_volume(self, req));
+        }
+    }
+}
+
 fn try_main() -> Result<()> {
-    let Config { inputs, output } = get_config()?;
+    // Required for android_get_control_socket to work.
+    // SAFETY: called before taking ownership of any fds.
+    unsafe { rustutils::inherited_fd::init_once()? };
+
+    sdv_log::init_logger("sdv_audio_mixer")?;
+
+    let Config { inputs, output, socket_name } = get_config()?;
     let buffer_duration = Duration::from_millis(40);
 
     let inputs = inputs
@@ -937,6 +1137,8 @@ fn try_main() -> Result<()> {
     let period_size_bytes =
         usize::try_from(output_pcm.frames_to_bytes(output_config.period_size())).unwrap();
 
+    grpc::GrpcAudioMixer::start_in_background(&socket_name, mixer.volume_controls())?;
+
     loop {
         mixer.poll_inputs()?;
         let mixed = mixer.mix()?;
@@ -955,6 +1157,5 @@ fn try_main() -> Result<()> {
 }
 
 fn main() -> Result<()> {
-    sdv_log::init_logger("sdv_audio_mixer")?;
     try_main().inspect_err(|e| error!("{e:#?}"))
 }
