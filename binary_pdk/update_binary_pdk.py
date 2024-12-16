@@ -6,7 +6,6 @@ from argparse import ArgumentParser
 from pathlib import Path
 
 import binary_pdk
-import log
 
 def parse_args():
   parser = ArgumentParser()
@@ -22,6 +21,14 @@ def parse_args():
     required=True,
     type=str,
   )
+
+  parser.add_argument(
+    "--target-architecture",
+    help="The target's architecture which is being updated. Eg., x86_64_silvermont or arm64_armv8-a_cortex-a53. It is used to look up the correct library in out/soong/.intermediates",
+    required=True,
+    type=str,
+  )
+
   parser.add_argument(
     "--src-dir",
     help="Path to the directory where the source code is located.",

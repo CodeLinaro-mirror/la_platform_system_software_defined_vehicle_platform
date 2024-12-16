@@ -39,6 +39,7 @@ make droid dist sdv-binary-pdk
     ```sh
     ./update_binary_pdk.py \
       --target-name sdv_core_cf \
+      --target-architecture x86_64_silvermont \
       --out-dir "$SOURCE_REPO/out" \
       --binary-dir "$DESTINATION_REPO" \
       --src-dir "$SOURCE_REPO"
@@ -89,3 +90,20 @@ In case you want to archive more modules, then you can add (or override) those b
 
   2. Adapt your build target definition and set `SDV_BINARY_PDK_OVERRIDE_MODULES_FILE` to the path where you put the JSON file from above.
   3. Execute the PDK generation as normal. The JSON override file is automatically included from the `SDV_BINARY_PDK_OVERRIDE_MODULES_FILE` if the variable is not empty.
+
+
+## Design decisions
+
+### Handling of `libsdv_stub` Modules
+
+For `libsdv_comms_*_stub` ("stub libraries" from hereon) we have the case that those modules are marked as `installable: false` to make sure that they cannot be installed on the target.
+This comes with the drawback that those modules are not part of the `module_info.json` file, which is the data source for th binary PDK tooling.
+
+In order to create services on top of the binary PDK, we need to make sure that our users also have access to those stub libraries.
+These stub libraries are built during the generation of the binary PDK, as they are also needed to create some (if not most) of the SDV binaries. Therefore, we can also find those in
+sub-folders of `$ANDROID_BUILD_TOP/out/soong/.intermediates/system/software_defined_vehicle/core_services/sdv_comms/`.
+Those files are now collected from the folder, stripped and copied to the output location. In order to collect the
+correct file, we need to know on which partition this file should land and the target architecture. With this
+information, we can built the remaining folder path. For example, the resulting library `libsdv_comms_dt_ffi`
+for `x86_64` is located at:
+`dt/libsdv_comms_dt/libsdv_comms_dt_stub/android_x86_64_silvermont_shared/unstripped/libsdv_comms_dt_ffi.so`
