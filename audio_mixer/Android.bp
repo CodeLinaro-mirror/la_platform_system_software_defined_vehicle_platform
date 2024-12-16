@@ -59,6 +59,22 @@ rust_library {
 }
 
 rust_binary {
+    name: "mixerctl",
+    srcs: ["src/cli.rs"],
+    rustlibs: [
+        "libanyhow",
+        "libclap",
+        "libsdv_audio_mixer_client",
+        "liblog_rust",
+        "librustutils",
+        "libsdv_log_rust",
+        "libserde",
+        "libserde_json",
+    ],
+    system_ext_specific: true,
+}
+
+rust_binary {
     name: "sdv_audio_mixer",
     defaults: ["sdv_audio_mixer@rust_defaults"],
     system_ext_specific: true,
