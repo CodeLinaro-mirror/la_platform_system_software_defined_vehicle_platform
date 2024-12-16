@@ -47,6 +47,17 @@ rust_defaults {
     ],
 }
 
+rust_library {
+    name: "libsdv_audio_mixer_client",
+    crate_name: "sdv_audio_mixer_client",
+    srcs: ["src/lib.rs"],
+    rustlibs: [
+        "libsdv_audio_mixer_api",
+        "libgrpcio",
+        "libprotobuf",
+    ],
+}
+
 rust_binary {
     name: "sdv_audio_mixer",
     defaults: ["sdv_audio_mixer@rust_defaults"],
