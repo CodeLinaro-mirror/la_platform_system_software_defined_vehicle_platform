@@ -38,8 +38,8 @@ fn main() -> Result<()> {
     let client = AudioMixerClient::new()?;
 
     match args.command {
-        Command::GetDevices => println!("{:?}", client.get_input_devices()?),
-        Command::GetVolume { device } => println!("{:?}", client.get_volume(&device)?),
+        Command::GetDevices => println!("{:#?}", client.get_input_devices()?),
+        Command::GetVolume { device } => println!("{:#?}", client.get_volume(&device)?),
         Command::SetVolume { device, channel, volume_percent } => {
             if let Some(channel) = channel {
                 client.set_channel_volume(&device, channel, volume_percent)?;
