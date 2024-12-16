@@ -1,5 +1,20 @@
 // Copyright 2024 Google LLC
 
+rust_protobuf {
+    name: "libsdv_audio_mixer_api",
+    crate_name: "sdv_audio_mixer_api",
+    source_stem: "libsdv_audio_mixer_api",
+    grpc_protos: [
+        "sdv_audio_mixer.proto",
+    ],
+    vendor_available: true,
+    product_available: true,
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+}
+
 rust_bindgen {
     name: "libtinyalsa_bindgen",
     crate_name: "tinyalsa_bindgen",
@@ -17,6 +32,7 @@ rust_defaults {
         "libanyhow",
         "libbitflags",
         "libclap",
+        "libfutures_util",
         "liblibc",
         "liblog_rust",
         "librustix",
@@ -25,7 +41,37 @@ rust_defaults {
         "libserde",
         "libserde_json",
         "libtinyalsa_bindgen",
+        "libsdv_audio_mixer_api",
+        "libgrpcio",
+        "libprotobuf",
     ],
+}
+
+rust_library {
+    name: "libsdv_audio_mixer_client",
+    crate_name: "sdv_audio_mixer_client",
+    srcs: ["src/lib.rs"],
+    rustlibs: [
+        "libsdv_audio_mixer_api",
+        "libgrpcio",
+        "libprotobuf",
+    ],
+}
+
+rust_binary {
+    name: "mixerctl",
+    srcs: ["src/cli.rs"],
+    rustlibs: [
+        "libanyhow",
+        "libclap",
+        "libsdv_audio_mixer_client",
+        "liblog_rust",
+        "librustutils",
+        "libsdv_log_rust",
+        "libserde",
+        "libserde_json",
+    ],
+    system_ext_specific: true,
 }
 
 rust_binary {

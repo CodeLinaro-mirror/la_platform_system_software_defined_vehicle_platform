@@ -1,0 +1,65 @@
+// Copyright 2024 Google LLC
+
+syntax = "proto3";
+package sdv_audio_mixer;
+
+import "google/protobuf/empty.proto";
+
+// Description of the audio device used as input by the mixer.
+message AudioInputDevice {
+  // Required. Name of the audio device, in the format recognized by tinyalsa.
+  // For example, "hw:1,0".
+  string name = 1;
+
+  // Required. Number of channels supported by the audio device.
+  uint32 num_channels = 2;
+}
+
+message GetInputDevicesRequest {}
+
+message GetInputDevicesResponse {
+  // Required. List of all devices used as inputs to the mixer.
+  repeated AudioInputDevice devices = 1;
+}
+
+message GetVolumeRequest {
+  // Required. Name of the audio device, in the format recognized by tinyalsa.
+  // For example, "hw:1,0".
+  string audio_device_name = 1;
+}
+
+message GetVolumeResponse {
+  // Required. Current volume, in percent, applied to the specific audio device.
+  repeated uint32 channel_volume_percent = 1;
+}
+
+message SetVolumeRequest {
+  // Required. Name of the audio device, in the format recognized by tinyalsa.
+  // For example, "hw:1,0".
+  string audio_device_name = 1;
+
+  // Optional. 1-based index of the channel to apply the volume to.
+  // If unset or set to 0, sets the volume on all channels.
+  //
+  // Use AudioMixer.GetInputDevices to determine the valid range of channel
+  // indices.
+  uint32 channel = 2;
+
+  // Required. Requested volume, in percent. Values over 100 boost the input
+  // volume.
+  uint32 volume_percent = 3;
+}
+
+message SetVolumeResponse {}
+
+service AudioMixer {
+  // Returns a list of all devices used as inputs to the mixer.
+  rpc GetInputDevices(GetInputDevicesRequest) returns (GetInputDevicesResponse) {}
+
+  // Returns the current volume of a specific mixer input device.
+  rpc GetVolume(GetVolumeRequest) returns (GetVolumeResponse) {}
+
+  // Sets the current volume of one or all channels of a specific mixer input
+  // device.
+  rpc SetVolume(SetVolumeRequest) returns (SetVolumeResponse) {}
+}
