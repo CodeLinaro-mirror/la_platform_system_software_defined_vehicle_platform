@@ -3,8 +3,7 @@
 use sdv_oem_partition_updater_test_utils::FakeSystemProperties;
 use sdv_oem_updater_impl::oem_update_state::UpdateState;
 use sdv_oem_updater_impl::oem_updater_error::OemUpdaterError;
-use sdv_oem_updater_impl::{MockLibcMounter, MockMetadataWriter, OemUpdaterImpl, SystemProperties};
-use std::io::{Error, ErrorKind};
+use sdv_oem_updater_impl::{MockMetadataWriter, OemUpdaterImpl, SystemProperties};
 use std::sync::Arc;
 
 const SLOT_A: &str = "a";
@@ -21,9 +20,6 @@ mod tests {
 
     fn setup_oem_updater_impl() -> (OemUpdaterImpl, Arc<FakeSystemProperties>) {
         let fake_system_properties = Arc::new(FakeSystemProperties::new());
-        let mut mock_mounter = MockLibcMounter::new();
-        mock_mounter.expect_mount().returning(|_, _, _, _| Ok(()));
-        mock_mounter.expect_umount2().returning(|_| Ok(()));
         let mut mock_metadata_writer = MockMetadataWriter::new();
         mock_metadata_writer.expect_write_update_state().returning(|_, _| Ok(()));
         mock_metadata_writer.expect_write_active_slot().returning(|_| Ok(()));
@@ -40,7 +36,6 @@ mod tests {
         (
             OemUpdaterImpl::new(
                 Some(fake_system_properties.clone()),
-                Some(Box::new(mock_mounter)),
                 Some(Arc::new(mock_metadata_writer)),
             )
             .unwrap(),
@@ -76,84 +71,19 @@ mod tests {
     }
 
     #[test]
-    fn test_prepare_failure_mount_error() {
-        let fake_system_properties = Arc::new(FakeSystemProperties::new());
-        let mut mock_mounter = MockLibcMounter::new();
-        mock_mounter.expect_mount().returning(|_, _, _, _| Err(nix::Error::EINVAL));
-
-        assert!(fake_system_properties.write(CURRENT_OEM_SLOT_PROPERTY, SLOT_A).is_ok());
-        assert!(fake_system_properties
-            .write(SLOT_B_DEVICE_PROPERTY, SLOT_B_BLOCK_DEVICE_PATH)
-            .is_ok());
-        let oem_updater_impl = OemUpdaterImpl::new(
-            Some(fake_system_properties.clone()),
-            Some(Box::new(mock_mounter)),
-            None,
-        )
-        .unwrap();
-
-        let err = oem_updater_impl.prepare().unwrap_err();
-        assert!(
-            matches!(
-                err,
-                OemUpdaterError::RemountError { error: _, ref path } if *path == "/oem"
-            ),
-            "prepare() should return a RemountError, but it returned {:?}",
-            err
-        );
-    }
-
-    #[test]
-    fn test_prepare_failure_io_error() {
-        let fake_system_properties = Arc::new(FakeSystemProperties::new());
-        let mut mock_mounter = MockLibcMounter::new();
-        mock_mounter.expect_mount().returning(|_, _, _, _| Ok(()));
-        let mut mock_metadata_writer = MockMetadataWriter::new();
-        mock_metadata_writer.expect_write_update_state().returning(|_, _| {
-            Err(OemUpdaterError::IoError {
-                path_name: "/oem/metadata/update_state".to_string(),
-                source: Box::new(Error::new(ErrorKind::Other, "write failed")),
-            })
-        });
-
-        assert!(fake_system_properties.write(CURRENT_OEM_SLOT_PROPERTY, SLOT_A).is_ok());
-        assert!(fake_system_properties
-            .write(SLOT_B_DEVICE_PROPERTY, SLOT_B_BLOCK_DEVICE_PATH)
-            .is_ok());
-        let oem_updater_impl = OemUpdaterImpl::new(
-            Some(fake_system_properties.clone()),
-            Some(Box::new(mock_mounter)),
-            Some(Arc::new(mock_metadata_writer)),
-        )
-        .unwrap();
-
-        let err = oem_updater_impl.prepare().unwrap_err();
-        assert!(
-            matches!(
-                err,
-                OemUpdaterError::IoError { source: _, ref path_name } if *path_name == "/oem/metadata/update_state"
-            ),
-            "prepare() should return a IoError, but it returned {:?}",
-            err
-        );
-    }
-
-    #[test]
     fn test_activate_success() {
         let fake_system_properties = Arc::new(FakeSystemProperties::new());
-        let mut mock_mounter = MockLibcMounter::new();
-        mock_mounter.expect_mount().returning(|_, _, _, _| Ok(()));
         let mut mock_metadata_writer = MockMetadataWriter::new();
         mock_metadata_writer.expect_write_update_state().returning(|_, _| Ok(()));
         mock_metadata_writer.expect_write_active_slot().returning(|_| Ok(()));
 
+        assert!(fake_system_properties.write(ACTIVE_OEM_SLOT_PROPERTY, SLOT_A).is_ok());
         assert!(fake_system_properties.write(CURRENT_OEM_SLOT_PROPERTY, SLOT_A).is_ok());
         assert!(fake_system_properties
             .write(SLOT_B_DEVICE_PROPERTY, SLOT_B_BLOCK_DEVICE_PATH)
             .is_ok());
         let oem_updater_impl = OemUpdaterImpl::new(
             Some(fake_system_properties.clone()),
-            Some(Box::new(mock_mounter)),
             Some(Arc::new(mock_metadata_writer)),
         )
         .unwrap();
@@ -169,9 +99,9 @@ mod tests {
     #[test]
     fn test_activate_failure() {
         let fake_system_properties = Arc::new(FakeSystemProperties::new());
+        assert!(fake_system_properties.write(ACTIVE_OEM_SLOT_PROPERTY, SLOT_A).is_ok());
         assert!(fake_system_properties.write(CURRENT_OEM_SLOT_PROPERTY, EMPTY_SLOT).is_ok());
-        let oem_updater_impl =
-            OemUpdaterImpl::new(Some(fake_system_properties), None, None).unwrap();
+        let oem_updater_impl = OemUpdaterImpl::new(Some(fake_system_properties), None).unwrap();
 
         assert!(oem_updater_impl.activate().is_err());
     }
@@ -180,8 +110,7 @@ mod tests {
     fn test_get_active_slot_success() {
         let fake_system_properties = Arc::new(FakeSystemProperties::new());
         assert!(fake_system_properties.write(ACTIVE_OEM_SLOT_PROPERTY, SLOT_A).is_ok());
-        let oem_updater_impl =
-            OemUpdaterImpl::new(Some(fake_system_properties), None, None).unwrap();
+        let oem_updater_impl = OemUpdaterImpl::new(Some(fake_system_properties), None).unwrap();
 
         let active_slot = oem_updater_impl.get_active_slot();
 
@@ -191,19 +120,20 @@ mod tests {
     #[test]
     fn test_get_active_slot_not_set() {
         let fake_system_properties = Arc::new(FakeSystemProperties::new());
-        assert!(fake_system_properties.write(ACTIVE_OEM_SLOT_PROPERTY, EMPTY_SLOT).is_ok());
+        assert!(fake_system_properties.write(ACTIVE_OEM_SLOT_PROPERTY, SLOT_A).is_ok());
         let oem_updater_impl =
-            OemUpdaterImpl::new(Some(fake_system_properties), None, None).unwrap();
+            OemUpdaterImpl::new(Some(fake_system_properties.clone()), None).unwrap();
+        assert!(fake_system_properties.write(ACTIVE_OEM_SLOT_PROPERTY, EMPTY_SLOT).is_ok());
 
-        assert!(oem_updater_impl.activate().is_err());
+        assert!(oem_updater_impl.get_active_slot().is_err());
     }
 
     #[test]
     fn test_get_current_slot_success() {
         let fake_system_properties = Arc::new(FakeSystemProperties::new());
+        assert!(fake_system_properties.write(ACTIVE_OEM_SLOT_PROPERTY, SLOT_A).is_ok());
         assert!(fake_system_properties.write(CURRENT_OEM_SLOT_PROPERTY, SLOT_A).is_ok());
-        let oem_updater_impl =
-            OemUpdaterImpl::new(Some(fake_system_properties), None, None).unwrap();
+        let oem_updater_impl = OemUpdaterImpl::new(Some(fake_system_properties), None).unwrap();
 
         let current_slot = oem_updater_impl.get_current_slot();
 
@@ -214,8 +144,8 @@ mod tests {
     fn test_get_current_slot_not_set() {
         let fake_system_properties = Arc::new(FakeSystemProperties::new());
         assert!(fake_system_properties.write(CURRENT_OEM_SLOT_PROPERTY, EMPTY_SLOT).is_ok());
-        let oem_updater_impl =
-            OemUpdaterImpl::new(Some(fake_system_properties), None, None).unwrap();
+        assert!(fake_system_properties.write(ACTIVE_OEM_SLOT_PROPERTY, SLOT_A).is_ok());
+        let oem_updater_impl = OemUpdaterImpl::new(Some(fake_system_properties), None).unwrap();
 
         assert!(oem_updater_impl.get_current_slot().is_err());
     }
@@ -268,39 +198,6 @@ mod tests {
 
         assert!(oem_updater_impl.rollback().is_ok());
         assert_eq!(oem_updater_impl.get_current_state().unwrap(), UpdateState::RollbackReboot);
-    }
-
-    #[test]
-    fn test_rollback_prepare_failure() {
-        let fake_system_properties = Arc::new(FakeSystemProperties::new());
-        let mut mock_mounter = MockLibcMounter::new();
-        mock_mounter.expect_mount().returning(|_, _, _, _| Ok(()));
-        mock_mounter.expect_umount2().returning(|_| Err(nix::Error::EACCES));
-        let mut mock_metadata_writer = MockMetadataWriter::new();
-        mock_metadata_writer.expect_write_update_state().returning(|_, _| Ok(()));
-        mock_metadata_writer.expect_write_active_slot().returning(|_| Ok(()));
-        assert!(fake_system_properties.write(CURRENT_OEM_SLOT_PROPERTY, SLOT_A).is_ok());
-        assert!(fake_system_properties
-            .write(SLOT_B_DEVICE_PROPERTY, SLOT_B_BLOCK_DEVICE_PATH)
-            .is_ok());
-        let oem_updater_impl = OemUpdaterImpl::new(
-            Some(fake_system_properties.clone()),
-            Some(Box::new(mock_mounter)),
-            Some(Arc::new(mock_metadata_writer)),
-        )
-        .unwrap();
-
-        assert!(oem_updater_impl.prepare().is_ok());
-
-        let err = oem_updater_impl.rollback().unwrap_err();
-        assert!(
-            matches!(
-                err,
-                OemUpdaterError::UnmountError { error: _, ref path } if *path == "/oem_updates"
-            ),
-            "rollback() should return an UnmountError, but it returned {:?}",
-            err
-        );
     }
 
     #[test]

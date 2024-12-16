@@ -42,7 +42,6 @@ rust_library {
         "librustutils",
         "libanyhow",
         "libmockall",
-        "libnix",
         "libthiserror",
         "liblog_rust",
     ],

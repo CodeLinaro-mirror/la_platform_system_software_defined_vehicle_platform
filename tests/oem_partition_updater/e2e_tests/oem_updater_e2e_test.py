@@ -13,7 +13,8 @@ from mobly import base_test, test_runner
 from mobly.controllers import android_device
 from mobly.controllers.android_device_lib.adb import AdbError
 
-PAYLOAD_FILE = "payload"
+OEM_PAYLOAD_FILE_PATH = "/oem/test_payload"
+OEM_UPDATES_PAYLOAD_FILE_PATH = "/oem_updates/test_payload"
 
 class SdvOemUpdaterE2ETest(base_test.BaseTestClass):
     def setup_class(self):
@@ -26,46 +27,50 @@ class SdvOemUpdaterE2ETest(base_test.BaseTestClass):
 
     def teardown_test(self):
         # Clean up test files
+        self.device.adb.root()
         self.device.adb.shell("mount -o rw,remount /oem")
-        self.device.adb.shell(f"rm -f /oem/{PAYLOAD_FILE}")
+        self.device.adb.shell(f"rm -f {OEM_PAYLOAD_FILE_PATH}")
         self.device.adb.shell("mount -o ro,remount /oem")
 
-    def assert_read_only(self,file, error_message):
+    def assert_read_only(self, file, error_message):
         try:
-            self.device.adb.shell(f"echo 0 > {file}")
+            self.device.adb.shell(self.UPDATE_CLIENT_PATH + f" write-update-payload null {file}")
         except AdbError as e:
             error_output = e.stderr.decode()
             asserts.assert_in(error_message, error_output)
         else:
             asserts.fail(f"Expected {error_message} error, but command succeeded.")
 
+    def assert_partitions_read_only(self):
+        self.assert_read_only("/oem_updates/test.txt", "Read-only file system")
+        self.assert_read_only("/oem/test.txt", "Read-only file system")
+
     def assert_full_update(self, payload_data):
         self.device.adb.shell(self.UPDATE_CLIENT_PATH + " prepare")
-        self.device.adb.shell(f"echo {payload_data} > /oem_updates/{PAYLOAD_FILE}")
+        self.device.adb.shell(self.UPDATE_CLIENT_PATH + f" write-update-payload {payload_data} {OEM_UPDATES_PAYLOAD_FILE_PATH}")
         self.device.adb.shell(self.UPDATE_CLIENT_PATH + " activate")
         self.device.reboot()
         self.device.adb.shell(self.UPDATE_CLIENT_PATH + " commit")
-        payload_output = self.device.adb.shell(f"cat /oem/{PAYLOAD_FILE}").decode('utf-8').strip()
-        asserts.assert_equal(payload_data, payload_output)
+        payload_output = self.device.adb.shell(self.UPDATE_CLIENT_PATH + f" read-update-payload {OEM_PAYLOAD_FILE_PATH}").decode('utf-8').strip()
+        asserts.assert_in(payload_data, payload_output)
 
     def test_oem_dir_contents_update(self):
-        payload_data = "test"
+        payload_data = "test-payload-data"
         self.device.adb.shell(self.UPDATE_CLIENT_PATH + " prepare")
 
-        self.device.adb.shell(f"echo {payload_data} > /oem_updates/{PAYLOAD_FILE}")
+        self.device.adb.shell(self.UPDATE_CLIENT_PATH + f" write-update-payload {payload_data} {OEM_UPDATES_PAYLOAD_FILE_PATH}")
 
         self.device.adb.shell(self.UPDATE_CLIENT_PATH + " activate")
         self.device.reboot()
 
-        # Ensure that the correct payload file is present after the active slot is switched.
-        payload_output = self.device.adb.shell(f"cat /oem/{PAYLOAD_FILE}").decode('utf-8').strip()
-        asserts.assert_equal(payload_data, payload_output)
+        # Ensure that the /oem_updates path has been unmounted after a successful activation.
+        self.assert_partitions_read_only()
 
         self.device.adb.shell(self.UPDATE_CLIENT_PATH + " commit")
 
-        payload_output = self.device.adb.shell(f"cat /oem/{PAYLOAD_FILE}").decode('utf-8').strip()
-        asserts.assert_equal(payload_data, payload_output)
-        self.assert_read_only("/oem/test.txt", "Read-only file system")
+        payload_output = self.device.adb.shell(self.UPDATE_CLIENT_PATH + f" read-update-payload {OEM_PAYLOAD_FILE_PATH}").decode('utf-8').strip()
+        asserts.assert_in(payload_data, payload_output)
+        self.assert_partitions_read_only()
 
     def test_oem_dir_contents_after_two_updates(self):
         self.assert_full_update("update1")
@@ -77,20 +82,67 @@ class SdvOemUpdaterE2ETest(base_test.BaseTestClass):
 
         # Rollback to Update 1
         self.device.adb.shell(self.UPDATE_CLIENT_PATH + " prepare")
-        self.device.adb.shell(f"echo update2 > /oem_updates/{PAYLOAD_FILE}")
+        self.device.adb.shell(self.UPDATE_CLIENT_PATH + f" write-update-payload update2 {OEM_UPDATES_PAYLOAD_FILE_PATH}")
         self.device.adb.shell(self.UPDATE_CLIENT_PATH + " activate")
         self.device.reboot()
         self.device.adb.shell(self.UPDATE_CLIENT_PATH + " rollback")
+        # Ensure that after a rollback the /oem_updates and /oem path is not writable while awaiting a reboot.
+        self.assert_partitions_read_only()
         self.device.reboot()
 
-        payload_output = self.device.adb.shell(f"cat /oem/{PAYLOAD_FILE}").decode('utf-8').strip()
-        asserts.assert_equal(payload_data, payload_output)
+        payload_output = self.device.adb.shell(self.UPDATE_CLIENT_PATH + f" read-update-payload {OEM_PAYLOAD_FILE_PATH}").decode('utf-8').strip()
+        asserts.assert_in(payload_data, payload_output)
 
-    def test_oem_updates_dir_read_only(self):
-        self.assert_read_only("/oem_updates/test.txt", "Read-only file system")
+    def test_prepare_rollback(self):
+        payload_data = "test-data"
+        self.device.adb.shell(self.UPDATE_CLIENT_PATH + " prepare")
+        self.device.adb.shell(self.UPDATE_CLIENT_PATH + f" write-update-payload {payload_data} {OEM_UPDATES_PAYLOAD_FILE_PATH}")
+        payload_output = self.device.adb.shell(self.UPDATE_CLIENT_PATH + f" read-update-payload {OEM_UPDATES_PAYLOAD_FILE_PATH}").decode('utf-8').strip()
+        asserts.assert_in(payload_data, payload_output)
 
-    def test_oem_dir_read_only(self):
-        self.assert_read_only("/oem/test.txt", "Read-only file system")
+        self.device.adb.shell(self.UPDATE_CLIENT_PATH + " rollback")
+
+        # Ensure that after a rollback the /oem_updates and /oem path is not writable.
+        self.assert_partitions_read_only()
+
+    def test_prepare_rollback_reboot(self):
+        payload_data = "test-correct-slot"
+        self.device.adb.shell(self.UPDATE_CLIENT_PATH + " prepare")
+        self.device.adb.shell(self.UPDATE_CLIENT_PATH + f" write-update-payload {payload_data} {OEM_UPDATES_PAYLOAD_FILE_PATH}")
+        payload_output = self.device.adb.shell(self.UPDATE_CLIENT_PATH + f" read-update-payload {OEM_UPDATES_PAYLOAD_FILE_PATH}").decode('utf-8').strip()
+        asserts.assert_in(payload_data, payload_output)
+
+        # Ensure that the correct data is present on the /oem_updates after a reboot.
+        self.device.reboot()
+
+        payload_output = self.device.adb.shell(self.UPDATE_CLIENT_PATH + f" read-update-payload {OEM_UPDATES_PAYLOAD_FILE_PATH}").decode('utf-8').strip()
+        asserts.assert_in(payload_data, payload_output)
+
+        # Ensure that the /oem_updates path is still writable.
+        pyaload_data_2 = "test-correct-slot-2"
+        self.device.adb.shell(self.UPDATE_CLIENT_PATH + f" write-update-payload {pyaload_data_2} {OEM_UPDATES_PAYLOAD_FILE_PATH}")
+        payload_output = self.device.adb.shell(self.UPDATE_CLIENT_PATH + f" read-update-payload {OEM_UPDATES_PAYLOAD_FILE_PATH}").decode('utf-8').strip()
+        asserts.assert_in(pyaload_data_2, payload_output)
+
+    def test_activate_rollback(self):
+        payload_data = "test-data"
+        self.device.adb.shell(self.UPDATE_CLIENT_PATH + " prepare")
+        self.device.adb.shell(self.UPDATE_CLIENT_PATH + f" write-update-payload {payload_data} {OEM_UPDATES_PAYLOAD_FILE_PATH}")
+        payload_output = self.device.adb.shell(self.UPDATE_CLIENT_PATH + f" read-update-payload {OEM_UPDATES_PAYLOAD_FILE_PATH}").decode('utf-8').strip()
+        asserts.assert_in(payload_data, payload_output)
+
+        self.device.adb.shell(self.UPDATE_CLIENT_PATH + " activate")
+
+        # Ensure that after activation the /oem_updates and /oem path is not writable.
+        self.assert_partitions_read_only()
+
+        self.device.adb.shell(self.UPDATE_CLIENT_PATH + " rollback")
+
+        # Ensure that after a rollback the /oem_updates and /oem path is not writable.
+        self.assert_partitions_read_only()
+
+    def test_assert_partitions_read_only(self):
+        self.assert_partitions_read_only()
 
 if __name__ == '__main__':
     index = sys.argv.index('--')

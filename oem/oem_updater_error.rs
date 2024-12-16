@@ -2,7 +2,6 @@
 
 //! Defines OemUpdater errors.
 
-use nix::errno::Errno;
 use std::error::Error;
 use thiserror::Error;
 
@@ -17,33 +16,9 @@ pub enum OemUpdaterError {
     },
 
     /// Mounting error
-    #[error(
-        "Failed to mount: {error} for source path: {source_path} and target path: {target_path}"
-    )]
+    #[error("Failed to mount path: {path}")]
     MountError {
-        /// Error
-        error: Errno,
-        /// Source Path
-        source_path: String,
-        /// Target Path
-        target_path: String,
-    },
-
-    /// Unmounting error
-    #[error("Failed to unmount: {error} for path: {path}")]
-    UnmountError {
-        /// Error
-        error: Errno,
-        /// Path
-        path: String,
-    },
-
-    /// Remounting error
-    #[error("Failed to remount: {error} for path: {path}")]
-    RemountError {
-        /// Error
-        error: Errno,
-        /// Path
+        /// Mount path
         path: String,
     },
 
