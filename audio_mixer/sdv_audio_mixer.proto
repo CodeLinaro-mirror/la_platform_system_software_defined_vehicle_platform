@@ -3,8 +3,6 @@
 syntax = "proto3";
 package sdv_audio_mixer;
 
-import "google/protobuf/empty.proto";
-
 // Description of the audio device used as input by the mixer.
 message AudioInputDevice {
   // Required. Name of the audio device, in the format recognized by tinyalsa.
