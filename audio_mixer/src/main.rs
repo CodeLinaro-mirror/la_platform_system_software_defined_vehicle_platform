@@ -20,21 +20,52 @@ use tinyalsa::{round_down_to_multiple_of, FrameCount, Pcm, PcmConfig, PcmFlags};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(transparent)]
-struct MonoFrame {
-    samples: [i16; 1],
+struct FrameImpl<const CHANNELS: usize> {
+    samples: [i16; CHANNELS],
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-#[repr(transparent)]
-struct StereoFrame {
-    samples: [i16; 2],
+impl<const CHANNELS: usize> FrameImpl<CHANNELS> {
+    fn zero() -> Self {
+        Self { samples: [0i16; CHANNELS] }
+    }
+
+    fn from_mapped<const N: usize>(frame: FrameImpl<N>, channel_map: &ChannelMap) -> Self {
+        let mut mapped_samples = [0i16; CHANNELS];
+        for (channel, mapped_sample) in mapped_samples.iter_mut().enumerate() {
+            *mapped_sample = channel_map.map(frame.samples, channel);
+        }
+        Self { samples: mapped_samples }
+    }
+
+    fn apply_volume(mut self, volume_percent: [i32; CHANNELS]) -> Self {
+        for (sample, volume) in self.samples.iter_mut().zip(volume_percent.iter()) {
+            *sample = (i32::from(*sample) * volume / 100)
+                .clamp(i16::MIN.into(), i16::MAX.into())
+                .try_into()
+                .unwrap();
+        }
+        self
+    }
+
+    fn mix_with<const OTHER_CHANNELS: usize>(
+        self,
+        other: FrameImpl<OTHER_CHANNELS>,
+        channel_map: &ChannelMap,
+    ) -> Self {
+        let other = Self::from_mapped(other, channel_map);
+        let mut samples = [0i16; CHANNELS];
+        for (output, (&sample_a, &sample_b)) in
+            samples.iter_mut().zip(self.samples.iter().zip(other.samples.iter()))
+        {
+            *output = sample_a.saturating_add(sample_b);
+        }
+        Self { samples }
+    }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-#[repr(transparent)]
-struct SurroundFrame {
-    samples: [i16; 6],
-}
+type MonoFrame = FrameImpl<1>;
+type StereoFrame = FrameImpl<2>;
+type SurroundFrame = FrameImpl<6>;
 
 #[derive(serde::Deserialize, serde::Serialize, Clone, Copy, Debug)]
 #[serde(transparent)]
@@ -112,162 +143,21 @@ impl ChannelMap {
 /// A single audio frame, containing a fixed number of samples.
 ///
 /// Only [i16] samples are supported.
-trait Frame: Sized + Clone + Copy + PartialEq + Eq {
-    fn zero() -> Self;
-    fn to_mono(self, channel_map: &ChannelMap) -> MonoFrame;
-    fn to_stereo(self, channel_map: &ChannelMap) -> StereoFrame;
-    fn to_surround(self, channel_map: &ChannelMap) -> SurroundFrame;
-    fn mix_with(self, other: impl Frame, channel_map: &ChannelMap) -> Self;
-}
+trait Frame: Sized + Clone + Copy + PartialEq + Eq {}
 
-impl MonoFrame {
-    fn from_mapped<const N: usize>(samples: [i16; N], channel_map: &ChannelMap) -> Self {
-        Self { samples: [channel_map.map(samples, 0)] }
-    }
-
-    fn apply_volume(mut self, volume_percent: [i32; 1]) -> Self {
-        for (sample, volume) in self.samples.iter_mut().zip(volume_percent.iter()) {
-            *sample = (i32::from(*sample) * volume / 100)
-                .clamp(i16::MIN.into(), i16::MAX.into())
-                .try_into()
-                .unwrap();
-        }
-        self
-    }
-}
-
-impl StereoFrame {
-    fn from_mapped<const N: usize>(samples: [i16; N], channel_map: &ChannelMap) -> Self {
-        Self { samples: [channel_map.map(samples, 0), channel_map.map(samples, 1)] }
-    }
-
-    fn apply_volume(mut self, volume_percent: [i32; 2]) -> Self {
-        for (sample, volume) in self.samples.iter_mut().zip(volume_percent.iter()) {
-            *sample = (i32::from(*sample) * volume / 100)
-                .clamp(i16::MIN.into(), i16::MAX.into())
-                .try_into()
-                .unwrap();
-        }
-        self
-    }
-}
-
-impl SurroundFrame {
-    fn from_mapped<const N: usize>(samples: [i16; N], channel_map: &ChannelMap) -> Self {
-        Self {
-            samples: [
-                channel_map.map(samples, 0),
-                channel_map.map(samples, 1),
-                channel_map.map(samples, 2),
-                channel_map.map(samples, 3),
-                channel_map.map(samples, 4),
-                channel_map.map(samples, 5),
-            ],
-        }
-    }
-
-    fn apply_volume(mut self, volume_percent: [i32; 6]) -> Self {
-        for (sample, volume) in self.samples.iter_mut().zip(volume_percent.iter()) {
-            *sample = (i32::from(*sample) * volume / 100)
-                .clamp(i16::MIN.into(), i16::MAX.into())
-                .try_into()
-                .unwrap();
-        }
-        self
-    }
-}
-
-impl Frame for MonoFrame {
-    fn zero() -> Self {
-        Self { samples: [0i16; 1] }
-    }
-
-    fn to_mono(self, channel_map: &ChannelMap) -> MonoFrame {
-        MonoFrame::from_mapped(self.samples, channel_map)
-    }
-
-    fn to_stereo(self, channel_map: &ChannelMap) -> StereoFrame {
-        StereoFrame::from_mapped(self.samples, channel_map)
-    }
-
-    fn to_surround(self, channel_map: &ChannelMap) -> SurroundFrame {
-        SurroundFrame::from_mapped(self.samples, channel_map)
-    }
-
-    fn mix_with(self, other: impl Frame, channel_map: &ChannelMap) -> Self {
-        let other = other.to_mono(channel_map);
-        Self { samples: [self.samples[0].saturating_add(other.samples[0])] }
-    }
-}
-
-impl Frame for StereoFrame {
-    fn zero() -> Self {
-        Self { samples: [0i16; 2] }
-    }
-
-    fn to_mono(self, channel_map: &ChannelMap) -> MonoFrame {
-        MonoFrame::from_mapped(self.samples, channel_map)
-    }
-
-    fn to_stereo(self, channel_map: &ChannelMap) -> StereoFrame {
-        StereoFrame::from_mapped(self.samples, channel_map)
-    }
-
-    fn to_surround(self, channel_map: &ChannelMap) -> SurroundFrame {
-        SurroundFrame::from_mapped(self.samples, channel_map)
-    }
-
-    fn mix_with(self, other: impl Frame, channel_map: &ChannelMap) -> Self {
-        let other = other.to_stereo(channel_map);
-        Self {
-            samples: [
-                self.samples[0].saturating_add(other.samples[0]),
-                self.samples[1].saturating_add(other.samples[1]),
-            ],
-        }
-    }
-}
-
-impl Frame for SurroundFrame {
-    fn zero() -> Self {
-        Self { samples: [0i16; 6] }
-    }
-
-    fn to_mono(self, channel_map: &ChannelMap) -> MonoFrame {
-        MonoFrame::from_mapped(self.samples, channel_map)
-    }
-
-    fn to_stereo(self, channel_map: &ChannelMap) -> StereoFrame {
-        StereoFrame::from_mapped(self.samples, channel_map)
-    }
-
-    fn to_surround(self, channel_map: &ChannelMap) -> SurroundFrame {
-        SurroundFrame::from_mapped(self.samples, channel_map)
-    }
-
-    fn mix_with(self, other: impl Frame, channel_map: &ChannelMap) -> Self {
-        let other = other.to_surround(channel_map);
-        Self {
-            samples: [
-                self.samples[0].saturating_add(other.samples[0]),
-                self.samples[1].saturating_add(other.samples[1]),
-                self.samples[2].saturating_add(other.samples[2]),
-                self.samples[3].saturating_add(other.samples[3]),
-                self.samples[4].saturating_add(other.samples[4]),
-                self.samples[5].saturating_add(other.samples[5]),
-            ],
-        }
-    }
-}
+impl<const CHANNELS: usize> Frame for FrameImpl<CHANNELS> {}
 
 #[test]
 fn test_mono_map_identity() {
     let channel_map = ChannelMap::identity();
     let frame = MonoFrame { samples: [1] };
 
-    assert_eq!(frame.to_mono(&channel_map), frame);
-    assert_eq!(frame.to_stereo(&channel_map), StereoFrame { samples: [1, 0] });
-    assert_eq!(frame.to_surround(&channel_map), SurroundFrame { samples: [1, 0, 0, 0, 0, 0] });
+    assert_eq!(MonoFrame::from_mapped(frame, &channel_map), frame);
+    assert_eq!(StereoFrame::from_mapped(frame, &channel_map), StereoFrame { samples: [1, 0] });
+    assert_eq!(
+        SurroundFrame::from_mapped(frame, &channel_map),
+        SurroundFrame { samples: [1, 0, 0, 0, 0, 0] }
+    );
 }
 
 #[test]
@@ -275,9 +165,12 @@ fn test_stereo_map_identity() {
     let channel_map = ChannelMap::identity();
     let frame = StereoFrame { samples: [1, 2] };
 
-    assert_eq!(frame.to_mono(&channel_map), MonoFrame { samples: [1] });
-    assert_eq!(frame.to_stereo(&channel_map), frame);
-    assert_eq!(frame.to_surround(&channel_map), SurroundFrame { samples: [1, 2, 0, 0, 0, 0] });
+    assert_eq!(MonoFrame::from_mapped(frame, &channel_map), MonoFrame { samples: [1] });
+    assert_eq!(StereoFrame::from_mapped(frame, &channel_map), frame);
+    assert_eq!(
+        SurroundFrame::from_mapped(frame, &channel_map),
+        SurroundFrame { samples: [1, 2, 0, 0, 0, 0] }
+    );
 }
 
 #[test]
@@ -285,9 +178,12 @@ fn test_surround_map_identity() {
     let channel_map = ChannelMap::identity();
     let frame = SurroundFrame { samples: [1, 2, 3, 4, 5, 6] };
 
-    assert_eq!(frame.to_mono(&channel_map), MonoFrame { samples: [1] });
-    assert_eq!(frame.to_stereo(&channel_map), StereoFrame { samples: [1, 2] });
-    assert_eq!(frame.to_surround(&channel_map), SurroundFrame { samples: [1, 2, 3, 4, 5, 6] });
+    assert_eq!(MonoFrame::from_mapped(frame, &channel_map), MonoFrame { samples: [1] });
+    assert_eq!(StereoFrame::from_mapped(frame, &channel_map), StereoFrame { samples: [1, 2] });
+    assert_eq!(
+        SurroundFrame::from_mapped(frame, &channel_map),
+        SurroundFrame { samples: [1, 2, 3, 4, 5, 6] }
+    );
 }
 
 #[test]
@@ -295,7 +191,7 @@ fn test_mono_map_to_stereo() {
     let channel_map = ChannelMap::mono_to_stereo();
     let frame = MonoFrame { samples: [1] };
 
-    assert_eq!(frame.to_stereo(&channel_map), StereoFrame { samples: [1, 1] });
+    assert_eq!(StereoFrame::from_mapped(frame, &channel_map), StereoFrame { samples: [1, 1] });
 }
 
 #[test]
@@ -303,7 +199,10 @@ fn test_surround_map_to_stereo() {
     let channel_map = ChannelMap::surround_to_stereo();
     let frame = SurroundFrame { samples: [1, 2, 3, 4, 5, 6] };
 
-    assert_eq!(frame.to_stereo(&channel_map), StereoFrame { samples: [1 + 3 + 5, 2 + 4 + 6] });
+    assert_eq!(
+        StereoFrame::from_mapped(frame, &channel_map),
+        StereoFrame { samples: [1 + 3 + 5, 2 + 4 + 6] }
+    );
 }
 
 trait AsBytes {
