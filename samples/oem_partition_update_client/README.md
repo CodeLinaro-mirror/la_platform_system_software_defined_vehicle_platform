@@ -41,6 +41,56 @@ Example Output:
 Current slot: "A"
 ```
 
+## Pre-requisites
+
+The `OemUpdater` requires several custom images to be supplied.
+
+The custom images are defined within `device/google/sdv/sdv_core_cf/oem/oem.mk` and `device/google/sdv/sdv_core_cf/oem/oem_metadata.mk`.
+
+Run the following to build the custom image:
+
+   ```bash
+   m custom_images
+   ```
+
+Run the following to determine if the image was created successfully.
+`$OUT` represents the out directory where build artifacts reside.
+
+   ```bash
+   ls $OUT/oem.img
+   ls $OUT/oem_metadata.img
+   ```
+
+**Important Note:**
+By default cuttlefish will map the custom partition paths using the following nomenclature: custom, custom_1, custom_2, etc.
+
+Thus, ensure that in `device/google/sdv/sdv_core_base/oem_partition.rc` the following are used to specify the block devices correctly for slots A and B. For example in `oem_partition.rc` the following are set:
+
+   ```bash
+   setprop persist.sdv.oem_slot_a_device /dev/block/by-name/custom
+   setprop persist.sdv.oem_slot_b_device /dev/block/by-name/custom_1
+   setprop persist.sdv.oem_metadata_device /dev/block/by-name/custom_2
+   ```
+
+After ensuring that the block devices are correctly mapped, run the following to create a new VM with the 3 custom images:
+
+   ```bash
+   cvd create --custom_partition_path="$OUT/oem.img;$OUT/oem.img;$OUT/oem_metadata.img"
+   ```
+
+Run the following to observe that the `/oem` partition has been successfully mounted.
+
+   ```bash
+   adb root
+   adb shell df | grep -i /oem
+   ```
+
+Example output:
+
+   ```bash
+   /dev/block/vda15     653312  67636    585676  11% /oem
+   ```
+
 ## How to perform an update
 
 1. Prepare an update.
@@ -48,11 +98,12 @@ Current slot: "A"
    ```bash
    adb root
    adb shell /product/bin/sdv_oem_partition_update_client prepare
-   adb shell echo "test" > /oem_updates/payload
+   adb shell /product/bin/sdv_oem_partition_update_client write-update-payload test-data /oem_updates/test-payload
+   adb shell /product/bin/sdv_oem_partition_update_client read-update-payload /oem_updates/test-payload
    ```
 
  This will return a writable path `/oem_updates` that can be used to write data.
- There is also a `/metadata` directory that should not be touched as it is used
+ There is also a `/oem_metadata` directory that should not be touched as it is used
  in the event that the data partition is cleared. After an update, any payload
  data written in this directory will appear in `/oem`.
 
@@ -78,4 +129,22 @@ Current slot: "A"
    ```bash
    adb shell /product/bin/sdv_oem_partition_update_client rollback
    adb reboot
+   ```
+
+## How to utilize the library in a new service
+
+If utilizing the library in another service, import the `sdv_oem_updater::OemUpdater` crate as demonstrated in `oem_partition_client.rs`.
+
+Furthermore, specify the SELinux policies defined in `device/google/sdv/sdv_core_cf/sepolicy/system_ext/private/oem_partition_client.te`
+
+Depending on the `user` and `group` defined for the service, one may also need to change the ownership in `device/google/sdv/sdv_core_base/oem_partition.rc`. Currently, the sample is running from the shell, so the group has been defined accordingly. In the script the following is specified, but will need to change if the service is utilizing the library under another group:
+
+   ```bash
+   chown root shell /oem_updates
+   ```
+
+Similarly, the following will also need to be changed for `/oem_metadata`
+
+   ```bash
+   chown root shell /oem_metadata
    ```
