@@ -975,6 +975,10 @@ mod grpc {
                             continue;
                         }
                     };
+                    if let Err(e) = stream.set_nonblocking(true) {
+                        warn!("UnixListener::set_nonblocking failed: {e:?}");
+                        continue;
+                    }
                     // SAFETY: fd comes form a successful UnixListener::accept() call.
                     // We use into_raw_fd, because the call takes ownership of the fd.
                     unsafe {
