@@ -12,13 +12,14 @@ from conf import (
   ARCHIVED_MODULES,
   DEVICE_PREBUILT_DIR,
   HOST_PREBUILT_DIR,
+  LLVM_STRIP_COMMAND,
   SDV_BIN_DIR,
   SDV_BINARY_PDK_DIR,
   SDV_SRC_DIR,
   AdditionalModulesConfig,
   ModuleFiles,
 )
-from dist_files import FileType, OutFiles
+from dist_files import FileType, IntermediateOutFiles, OutFiles
 from module_info import ModuleInfo
 from soong import AndroidBP
 
@@ -110,14 +111,15 @@ def load_modules_of_interest(packages_dir: Path, target_name: str, target_overri
 def main(args):
   product_out_dir: Path = args.out_dir / "target/product" / args.target_name
   host_files = args.out_dir / "host"
+  soong_intermediate_folder = args.out_dir / "soong/.intermediates/system"
   module_info = ModuleInfo(
-    glob_once(product_out_dir, "module-info.json"), args.target_name
+    glob_once(product_out_dir, "module-info.json"), args.target_name, args.target_architecture
   )
   report_destination = product_out_dir / SDV_BINARY_PDK_DIR / "file_report.txt"
   txt_file_report = BinaryPDKTextFileReport(report_path=report_destination, source_dir=args.src_dir, destination_dir=args.binary_dir)
   file_reporter = BinaryPDKFileReporter(report=txt_file_report)
 
-  log.info("Archiving modules")
+  log.info("Archiving modules for %s on %s", args.target_name, args.target_architecture)
   for base_dir, globs in ARCHIVED_MODULES.items():
     src_dir = args.src_dir / SDV_SRC_DIR / base_dir
     dest_dir = args.binary_dir / SDV_BIN_DIR / base_dir
@@ -149,6 +151,9 @@ def main(args):
     FileType.TARGET_FILE: device_archive,
     FileType.VINTF_FRAGMENT: device_archive,
     FileType.HOST_FILE: OutFiles(host_files, file_reporter=file_reporter),
+    FileType.INTERMEDIATE_FILE: IntermediateOutFiles(soong_intermediate_folder,
+                                                     file_reporter=file_reporter,
+                                                     strip_binary=(args.src_dir / LLVM_STRIP_COMMAND).absolute())
   }
 
   for module_name in required_modules:
@@ -191,7 +196,7 @@ def main(args):
 
         log.debug("    Found in [%s] archive: %s", file_type, archived_files)
 
-        if file_type in (FileType.TARGET_FILE, FileType.VINTF_FRAGMENT, FileType.INIT_RC):
+        if file_type in (FileType.TARGET_FILE, FileType.VINTF_FRAGMENT, FileType.INIT_RC, FileType.INTERMEDIATE_FILE):
           dest_file = device_prebuilt_dir / installed_file
         elif file_type == FileType.HOST_FILE:
           dest_file = host_prebuilt_dir / installed_file

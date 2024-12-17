@@ -5,7 +5,7 @@ import datetime
 import json
 from pathlib import Path
 import dataclasses
-import log
+
 # Copyright header to be injected in the generated Android.bp files
 COPYRIGHT_HEADER = f"""// Copyright {datetime.date.today().year} Google LLC
 // This file is auto-generated do not manually modify.
@@ -27,6 +27,9 @@ SDV_BIN_DIR = Path("system/software_defined_vehicle")
 
 # Path to where the artifacts of the binary PDK archive are, relative to $DIST_DIR
 SDV_BINARY_PDK_DIR = Path("sdv-binary-pdk")
+
+# Path to llvm-strip to strip binaries
+LLVM_STRIP_COMMAND = Path("prebuilts/clang/host/linux-x86/llvm-binutils-stable/llvm-strip")
 
 DEVICE_PREBUILT_DIR = Path("device")
 HOST_PREBUILT_DIR = Path("host")
@@ -145,11 +148,14 @@ class ModuleFiles:
 # from sources. The regexes in the list of ignored modules are consumed by
 # `is_ignored`.
 
-# A helpful command to update the list is (assuming properly formatted Android.bp files):
-# egrep -oh '^\s*name: "(.*)"' **/Android.bp | cut -f 6 -d " " | sed \
-# 's/\./\\\./g' | sed 's/r"\(.*\)"/"\^\1\.\*\$",/'
+# A helpful command to update the list is (assuming __properly__ formatted
+# Android.bp files):
+# egrep -oh '^\s*name: "(.*)"' **/Android.bp | cut -f 6 -d " " | sed 's/\./\\\./g' | sed 's/"\(.*\)"/r"\^\1\.\*\$",/' | sort
 ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
   "automotive_services": {
+    "catalog/Android.bp": [
+      r"^sdv_v1_catalog_files.*$",
+    ],
     "concal/README.md": [],
     "concal/catalog/*": [
       "^libconcal_api.*$",
@@ -173,9 +179,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"libcom_sdv_google_diagnostics_routine_control_routine_control_service_rpc_rs.*$",
       r"libcom_sdv_google_diagnostics_security_access_security_access_service_rpc_rs.*$",
       r"libsdv_mw_rs_com_sdv_google_diagnostics_diagnostics_manager.*$",
-    ],
-    "catalog/Android.bp": [
-      r"^sdv_v1_catalog_files.*$",
     ],
     "samples/concal/src/generated_rs/**/*": [
       r"^libcom_sdv_google_concal_calib_client_calibratable_service_rpc_rs.*$",
@@ -412,7 +415,7 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
 }
 
 # Cloned modules are modules that usually don't show up in the module-info.json
-# file because they don't deploy files into t
+# file because they don't deploy files into the target
 CLONED_MODULES = {
   "libsdv_comms_ctx_stub": "libsdv_comms_ctx_ffi",
   "libsdv_comms_ctx_stub.vendor": "libsdv_comms_ctx_ffi",

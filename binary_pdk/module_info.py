@@ -7,17 +7,18 @@ import json
 import re
 
 from pathlib import Path
+from typing import Literal
 import soong
 
 from conf import (
   CLONED_MODULES,
   DEVICE_PREBUILT_DIR,
   HOST_PREBUILT_DIR,
-  IGNORED_CLASSES,
   IGNORED_DEPENDENCIES,
   SDV_MODULES_TEMPLATES,
 )
 from dist_files import FileType
+from module_info_types import Variants, Class
 
 SOONG_RULES_TEMPLATES = {
   soong.RuleType.CC_PREBUILT_BINARY: {
@@ -64,49 +65,27 @@ class Mutations(enum.Enum):
     """
     return f"{module_name}.{self.value.lower()}"
 
-class Variants(enum.IntFlag):
-  """Strongly typed values for the `supported_variants` of the module-info.json
-  file.
-  """
-  HOST = enum.auto()
-  DEVICE = enum.auto()
 
-  @staticmethod
-  def get(types):
-    my_type = Variants(0)
-    if "DEVICE" in types:
-      my_type |= Variants.DEVICE
+def partition_from_module_name(module_name: str) -> tuple[str, Literal[""] | Literal["_product"] | Literal["_vendor"]]:
+  partition = ""
+  if '.' in module_name:
+    module_name_without_partition, _sep, partition = module_name.rpartition('.')
+    if partition in ("product", "vendor", ""):
+      partition = "_" + partition
+      module_name = module_name_without_partition
+    else:
+      partition = ""
 
-    if "HOST" in types:
-      my_type |= Variants.HOST
+  return (module_name, partition)
 
-    return my_type
 
-class Class(enum.Enum):
-  """Strongly typed values for the `class` field of the module-info.json file.
-  """
-  APPS = "APPS"
-  DYLIB_LIBRARIES = "DYLIB_LIBRARIES"
-  ETC = "ETC"
-  EXECUTABLES = "EXECUTABLES"
-  FAKE = "FAKE"
-  HEADER_LIBRARIES = "HEADER_LIBRARIES"
-  JAVA_LIBRARIES = "JAVA_LIBRARIES"
-  NATIVE_TESTS = "NATIVE_TESTS"
-  PACKAGING = "PACKAGING"
-  PROC_MACRO_LIBRARIES = "PROC_MACRO_LIBRARIES"
-  RENDERSCRIPT_BITCODE = "RENDERSCRIPT_BITCODE"
-  RLIB_LIBRARIES = "RLIB_LIBRARIES"
-  ROBOLECTRIC = "ROBOLECTRIC"
-  SHARED_LIBRARIES = "SHARED_LIBRARIES"
-  STATIC_LIBRARIES = "STATIC_LIBRARIES"
-
-  def is_ignored(self):
-    return self.value in IGNORED_CLASSES
-
-def clone_module(clone_name: str, cloned_module: dict) -> dict:
+def clone_module(clone_name: str, cloned_module: dict, target_architecture: str) -> dict:
   output = copy.deepcopy(cloned_module)
+  clone_module_name_without_partition, partition = partition_from_module_name(clone_name)
+  cloned_module_name = cloned_module["module_name"]
+  output_path = output["path"][0]
   output["module_name"] = clone_name
+  output["installed"] = [f"out/soong/.intermediates/{output_path}/{clone_module_name_without_partition}/android{partition}_{target_architecture}_shared/unstripped/{cloned_module_name}.so"]
 
   return output
 
@@ -116,7 +95,12 @@ class ModuleInfo:
   The `module-info.json` file is a JSON payload which contains a list with
   various entries (objects) with meta-information for each Soong module.
   """
-  def __init__(self, path, target_name):
+  def __init__(self, path, target_name, target_architecture):
+    self.target_name = target_name
+    self.target_architecture = target_architecture
+    self.base_out_dir = Path(f"out/target/product/{self.target_name}/")
+    self.base_src_dir = Path("system/software_defined_vehicle")
+
     with path.open("r") as fd:
       self.data = json.load(fd)
 
@@ -127,11 +111,7 @@ class ModuleInfo:
 
       self.assert_module(cloned_module)
 
-      self.data[clone_name] = clone_module(clone_name, self.data[cloned_module])
-
-    self.target_name = target_name
-    self.base_out_dir = Path(f"out/target/product/{self.target_name}/")
-    self.base_src_dir = Path("system/software_defined_vehicle")
+      self.data[clone_name] = clone_module(clone_name, self.data[cloned_module], self.target_architecture)
 
   def assert_module(self, module_name):
     """Assert that a given module name exists.
@@ -143,7 +123,7 @@ class ModuleInfo:
     if not self.is_sdv_module(module_name):
       raise ValueError("Not SDV module", module_name)
 
-  def is_sdv_module(self, module_name):
+  def is_sdv_module(self, module_name: str) -> bool:
     """Return `True` if a given module is a SDV module.
 
     A SDV module is a module whose source code lives in `system/software_defined_vehicle`.
@@ -252,7 +232,7 @@ class Module:
 
         output[file_type].append(file.relative_to(file.parents[-3]))
 
-      elif file_type in (FileType.TARGET_FILE, FileType.VINTF_FRAGMENT, FileType.INIT_RC):
+      elif file_type in (FileType.TARGET_FILE, FileType.VINTF_FRAGMENT, FileType.INIT_RC, FileType.INTERMEDIATE_FILE):
         output[file_type].append(file.relative_to(file.parents[-5]))
 
       else:
@@ -408,6 +388,7 @@ class Module:
     init_rc_files = self.installed_files[FileType.INIT_RC]
     vintf_fragments = self.installed_files[FileType.VINTF_FRAGMENT]
     target_files = self.installed_files[FileType.TARGET_FILE]
+    target_files.extend(self.installed_files[FileType.INTERMEDIATE_FILE])
     host_files = self.installed_files[FileType.HOST_FILE]
 
     module["name"] = self.data["module_name"]
