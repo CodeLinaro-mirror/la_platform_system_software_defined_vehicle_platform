@@ -99,3 +99,85 @@ impl AudioMixerClient {
             .map_err(std::io::Error::other)
     }
 }
+
+#[test]
+fn mixer_controls_get_input_devices() {
+    let client = AudioMixerClient::new().unwrap();
+
+    let devices = client.get_input_devices().unwrap();
+
+    // We expect to provide 6 stereo devices by default.
+    assert_eq!(devices.len(), 6);
+    assert!(devices.iter().all(|dev| dev.num_channels == 2));
+}
+
+#[test]
+fn mixer_controls_get_volume() {
+    let client = AudioMixerClient::new().unwrap();
+    let devices = client.get_input_devices().unwrap();
+    // use a different device than for other tests
+    let device = devices.first().unwrap().name.clone();
+
+    let volume = client.get_volume(&device).unwrap();
+
+    // Default volume = 100% on all channels
+    assert_eq!(volume, vec![100, 100]);
+}
+
+#[test]
+fn mixer_controls_get_volume_invalid_device() {
+    let client = AudioMixerClient::new().unwrap();
+
+    assert!(client.get_volume("this device does not exist").is_err());
+}
+
+#[test]
+fn mixer_controls_set_volume() {
+    let client = AudioMixerClient::new().unwrap();
+    let devices = client.get_input_devices().unwrap();
+    // use a different device than for other tests
+    let device = devices.into_iter().nth(2).unwrap().name.clone();
+
+    client.set_volume(&device, 50).unwrap();
+
+    let volume = client.get_volume(&device).unwrap();
+    assert_eq!(volume, vec![50, 50]);
+}
+
+#[test]
+fn mixer_controls_set_volume_invalid_device() {
+    let client = AudioMixerClient::new().unwrap();
+
+    assert!(client.set_volume("this device does not exist", 50).is_err());
+}
+
+#[test]
+fn mixer_controls_set_channel_volume() {
+    let client = AudioMixerClient::new().unwrap();
+    let devices = client.get_input_devices().unwrap();
+    // use a different device than for get_volume test
+    let device = devices.into_iter().nth(3).unwrap().name.clone();
+
+    client.set_channel_volume(&device, 1, 10).unwrap();
+
+    // Should only adjust the first channel
+    let volume = client.get_volume(&device).unwrap();
+    assert_eq!(volume, vec![10, 100]);
+}
+
+#[test]
+fn mixer_controls_set_channel_volume_invalid_device() {
+    let client = AudioMixerClient::new().unwrap();
+
+    assert!(client.set_channel_volume("this device does not exist", 1, 10).is_err());
+}
+
+#[test]
+fn mixer_controls_set_channel_volume_zeroth_channel_is_invalid() {
+    let client = AudioMixerClient::new().unwrap();
+    let devices = client.get_input_devices().unwrap();
+    // use a different device than for get_volume test
+    let device = devices.into_iter().nth(4).unwrap().name.clone();
+
+    assert!(client.set_channel_volume(&device, 0, 10).is_err());
+}

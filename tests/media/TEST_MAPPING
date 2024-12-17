@@ -9,6 +9,9 @@
     },
     {
       "name": "sdv_tombstone_collection_tests"
+    },
+    {
+      "name": "libsdv_audio_mixer_client_test"
     }
   ],
   "sdv_media_tests_postsubmit": [

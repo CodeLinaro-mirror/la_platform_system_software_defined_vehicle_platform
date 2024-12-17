@@ -47,15 +47,39 @@ rust_defaults {
     ],
 }
 
-rust_library {
-    name: "libsdv_audio_mixer_client",
-    crate_name: "sdv_audio_mixer_client",
+rust_defaults {
+    name: "libsdv_audio_mixer_client@rust_defaults",
     srcs: ["src/lib.rs"],
     rustlibs: [
         "libsdv_audio_mixer_api",
         "libgrpcio",
         "libprotobuf",
     ],
+}
+
+rust_library {
+    name: "libsdv_audio_mixer_client",
+    crate_name: "sdv_audio_mixer_client",
+    defaults: ["libsdv_audio_mixer_client@rust_defaults"],
+    vendor_available: true,
+    product_available: true,
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+}
+
+rust_test {
+    name: "libsdv_audio_mixer_client_test",
+    team: "trendy_team_automotive",
+    defaults: ["libsdv_audio_mixer_client@rust_defaults"],
+    test_options: {
+        unit_test: true,
+    },
+    test_suites: [
+        "automotive-sdv-tests",
+    ],
+    require_root: true,
 }
 
 rust_binary {
