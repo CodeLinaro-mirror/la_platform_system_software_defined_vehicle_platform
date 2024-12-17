@@ -196,7 +196,25 @@ class Module:
 
   @property
   def class_(self):
-    return Class(self.data["class"][0])
+    classes = [Class(class_) for class_ in self.data["class"]]
+    if len(classes) == 0:
+      raise RuntimeError(f"{self.name} does not have a class associated!")
+
+    # We have the case that two classes are assigned, which one of those is
+    # ignored, the other one isn't. Therefore we want to know the non-ignored
+    # class here
+    relevant_classes = []
+
+    for class_ in classes:
+      if not class_.is_ignored():
+        relevant_classes.append(class_)
+    if len(relevant_classes) == 0:
+      return classes[0]
+
+    if len(relevant_classes) > 1:
+      raise RuntimeError(f"{self.name} has more than one relevant class!")
+
+    return relevant_classes[0]
 
   @property
   def sdv_module(self):
