@@ -116,6 +116,7 @@ Example output:
 
  Activating an update means that the active slot will be switched after reboot.
  The contents of `/oem_updates` will be swapped and remounted under `/oem`.
+ After activation, the `/oem_updates` partition will be remounted as read-only.
  One must reboot the device before proceeding to either commit or rollback an update.
 
 3. Commit or rollback an update.
