@@ -332,10 +332,10 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^update_manager_v1_catalog_files.*$",
     ],
     "update_manager/generated_rs/**/*": [
-      r"^libsdv_mw_rs_com_sdv_google_update_manager_update_manager_agent.*$",
-      r"^libcom_sdv_google_update_manager_update_manager_service_rpc_rs.*$",
-      r"^libsdv_mw_rs_com_sdv_google_update_manager_update_manager_client.*$",
       r"^libcom_sdv_google_update_manager_update_manager_listener_service_rpc_rs.*$",
+      r"^libcom_sdv_google_update_manager_update_manager_service_rpc_rs.*$",
+      r"^libsdv_mw_rs_com_sdv_google_update_manager_update_manager_agent.*$",
+      r"^libsdv_mw_rs_com_sdv_google_update_manager_update_manager_client.*$",
     ],
     "vsidl/common/**/*": [
       r"^libsdv_vsidl_common.*$",
