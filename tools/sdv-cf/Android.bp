@@ -25,3 +25,16 @@ sh_binary_host {
         },
     },
 }
+
+sh_binary_host {
+    name: "sdv-provision-dev-mesh",
+    src: "sdv-provision-dev-mesh.sh",
+    target: {
+        darwin: {
+            enabled: false,
+        },
+        windows: {
+            enabled: false,
+        },
+    },
+}

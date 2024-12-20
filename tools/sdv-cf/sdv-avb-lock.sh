@@ -28,13 +28,16 @@ set -o xtrace
 
 adb -s "$SERIAL" wait-for-device
 adb -s "$SERIAL" reboot bootloader
-sleep 10 # give some time to the reboot to happen
-"$FASTBOOT" connect tcp:"$SERIAL"
-sleep 2
+# These fastboot commands wait for the device and automatically connect to it.
 # TODO: b/376256325 - the userdata and metadata partitions should be wiped automatically when
 #       changing between AVB locked and unlocked modes, these manual steps to wipe them should not
 #       be needed with SDV Core Cutlefish, they are not needed with the IVI Cuttlefish target.
 "$FASTBOOT" -s tcp:"$SERIAL" erase userdata
 "$FASTBOOT" -s tcp:"$SERIAL" erase metadata
 "$FASTBOOT" -s tcp:"$SERIAL" flashing lock
-"$FASTBOOT" -s tcp:"$SERIAL" reboot # you need to manually Ctrl+C as the wait never ends.
+# TODO: this command would wait for the device to come online to fastboot, but that of course
+#       never happens, because the device is rebooted to Android. Hence, the 1 second timeout,
+#       before sending an interrupt signal to fastboot. There should be a more elegant solution
+#       to this.
+timeout --foreground -s 2 1 "$FASTBOOT" -s tcp:"$SERIAL" reboot || true
+adb -s "$SERIAL" wait-for-device
