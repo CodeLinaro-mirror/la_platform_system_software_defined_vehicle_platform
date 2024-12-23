@@ -15,11 +15,9 @@
     }
   ],
   "sdv_media_tests_postsubmit": [
-    // Empty test suites get auto-suspended on go/atp. When adding the first
-    // real test here, remove sdv_test_stub.
-    {
-      "name": "sdv_test_stub"
-    }
+    // This test group is disabled for now since being empty.
+    // If any test is added here, please remove this comment and make
+    // sure to enables this group in the ATP config (in google3)
   ],
   "sdv_media_integration_tests_presubmit": [
     {
