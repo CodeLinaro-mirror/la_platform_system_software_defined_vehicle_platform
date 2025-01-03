@@ -11,8 +11,6 @@ const SLOT_B: &str = "b";
 const EMPTY_SLOT: &str = "";
 const ACTIVE_OEM_SLOT_PROPERTY: &str = "persist.sdv.active_oem_slot";
 const CURRENT_OEM_SLOT_PROPERTY: &str = "ro.boot.sdv.current_oem_slot";
-const SLOT_B_DEVICE_PROPERTY: &str = "persist.sdv.oem_slot_b_device";
-const SLOT_B_BLOCK_DEVICE_PATH: &str = "/dev/block/by-name/custom_1";
 const OEM_UPDATE_STATE_PROPERTY: &str = "persist.sdv.oem_update_state";
 
 mod tests {
@@ -26,9 +24,6 @@ mod tests {
 
         assert!(fake_system_properties.write(ACTIVE_OEM_SLOT_PROPERTY, SLOT_A).is_ok());
         assert!(fake_system_properties.write(CURRENT_OEM_SLOT_PROPERTY, SLOT_A).is_ok());
-        assert!(fake_system_properties
-            .write(SLOT_B_DEVICE_PROPERTY, SLOT_B_BLOCK_DEVICE_PATH)
-            .is_ok());
         assert!(fake_system_properties
             .write(OEM_UPDATE_STATE_PROPERTY, UpdateState::Ready.into())
             .is_ok());
@@ -79,9 +74,6 @@ mod tests {
 
         assert!(fake_system_properties.write(ACTIVE_OEM_SLOT_PROPERTY, SLOT_A).is_ok());
         assert!(fake_system_properties.write(CURRENT_OEM_SLOT_PROPERTY, SLOT_A).is_ok());
-        assert!(fake_system_properties
-            .write(SLOT_B_DEVICE_PROPERTY, SLOT_B_BLOCK_DEVICE_PATH)
-            .is_ok());
         let oem_updater_impl = OemUpdaterImpl::new(
             Some(fake_system_properties.clone()),
             Some(Arc::new(mock_metadata_writer)),

@@ -64,12 +64,12 @@ Run the following to determine if the image was created successfully.
 **Important Note:**
 By default cuttlefish will map the custom partition paths using the following nomenclature: custom, custom_1, custom_2, etc.
 
-Thus, ensure that in `device/google/sdv/sdv_core_base/oem_partition.rc` the following are used to specify the block devices correctly for slots A and B. For example in `oem_partition.rc` the following are set:
+Thus, ensure that in `device/google/sdv/sdv_core_cf/BoardConfig.mk` the following are used to specify the block devices correctly for slots A and B. For example the following are set:
 
    ```bash
-   setprop persist.sdv.oem_slot_a_device /dev/block/by-name/custom
-   setprop persist.sdv.oem_slot_b_device /dev/block/by-name/custom_1
-   setprop persist.sdv.oem_metadata_device /dev/block/by-name/custom_2
+   BOARD_BOOTCONFIG += \
+    androidboot.sdv.oem_slot_a_device=/dev/block/by-name/custom \
+    androidboot.sdv.oem_slot_b_device=/dev/block/by-name/custom_1
    ```
 
 After ensuring that the block devices are correctly mapped, run the following to create a new VM with the 3 custom images:
