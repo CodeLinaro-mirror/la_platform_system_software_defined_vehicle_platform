@@ -24,7 +24,7 @@ const ACTIVE_SLOT_FILE_PATH: &str = "/oem_metadata/active_slot";
 const UPDATE_STATE_PATH: &str = "/oem_metadata/update_state";
 const ACTIVE_OEM_SLOT_PROPERTY: &str = "persist.sdv.active_oem_slot";
 // TODO(b/379199763): Determine if this read-only property can be set by the bootloader instead.
-const CURRENT_OEM_SLOT_PROPERTY: &str = "ro.boot.sdv.current_oem_slot";
+const CURRENT_OEM_SLOT_PROPERTY: &str = "ro.sdv.current_oem_slot";
 const OEM_OLD_BOOT_ID_PROPERTY: &str = "persist.sdv.oem_old_boot_id";
 const PROC_FS_BOOT_ID_PATH: &str = "/proc/sys/kernel/random/boot_id";
 const MOUNT_TIMEOUT: Duration = Duration::from_secs(5);

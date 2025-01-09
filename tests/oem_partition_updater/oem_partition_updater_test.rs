@@ -10,7 +10,7 @@ const SLOT_A: &str = "a";
 const SLOT_B: &str = "b";
 const EMPTY_SLOT: &str = "";
 const ACTIVE_OEM_SLOT_PROPERTY: &str = "persist.sdv.active_oem_slot";
-const CURRENT_OEM_SLOT_PROPERTY: &str = "ro.boot.sdv.current_oem_slot";
+const CURRENT_OEM_SLOT_PROPERTY: &str = "ro.sdv.current_oem_slot";
 const OEM_UPDATE_STATE_PROPERTY: &str = "persist.sdv.oem_update_state";
 
 mod tests {
