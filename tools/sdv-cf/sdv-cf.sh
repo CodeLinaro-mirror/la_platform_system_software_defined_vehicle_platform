@@ -8,6 +8,7 @@ DICE_HANDOVER_FILENAME=""
 SDV_INSTANCE_NAME=""
 FACTORY_TRUST="00"
 SDV_BOOT_MODE="unlocked"
+PREPROVISIONED=0
 
 print_help() {
   echo "Helps putting toguether the very long list of parameters needed to properly create or"
@@ -26,6 +27,8 @@ print_help() {
   echo "  -d|--dice_handover=... [OPTIONAL] The init_open_dice DICE handover file."
   echo "  -b|--boot_mode=...     [OPTIONAL] The SDV Boot Mode. Either locked or unlocked. Default: $SDV_BOOT_MODE"
   echo "  -f|--factory_trust=... [OPTIONAL] The VVMFactoryTrust. Default: $FACTORY_TRUST"
+  echo "  -p|--preprovisioned    [OPTIONAL] Use a pre-provisioned vvmtruststore image and a matching"
+  echo "                         vvmfactorytrust. It cannot be used in conjunction with -f."
   echo "  -h|--help              Prints what you're seeing here an exits."
 }
 
@@ -51,6 +54,10 @@ for i in "$@"; do
     -f=*|--factory_trust=*)
       FACTORY_TRUST="${i#*=}"
       shift # past argument=value
+      ;;
+    -p|--preprovisioned)
+      PREPROVISIONED=1
+      shift # past argument
       ;;
     -h|--help)
       print_help
@@ -101,6 +108,23 @@ else
   exit 1
 fi
 
+if [ "${PREPROVISIONED}" -eq 1 ]; then
+  if [ "${FACTORY_TRUST}" -ne "00" ]; then
+    echo "--preprovisioned cannot be used together with --factory_trust."
+    exit 1
+  fi
+
+  # SHA256(vm_certs). This has to be SHA256(uds_pubs) instead for DICE-based
+  # authentication.
+  FACTORY_TRUST="9a4da32765c4ceca300afdc88d8d49edb22df811d65350e56f29f7857c9a3e97"
+
+  # TODO: b/379662565 - Use a single preprovisioned image for all instances
+  #                     of vvmconfig.example.
+  VVMTRUSTSTORE_IMG_FILENAME="vvmtruststore-preprovisioned-$SDV_INSTANCE_NAME.img"
+else
+  VVMTRUSTSTORE_IMG_FILENAME="vvmtruststore.img"
+fi
+
 PARAM_INSTANCE_NAME="androidboot.sdv.instance_name=$SDV_INSTANCE_NAME"
 PARAM_BOOT_MODE="androidboot.sdv.boot_mode=$SDV_BOOT_MODE"
 
@@ -117,12 +141,26 @@ PARAM_HBK="androidboot.sdv.keymint.rpc.hbk=${HBK}"
 PARAMS="${PARAM_INSTANCE_NAME} ${PARAM_BOOT_MODE} ${VIRT_ADDRESS}"
 PARAMS="${PARAMS} ${PARAM_DICE_HANDOVER} ${PARAM_FACTORY_TRUST}"
 PARAMS="${PARAMS} ${PARAM_HBK}"
+if [ "${PREPROVISIONED}" -eq 1 ]; then
+  # init needs to know that we are using a preprovisioned vvmstruststore image.
+  # So that it can set the SELinux context and file onwership appropriately. See
+  # //device/google/sdv/sdv_cf/vvmtruststore.rc
+  PARAMS="${PARAMS} androidboot.sdv.preprovisioned_vvmtruststore=true"
+
+  # To further simplify the setup of the SDV VM, skip the need of the
+  # AVB-locking step when using a preprovisioned vvmtruststore image.
+  # Enables developers and automated tests to create a working SDV Boot Mode LOCKED
+  # VM.
+  # Ideally it should be possible to create a cuttlefish VM that is already
+  # AVB-locked.
+  PARAMS="${PARAMS} androidboot.sdv.ignore_avb_state=true"
+fi
 
 # Exit if a command fails
 set -e
 
-if [ ! -f "$ANDROID_PRODUCT_OUT/vvmtruststore.img" ]; then
-    echo "Building vvmstruststore.img"
+if [ ! -f "$ANDROID_PRODUCT_OUT/$VVMTRUSTSTORE_IMG_FILENAME" ]; then
+    echo "Building $VVMTRUSTSTORE_IMG_FILENAME"
     echo ""
     m custom_images
 fi
@@ -135,4 +173,4 @@ cvd \
  "$COMMAND" \
  -report_anonymous_usage_stats=y \
  -extra_bootconfig_args="$PARAMS" \
- -vvmtruststore_path="$ANDROID_PRODUCT_OUT/vvmtruststore.img"
+ -vvmtruststore_path="$ANDROID_PRODUCT_OUT/$VVMTRUSTSTORE_IMG_FILENAME"
