@@ -92,7 +92,6 @@ apex {
     ],
     prebuilts: [
         "android.sdv.hardware.security.keymint-service.nonsecure.apex.rc",
-        "keymint_aidl_sdv_nonsecure_vintf",
         "android.sdv.hardware.hardware_keystore.xml",
     ],
 }
@@ -102,15 +101,4 @@ prebuilt_etc {
     filename_from_src: true,
     vendor: true,
     src: "android.sdv.hardware.security.keymint-service.nonsecure.apex.rc",
-}
-
-prebuilt_etc {
-    name: "keymint_aidl_sdv_nonsecure_vintf",
-    sub_dir: "vintf",
-    vendor: true,
-    srcs: [
-        "android.sdv.hardware.security.keymint-service.xml",
-        "android.sdv.hardware.security.sharedsecret-service.xml",
-        "android.sdv.hardware.security.secureclock-service.xml",
-    ],
 }
