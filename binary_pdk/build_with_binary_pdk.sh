@@ -6,6 +6,7 @@ set -euo pipefail
 # Exit Codes:
 EXIT_ZIP_DOES_NOT_EXIST=1
 EXIT_MISSING_PARAMETER=2
+EXIT_COULD_NOT_CREATE_TEMPDIR=3
 
 # Mandatory variables from the command line or env var.
 : ${TARGET_PRODUCT:=}
@@ -15,6 +16,7 @@ EXIT_MISSING_PARAMETER=2
 # Required variables for the script.
 : ${ANDROID_BUILD_TOP:=}
 : ${TARGET_DEVICE:=}
+: ${DIST_DIR:=}
 
 # Log an error message to stderr.
 log_err() {
@@ -37,7 +39,7 @@ assert_not_empty() {
   fi
 }
 
-# Adjust the `$ANDROID_BUILD_TOP` variable by either taking the one form the
+# Adjust the `$ANDROID_BUILD_TOP` variable by either taking the one from the
 # environment or computing it based on the script path.
 set_android_build_top_var() {
   local script_dir=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
@@ -47,6 +49,18 @@ set_android_build_top_var() {
 
     # This assumes that this script is in `system/software_defined_vehicle/platform/binary_pdk`
     ANDROID_BUILD_TOP=$(realpath "${script_dir}/../../../..")
+  fi
+}
+
+# Setting the DIST_DIR variable to out/dist in case it is not set in the
+# environment. It is used to find the sample zip files.
+set_dist_var() {
+  if [[ -z "${DIST_DIR}" ]]; then
+    log_info "The \$DIST_DIR variable is empty, using fallback"
+
+    local alternate_dist_location
+    alternate_dist_location="$ANDROID_BUILD_TOP/out/dist"
+    DIST_DIR=$(realpath "${alternate_dist_location}")
   fi
 }
 
@@ -82,6 +96,31 @@ inject_binary_pdk() {
 
   log_info "Extracting SDV binary PDK from '$sdv_binary_pdk_zip' to '$ANDROID_BUILD_TOP'"
   unzip "${sdv_binary_pdk_zip}" -d "$ANDROID_BUILD_TOP"
+}
+
+# The files generated in the out folder are deleted when running `m clean`.
+# To retrieve those files again, we copy them to a folder in tmp, and retrieve
+# the later on again.
+store_dist_files() {
+  local dist_location
+  dist_location=$(realpath "${DIST_DIR}/sdv-binary-pdk")
+  log_info "Storing sdv binary PDK dist files from $dist_location"
+  cp --recursive --verbose "$dist_location" "$TEMP_LOCATION"
+}
+
+# The trap handler to clean up the temporary directory
+cleanup_temporary_directory() {
+  rm -rf "$TEMP_LOCATION"
+  log_info "Deleted temp directory $TEMP_LOCATION"
+}
+
+apply_samples() {
+  # remove the prebuilt automotive samples
+  local automotive_samples_path
+  automotive_samples_path=$(realpath "$ANDROID_BUILD_TOP/system/software_defined_vehicle/automotive_services/samples")
+  rm -rf "$automotive_samples_path"
+
+  unzip "${TEMP_LOCATION}/sdv-binary-pdk/automotive_services_samples.zip" -d "$ANDROID_BUILD_TOP"
 }
 
 # Extracts relevant arguments from the arguments given to this script.
@@ -122,6 +161,7 @@ parse_args "$@"
 
 set_android_build_top_var
 set_target_device_var
+set_dist_var
 
 assert_not_empty TARGET_PRODUCT
 assert_not_empty TARGET_RELEASE
@@ -135,12 +175,26 @@ log_info "TARGET_PRODUCT=${TARGET_PRODUCT}"
 log_info "TARGET_RELEASE=${TARGET_RELEASE}"
 log_info "TARGET_BUILD_VARIANT=${TARGET_BUILD_VARIANT}"
 log_info "ANDROID_BUILD_TOP=${ANDROID_BUILD_TOP}"
+log_info "DIST_DIR=${DIST_DIR}"
 
+# Create temporary directory to store dist files
+TEMP_LOCATION=$(mktemp -d)
+if [[ ! "$TEMP_LOCATION" || ! -d "$TEMP_LOCATION" ]]; then
+  log_err "Could not create temp dir"
+  exit $EXIT_COULD_NOT_CREATE_TEMPDIR
+fi
+trap cleanup_temporary_directory EXIT
+log_info "Created temporary directory to store the built zip files at $TEMP_LOCATION"
 
-## Build sdv-binary-pdk.zip
+# Build sdv-binary-pdk.zip
 echo "======================================="
 log_info "Building sdv-binary-pdk.zip"
-soong_ui_bash sdv-binary-pdk
+soong_ui_bash sdv-binary-pdk dist
+
+# Store the generated dist files at a safe location
+echo "======================================="
+log_info "Store dist files from dist/sdv-binary-pdk"
+store_dist_files
 
 # Inject binary PDK
 echo "======================================="
@@ -156,4 +210,14 @@ soong_ui_bash clean
 echo "======================================="
 log_info "Building with binary PDK"
 export SDV_PREBUILT=true
-exec "${ANDROID_BUILD_TOP}/build/soong/soong_ui.bash" "$@"
+"${ANDROID_BUILD_TOP}/build/soong/soong_ui.bash" "$@"
+
+# Apply Samples
+echo "======================================="
+log_info "Applying samples on top of the binary PDK"
+apply_samples
+
+# Build the samples
+echo "======================================="
+log_info "Building samples on top of the binary PDK"
+soong_ui_bash sdv_concal_sample_client

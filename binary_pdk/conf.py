@@ -180,6 +180,12 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"libcom_sdv_google_diagnostics_security_access_security_access_service_rpc_rs.*$",
       r"libsdv_mw_rs_com_sdv_google_diagnostics_diagnostics_manager.*$",
     ],
+    "samples/concal/proto/**/*.proto": [],
+    "samples/concal/proto/**/Android.bp": [
+      r"^libsdvtestconcal_proto_files.*$",
+      r"^libsdvtestconcal_proto_rust.*$",
+      r"^rear_view_camera\.proto.*$",
+    ],
     "samples/concal/src/generated_rs/**/*": [
       r"^libcom_sdv_google_concal_calib_client_calibratable_service_rpc_rs.*$",
       r"^libcom_sdv_google_concal_calib_con_cal_calibration_notification_service_rpc_rs.*$",
@@ -206,6 +212,9 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"libcom_sdv_google_user_preferences_user_preferences_registry_service_rpc_rs.*$",
       r"libcom_sdv_google_user_preferences_view_change_notifier_rpc_rs.*$",
       r"libcom_sdv_google_user_preferences_user_controllable_user_controllable_service_rpc_rs.*$",
+    ],
+    "vpm/aidl/**": [
+      r"^google\.sdv\.vpm-aidl.*$",
     ],
     "vpm/stable/vsidl/**/*": [
       r"^libsdv_vpm_api.*$",
@@ -242,7 +251,9 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     "rpc_agent/aidl/**/*": [
       r"^google\.sdv\.rpc-aidl.*$",
     ],
-
+    "samples/apexkey/**/*": [
+      r"^com\.android\.sdv\.samples\.key.*$",
+    ],
     "service_bundles_registry/aidl/**/*": [
       r"^google\.sdv\.service_bundles_registry.*$"
     ],
