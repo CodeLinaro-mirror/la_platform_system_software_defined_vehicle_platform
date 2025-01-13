@@ -329,12 +329,6 @@ fn serialize_value_to_file(value: Value, path: &str) -> Result<()> {
 
 /// Constructs, serializes into CBOR, and saves a sample SDV DICE handover in a
 /// /data/local/tmp/sample_sdv_dice_handover.raw file.
-///
-/// WARNING: the DICE chain in the constructed handover is not a fully valid SDV DICE chain,
-/// because the profileName field of the certificates within the DICE chain is not set to
-/// `"android.15"`. To set the profileName, and thus make the test construct a valid SDV DICE
-/// chain, modify the `include/dice/config/boringssl_ed25519/dice/config.h` header within the
-/// `external/open-dice` library locally, and set the `DICE_PROFILE_NAME` define to `"android.15"`.
 #[test]
 fn construct_and_save_sample_dice_handover() -> Result<()> {
     // construct the DICE artifacts that comprise the DICE handover.
@@ -357,19 +351,7 @@ fn construct_and_save_sample_dice_handover() -> Result<()> {
 }
 
 /// Constructs a sample SDV DICE chain and verifies that it's a valid SDV DICE chain.
-/// The test is ignored, because, unless the open-dice library is locally modified, the constructed
-/// DICE chain is not a fully valid SDV DICE chain, because the profileName field of the
-/// certificates within the DICE chain is not set to `"android.15"`, thus, it fails the
-/// verification which makes the test fail.
-/// To set the profileName, and thus make the test construct a valid DICE chain and make it pass,
-/// modify the `include/dice/config/boringssl_ed25519/dice/config.h` header within the
-/// `external/open-dice` library locally, and set the `DICE_PROFILE_NAME` define to `"android.15"`.
-///
-/// To run this test even if ignored, pass the --include-ignored flag to the test runner:
-/// atest sample_dice_handover_test -- --test-arg \
-///     com.android.tradefed.testtype.rust.RustBinaryTest:native-test-flag:--include-ignored
 #[test]
-#[ignore]
 fn constructed_sample_dice_chain_is_a_valid_sdv_dice_chain() -> Result<()> {
     let dice_artifacts = construct_sample_dice_chain_and_cdis(&create_random_uds())
         .context("could not construct the DICE artifacts")?;
