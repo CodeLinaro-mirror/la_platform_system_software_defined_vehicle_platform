@@ -133,5 +133,6 @@ set -o xtrace
 cvd \
  -instance_name="$SDV_INSTANCE_NAME" \
  "$COMMAND" \
+ -report_anonymous_usage_stats=y \
  -extra_bootconfig_args="$PARAMS" \
  -vvmtruststore_path="$ANDROID_PRODUCT_OUT/vvmtruststore.img"
