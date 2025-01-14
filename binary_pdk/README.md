@@ -39,13 +39,13 @@ make droid dist sdv-binary-pdk
     ```sh
     ./update_binary_pdk.py \
       --target-name sdv_core_cf \
-      --target-architecture x86_64_silvermont \
+      --target-architecture x86_64_silvermont \ # please adapt to the architecture you are actually building
       --out-dir "$SOURCE_REPO/out" \
       --binary-dir "$DESTINATION_REPO" \
       --src-dir "$SOURCE_REPO"
     ```
 
-3. Build the images with the `$SDV_PREBUILT` env. variable set to true:
+3. Build the images with the `SDV_PREBUILT` env. variable set to `true`:
 
     ```sh
     export SDV_PREBUILT=true
