@@ -50,10 +50,12 @@ subscriber_latency_template = read_template("templ_subscriber_latency.rs")
 
 proto_template = """
 message BenchmarkInfo%s {
-  option (sdv.vsidl.topic) = {
-    typed_name: "BenchmarkTopic"
+  option (.sdv.vsidl.v1.publication) = {
+    instances_enum: "BenchmarkTopic"
+    message_count: 8
+    model: SINGLE_PUB
   };
-  bytes data = 1 [(sdv.vsidl.variable_type_max_size) = %d];
+  bytes data = 1 [(sdv.vsidl.v1.variable_type_max_size) = %d];
 }
 """
 
@@ -66,24 +68,27 @@ with open("catalog/benchmark.proto", "w") as f:
         f.write(proto_template % (proto_name(ds), ds))
 
 with open("catalog/benchmark.vsidl", "w") as f:
+    type_owner = []
     publishers = []
     subscribers = []
     for ds in data_sizes:
-        subscribers.append("\tsubscriber: \"BenchmarkInfo%s\"" % proto_name(ds))
-        publishers.append("\tpublisher: \"BenchmarkInfo%s\"" % proto_name(ds))
+        type_owner.append("\tunit_type { type: \"BenchmarkInfo%s\" }" % proto_name(ds))
+        subscribers.append("\tsubscriber {\n\t\ttype: \"BenchmarkInfo%s\"\n\t\t" % proto_name(ds))
+        publishers.append("\tpublisher {\n\t\ttype: \"BenchmarkInfo%s\"\n\t\t" % proto_name(ds))
 
-    pubs_one = [x[:-1] + "::ONE\"" for x in publishers]
-    subs_one = [x[:-1] + "::ONE\"" for x in subscribers]
-    pubs_two = [x[:-1] + "::TWO\"" for x in publishers]
-    subs_two = [x[:-1] + "::TWO\"" for x in subscribers]
+    pubs_one = [x[:-1] + "\tinstance:\"TWO_WAYS_FW\"\n\t}" for x in publishers]
+    subs_one = [x[:-1] + "\tinstance:\"TWO_WAYS_FW\"\n\t}" for x in subscribers]
+    pubs_two = [x[:-1] + "\tinstance:\"TWO_WAYS_BW\"\n\t}" for x in publishers]
+    subs_two = [x[:-1] + "\tinstance:\"TWO_WAYS_BW\"\n\t}" for x in subscribers]
 
-    pubs_throughput = list(map(lambda x: x[:-1] + "::ONE\"", publishers))
-    subs_throughput = list(map(lambda x: x[:-1] + "::ONE\"", subscribers))
+    pubs_throughput = list(map(lambda x: x[:-1] + "\tinstance:\"ONE_WAY\"\n\t}", publishers))
+    subs_throughput = list(map(lambda x: x[:-1] + "\tinstance:\"ONE_WAY\"\n\t}", subscribers))
 
     pub_latency = pubs_one + subs_two
     sub_latency = pubs_two + subs_one
 
     f.write(vsidl_template % (
+        "\n".join(type_owner),
         "\n".join(pubs_throughput),
         "\n".join(subs_throughput),
         "\n".join(pub_latency),
@@ -100,8 +105,8 @@ with open("src/pubsub_throughput/publisher.rs", "w") as f:
         rs_fn_name = rust_fn_name(ds)
 
         runs.append(
-            "    message_size_case!(BenchmarkInfo%s, BenchmarkInfo%sTopics, %d, sdv_benchmark_benchmark_info%s_publish);"
-            % (prot_name, prot_name, ds, rs_fn_name)
+            "    message_size_case!(BenchmarkInfo%s, %d);"
+            % (prot_name, ds)
         )
 
     out = publisher_template.replace("//<RUN_BLOCK>", "\n".join(runs))
