@@ -1,0 +1,21 @@
+// Copyright 2025 Google LLC
+
+syntax = "proto3";
+
+package sdv.benchmark;
+
+message BenchmarkRequest {
+  uint64 size = 1;
+}
+
+message BenchmarkResponse {
+  bytes data = 1;
+}
+
+service BenchmarkService0 {
+  rpc GetBenchmarkData(BenchmarkRequest) returns (BenchmarkResponse) {}
+}
+
+service BenchmarkService1 {
+  rpc GetBenchmarkData(BenchmarkRequest) returns (BenchmarkResponse) {}
+}

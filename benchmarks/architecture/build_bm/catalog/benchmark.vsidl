@@ -1,0 +1,70 @@
+# Copyright 2025 Google LLC
+# proto-file: //system/software_defined_vehicle/core_services/vsidl/protos/syntax/vsidl.proto
+# proto-message: VsidlEntry
+
+package: "sdv.benchmark"
+
+sdv_service_bundle {
+  name: "Publisher0"
+
+  publisher {
+    type: "BenchmarkInfo128B0"
+  }
+  subscriber {
+    type: "BenchmarkInfo128B0"
+  }
+  unit_type {
+    type: "BenchmarkInfo128B0"
+  }
+}
+
+sdv_service_bundle {
+  name: "Publisher1"
+
+  publisher {
+    type: "BenchmarkInfo128B1"
+  }
+  subscriber {
+    type: "BenchmarkInfo128B1"
+  }
+  unit_type {
+    type: "BenchmarkInfo128B1"
+  }
+}
+
+sdv_service_bundle {
+    name: "RPC0"
+    server {
+        interface: "BenchmarkService0"
+    }
+    client {
+        interface: "BenchmarkService0"
+    }
+    unit_type {
+        type: "BenchmarkService0"
+    }
+}
+
+sdv_service_bundle {
+  name: "Mixed0"
+
+  publisher {
+    type: "BenchmarkInfo128B2"
+  }
+  subscriber {
+    type: "BenchmarkInfo128B2"
+  }
+  unit_type {
+    type: "BenchmarkInfo128B2"
+  }
+
+  server {
+    interface: "BenchmarkService1"
+  }
+  client {
+    interface: "BenchmarkService1"
+  }
+  unit_type {
+    type: "BenchmarkService1"
+  }
+}
