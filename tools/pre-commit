@@ -17,6 +17,10 @@ get_git_staged_files() {
   git diff --name-only --cached
 }
 
+git_has_unstaged_changes() {
+  ! git diff-index --quiet HEAD --
+}
+
 format_rust_code() {
   for file in "$@"; do
     FILE_ABSOLUTE_PATH="$GIT_ROOT/$file"
@@ -70,6 +74,29 @@ format_md_files() {
 format() {
   echo "Running formatting hook..."
   FILES="$(get_git_staged_files)"
+
+  if git_has_unstaged_changes; then
+    cat <<EOF
+***
+*** WARNING: unstaged changes detected. Proceeding anyway.
+***
+
+The script will use git stash to only reformat the staged changes and leave
+unstaged ones intact.
+
+* This may introduce merge conflict markers to your changed files. If this
+  happens, you need to resolve those manually.
+
+* If the script fails and *all* your local changes seem to be gone, it's
+  possible the hook failed to recover the unstaged changes from the stash. To
+  recover from this case, run:
+
+    git stash pop
+
+EOF
+    git stash --keep-index
+    trap 'git stash pop' EXIT
+  fi
 
   echo "Formatting rust files..."
   RUST_FILES="$(echo "$FILES" | grep '\.rs$')"
