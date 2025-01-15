@@ -302,11 +302,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_comms_sd_hdrs.*",
     ],
 
-    # open source
-    "service_authn/third_party/**/*": [
-      r"^libbinary_layout$",
-    ],
-
     # Data tunnel core C++ library
     "data_tunnel/libsdv_dt_core/include/*": [],
 
