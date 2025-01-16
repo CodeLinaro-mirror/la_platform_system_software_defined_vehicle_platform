@@ -120,7 +120,7 @@ if [ "${PREPROVISIONED}" -eq 1 ]; then
 
   # TODO: b/379662565 - Use a single preprovisioned image for all instances
   #                     of vvmconfig.example.
-  VVMTRUSTSTORE_IMG_FILENAME="vvmtruststore-preprovisioned-$SDV_INSTANCE_NAME.img"
+  VVMTRUSTSTORE_IMG_FILENAME="vvmtruststore_preprovisioned_$SDV_INSTANCE_NAME.img"
 else
   VVMTRUSTSTORE_IMG_FILENAME="vvmtruststore.img"
 fi
