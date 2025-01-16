@@ -3,28 +3,16 @@
 //! Helper functions for the verifying SDV DICE chain
 
 use anyhow::{anyhow, bail, Context, Result};
-use hwtrust::{
-    dice,
-    session::{DiceProfileRange, Options, Session},
-};
+use hwtrust::dice;
+
+mod hwtrust_session;
+use hwtrust_session::hwtrust_session;
 
 /// Parses and verifies a CBOR encoded DICE chain according to the Android Profile for DICE
 pub fn verify_sdv_dice_chain_cbor(dice_cert_chain: &[u8]) -> Result<()> {
     // Chain::from_cbor() verifies, not just parses the DICE chain, and Session contains the
     // options for the verification.
-    let mut session = Session {
-        options: Options {
-            // Accepting the profile versions from android.15 until the latest, WIP, android.16.
-            dice_profile_range: DiceProfileRange::new(
-                dice::ProfileVersion::Android15,
-                dice::ProfileVersion::Android16,
-            ),
-            ..Default::default()
-        },
-    };
-    // SDV profile for DICE allows any Open Profile for DICE Mode Value, not just Normal.
-    session.set_allow_any_mode(true);
-    let chain = dice::Chain::from_cbor(&session, dice_cert_chain)?;
+    let chain = dice::Chain::from_cbor(&hwtrust_session(), dice_cert_chain)?;
     // Verifying that the security version field of the configuration descriptor is present in all
     // layers.
     // Note that the android.16 profile version already makes the security version required, and

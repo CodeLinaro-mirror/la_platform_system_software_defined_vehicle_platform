@@ -11,9 +11,13 @@ use rustutils::system_properties;
 use std::path::PathBuf;
 mod dice_chain_provider;
 use dice_chain_provider::DiceChainProvider;
+mod key_certifier;
+use key_certifier::KeyCertifier;
 
 mod simple_logger;
 use simple_logger::LOGGER;
+
+mod hwtrust_session;
 
 /// Returns the path to the file in /product/etc/ which is specified in the command line argument
 /// to store the SDV DICE handover.
@@ -86,6 +90,11 @@ fn run() -> Result<()> {
         android_dice_chain: dice_driver.dice_artifacts().dice_chain().to_vec(),
     };
 
+    let key_certifier = KeyCertifier::try_new(
+        dice_driver.dice_artifacts().cdi_attest(),
+        dice_driver.dice_artifacts().dice_chain(),
+    )?;
+
     // Don't try to wipe when reading the SDV DICE handover from a regular, read-only, file.
     if !cfg!(feature = "from_file") {
         dice_driver.wipe().context("Failed to wipe open-dice device")?;
@@ -96,6 +105,7 @@ fn run() -> Result<()> {
         .with_context(|| format!("Failed to write {PROP_DEVICE_WIPED} system property"))?;
 
     dice_chain_provider.move_service_to_binder()?;
+    key_certifier.move_service_to_binder()?;
     binder::ProcessState::join_thread_pool();
 
     Ok(())

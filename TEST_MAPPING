@@ -42,6 +42,9 @@
     {
       "name": "sample_dice_handover_test"
     },
+    {
+      "name": "init_open_dice_tests"
+    },
     // Run apexd tests in postsubmit only. It's not going to be affected by SDV
     // changes, but we still want to know they work on SDV.
     {

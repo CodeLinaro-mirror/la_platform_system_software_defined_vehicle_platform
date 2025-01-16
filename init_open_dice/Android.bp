@@ -67,8 +67,13 @@ rust_defaults {
     rustlibs: [
         "google.sdv.init_open_dice-rust",
         "libanyhow",
+        "libcoset",
+        "libdiced_open_dice",
+        "libhwtrust",
         "liblog_rust",
+        "libopenssl",
         "librustutils",
+        "libvvmtruststore",
     ],
     prefer_rlib: true,
 }
@@ -178,6 +183,25 @@ prebuilt_etc {
     name: "dice_handover_instance3",
     src: "sample_dice_handover/dice_handover_instance3.raw",
     product_specific: true,
+}
+
+rust_test {
+    name: "init_open_dice_tests",
+    crate_name: "init_open_dice_tests",
+    defaults: [
+        "init_open_dice@binary_defaults",
+    ],
+    rustlibs: [
+        "libcrypto_rpc_rs",
+    ],
+    team: "trendy_team_automotive",
+    test_options: {
+        unit_test: true,
+    },
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
 }
 
 rust_test {
