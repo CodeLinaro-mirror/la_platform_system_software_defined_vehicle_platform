@@ -1,6 +1,9 @@
 // Copyright 2024 Google LLC
 
-use google_sdv_init_open_dice::aidl::google::sdv::init_open_dice::IDiceChainProvider::IDiceChainProvider;
+use anyhow::Context;
+use google_sdv_init_open_dice::aidl::google::sdv::init_open_dice::IDiceChainProvider::{
+    BnDiceChainProvider, BpDiceChainProvider, IDiceChainProvider,
+};
 use google_sdv_init_open_dice::binder;
 
 /// Service that provides the Android SDV DICE chain over binder.
@@ -14,5 +17,17 @@ impl binder::Interface for DiceChainProvider {}
 impl IDiceChainProvider for DiceChainProvider {
     fn getAndroidDiceChain(&self) -> binder::Result<Vec<u8>> {
         Ok(self.android_dice_chain.clone())
+    }
+}
+
+impl DiceChainProvider {
+    pub fn move_service_to_binder(self) -> anyhow::Result<()> {
+        let dice_chain_provider_binder =
+            BnDiceChainProvider::new_binder(self, binder::BinderFeatures::default());
+        let service_identifier =
+            <BpDiceChainProvider as IDiceChainProvider>::get_descriptor().to_owned() + "/default";
+        binder::add_service(&service_identifier, dice_chain_provider_binder.as_binder())
+            .with_context(|| format!("Failed to register {service_identifier}"))?;
+        Ok(())
     }
 }
