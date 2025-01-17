@@ -18,6 +18,35 @@ EXIT_COULD_NOT_CREATE_TEMPDIR=3
 : ${TARGET_DEVICE:=}
 : ${DIST_DIR:=}
 
+# Run these Soong modules on top of the binary PDK, after the
+# automotive_services_samples.zip file has been applied (i.e, automotive
+# samples are present in source)
+# These targets are sorted by automotive service and then alphabetically.
+AUTOMOTIVE_SAMPLE_TARGETS=(
+  # automotive services concal samples
+  "sdv_concal_sample_client"
+
+  # automotive services diagnostics samples
+  "com.sdv.oem.sample.diagnostics"
+  "diag_v1_provider1_sample"
+  "diag_v1_provider2_sample"
+  "generate_vsidl_files_libdiagnostics_v1_sample_catalog_files"
+  "generate_vsidl_files_single_bundle_com.sdv.oem.diagnostics.DiagnosticsAgent"
+  "generate_vsidl_files_single_bundle_com.sdv.oem.sample.diagnostics.DiagnosticsGenerationTestForEventNameSupport"
+  "generate_vsidl_files_single_bundle_com.sdv.oem.sample.diagnostics.DiagnosticsGenerationTestWithManyServersAndHandlers"
+  "generate_vsidl_files_single_bundle_com.sdv.oem.sample.diagnostics.DiagnosticsProvider1"
+  "generate_vsidl_files_single_bundle_com.sdv.oem.sample.diagnostics.DiagnosticsProvider2"
+  "generate_vsidl_files_single_bundle_com.sdv.oem.sample.diagnostics.DiagnosticsSampleWithAuthentication"
+  "generate_vsidl_files_single_bundle_com.sdv.oem.sample.diagnostics.DiagnosticsSampleWithDataItem"
+  "generate_vsidl_files_single_bundle_com.sdv.oem.sample.diagnostics.DiagnosticsSampleWithEcuReset"
+  "generate_vsidl_files_single_bundle_com.sdv.oem.sample.diagnostics.DiagnosticsSampleWithEvent"
+  "generate_vsidl_files_single_bundle_com.sdv.oem.sample.diagnostics.DiagnosticsSampleWithFileTransfer"
+  "generate_vsidl_files_single_bundle_com.sdv.oem.sample.diagnostics.DiagnosticsSampleWithSecurityAccess"
+  "libdiagnostics_v1_sample_catalog"
+  "liboem_diagnostics_sample_with_data_item"
+  "liboem_diagnostics_sample_with_event"
+)
+
 # Log an error message to stderr.
 log_err() {
   echo "[ERROR]" "$*" >&2
@@ -201,6 +230,9 @@ echo "======================================="
 log_info "Injecting binary PDK"
 inject_binary_pdk
 
+# !!! After the stage above all files that are not part of the binary PDK are
+# !!! gone, for example this script as well.
+
 # Cleaning up
 echo "======================================="
 log_info "Cleaning up"
@@ -220,4 +252,4 @@ apply_samples
 # Build the samples
 echo "======================================="
 log_info "Building samples on top of the binary PDK"
-soong_ui_bash sdv_concal_sample_client
+soong_ui_bash "${AUTOMOTIVE_SAMPLE_TARGETS[@]}"
