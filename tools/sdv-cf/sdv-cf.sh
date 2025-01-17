@@ -9,6 +9,7 @@ SDV_INSTANCE_NAME=""
 FACTORY_TRUST="00"
 SDV_BOOT_MODE="unlocked"
 PREPROVISIONED=0
+DICE_AUTHN="0"
 
 print_help() {
   echo "Helps putting toguether the very long list of parameters needed to properly create or"
@@ -29,6 +30,7 @@ print_help() {
   echo "  -f|--factory_trust=... [OPTIONAL] The VVMFactoryTrust. Default: $FACTORY_TRUST"
   echo "  -p|--preprovisioned    [OPTIONAL] Use a pre-provisioned vvmtruststore image and a matching"
   echo "                         vvmfactorytrust. It cannot be used in conjunction with -f."
+  echo "  -a|--dice_authn        Use DICE-based VM authentication"
   echo "  -h|--help              Prints what you're seeing here an exits."
 }
 
@@ -57,6 +59,10 @@ for i in "$@"; do
       ;;
     -p|--preprovisioned)
       PREPROVISIONED=1
+      shift # past argument
+      ;;
+    -a|--dice_authn)
+      DICE_AUTHN="1"
       shift # past argument
       ;;
     -h|--help)
@@ -136,11 +142,12 @@ fi
 
 PARAM_FACTORY_TRUST="androidboot.sdv.vvmfactorytrust=$FACTORY_TRUST"
 PARAM_HBK="androidboot.sdv.keymint.rpc.hbk=${HBK}"
+PARAM_DICE_AUTHN="androidboot.sdv.dice_authn=${DICE_AUTHN}"
 
 # Build our long list of kernel parameters
 PARAMS="${PARAM_INSTANCE_NAME} ${PARAM_BOOT_MODE} ${VIRT_ADDRESS}"
 PARAMS="${PARAMS} ${PARAM_DICE_HANDOVER} ${PARAM_FACTORY_TRUST}"
-PARAMS="${PARAMS} ${PARAM_HBK}"
+PARAMS="${PARAMS} ${PARAM_HBK} ${PARAM_DICE_AUTHN}"
 if [ "${PREPROVISIONED}" -eq 1 ]; then
   # init needs to know that we are using a preprovisioned vvmstruststore image.
   # So that it can set the SELinux context and file onwership appropriately. See
