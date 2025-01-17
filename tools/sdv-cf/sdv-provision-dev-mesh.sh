@@ -52,24 +52,39 @@ sdv-avb-lock "$SERIAL2"
 # AVB lock VM3
 sdv-avb-lock "$SERIAL3"
 
-FACTORY_TRUST1="$(adb -s $SERIAL1 shell sdv_provisioning_tool)"
-echo The factory trust is $FACTORY_TRUST1
-
-# TODO: These should return the same factory trust. Collect them all and assert that they are
-#       equal.
-adb -s $SERIAL2 shell sdv_provisioning_tool
-adb -s $SERIAL3 shell sdv_provisioning_tool
+FACTORY_TRUST="$(adb -s $SERIAL1 shell sdv_provisioning_tool)"
+FACTORY_TRUST_NEXT_VM="$(adb -s $SERIAL2 shell sdv_provisioning_tool)"
+if [ "${FACTORY_TRUST}" != "${FACTORY_TRUST_NEXT_VM}" ]; then
+  # Stop printing issued commands
+  set +o xtrace
+  echo "The calculated factory trust is different on VMs:" >&2
+  echo "  VM1: $FACTORY_TRUST" >&2
+  echo "  VM2: $FACTORY_TRUST_NEXT_VM" >&2
+  exit 1
+fi
+FACTORY_TRUST_NEXT_VM="$(adb -s $SERIAL3 shell sdv_provisioning_tool)"
+if [ "${FACTORY_TRUST}" != "${FACTORY_TRUST_NEXT_VM}" ]; then
+  # Stop printing issued commands
+  set +o xtrace
+  echo "The calculated factory trust is different on VMs:" >&2
+  echo "  VM1: $FACTORY_TRUST" >&2
+  echo "  VM3: $FACTORY_TRUST_NEXT_VM" >&2
+  exit 1
+fi
 
 # Stop all devices, but do not wipe any data or status.
 cvd --instance_name=instance1 stop
 cvd --instance_name=instance2 stop
 cvd --instance_name=instance3 stop
 
-sdv-cf start --instance_name=instance1 --boot_mode=locked --factory_trust=$FACTORY_TRUST1
-sdv-cf start --instance_name=instance2 --boot_mode=locked --factory_trust=$FACTORY_TRUST1
-sdv-cf start --instance_name=instance3 --boot_mode=locked --factory_trust=$FACTORY_TRUST1
+# Stop printing issued commands
+set +o xtrace
 
-# Wait for all devices in the mesh to come online.
-adb -s "$SERIAL1" wait-for-device
-adb -s "$SERIAL2" wait-for-device
-adb -s "$SERIAL3" wait-for-device
+echo ""
+echo "The SDV VMs in the dev mesh are now provisioned and shut down. Restart them in SDV Boot"\
+" Mode locked by issuing the following commands in their respective environments (e.g. SDV Core or"\
+" IVI):"
+echo ""
+echo "sdv-cf start --instance_name=instance1 --boot_mode=locked --factory_trust=$FACTORY_TRUST"
+echo "sdv-cf start --instance_name=instance2 --boot_mode=locked --factory_trust=$FACTORY_TRUST"
+echo "sdv-cf start --instance_name=instance3 --boot_mode=locked --factory_trust=$FACTORY_TRUST"
