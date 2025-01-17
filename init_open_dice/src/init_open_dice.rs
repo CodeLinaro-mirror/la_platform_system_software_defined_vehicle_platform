@@ -5,9 +5,6 @@
 //! pass it to Service Discovery.
 
 use anyhow::{Context, Result};
-use google_sdv_init_open_dice::aidl::google::sdv::init_open_dice::IDiceChainProvider::{
-    BnDiceChainProvider, BpDiceChainProvider, IDiceChainProvider,
-};
 use google_sdv_init_open_dice::binder;
 use open_dice_driver::DiceDriver;
 use rustutils::system_properties;
@@ -98,12 +95,7 @@ fn run() -> Result<()> {
     system_properties::write(PROP_DEVICE_WIPED, "true")
         .with_context(|| format!("Failed to write {PROP_DEVICE_WIPED} system property"))?;
 
-    let dice_chain_provider_binder =
-        BnDiceChainProvider::new_binder(dice_chain_provider, binder::BinderFeatures::default());
-    let service_identifier =
-        <BpDiceChainProvider as IDiceChainProvider>::get_descriptor().to_owned() + "/default";
-    binder::add_service(&service_identifier, dice_chain_provider_binder.as_binder())
-        .with_context(|| format!("Failed to register {service_identifier}"))?;
+    dice_chain_provider.move_service_to_binder()?;
     binder::ProcessState::join_thread_pool();
 
     Ok(())
