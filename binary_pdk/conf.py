@@ -361,6 +361,10 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     "lifecycle_management/clientlib/srcs/rust/src/*": [
       r"^libsdv_lifecycle_client_rust.*$",
     ],
+    "lifecycle_management/clientlib/srcs/cpp/*": [
+      r"^libsdv_lifecycle_client_cpp.*$"
+    ],
+
     # Health Monitor
     "health_monitor/catalog/**/*": [
       r"^libhealth_api.*$",
