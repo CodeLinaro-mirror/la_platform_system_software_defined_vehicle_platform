@@ -1,17 +1,23 @@
 // Copyright 2024 Google LLC
 
-//! This module mirrors the content in open-dice/include/dice/android.h
+//! This module mirrors the content in open-dice/include/dice/*.h
 
-use sdv_open_dice_android_bindgen::{DiceAndroidHandoverParse, DiceResult};
-use sdv_open_dice_cbor_bindgen::DICE_CDI_SIZE;
+use sdv_open_dice_android_bindgen::DiceAndroidHandoverParse;
+use sdv_open_dice_cbor_bindgen::{
+    DiceDeriveCdiPrivateKeySeed, DiceResult, DICE_CDI_SIZE, DICE_PRIVATE_KEY_SEED_SIZE,
+};
 
 use anyhow::{anyhow, bail, Result};
 use std::ptr;
 
 /// The size of a CDI.
 pub const CDI_SIZE: usize = DICE_CDI_SIZE as usize;
+/// The size of a CDI private key
+pub const PRIVATE_KEY_SEED_SIZE: usize = DICE_PRIVATE_KEY_SEED_SIZE as usize;
 /// Array type of CDIs.
 pub type Cdi = [u8; CDI_SIZE];
+/// Array type of a private key derived from a CDI_Attest
+pub type CdiPrivateKeySeed = [u8; PRIVATE_KEY_SEED_SIZE];
 
 /// A trait for types that represent Dice artifacts, which include:
 ///
@@ -90,6 +96,28 @@ pub fn dice_handover_parse(handover: &[u8]) -> Result<SdvDiceHandover> {
     })
 }
 
+/// Derives a private key from a CDI_Attest value.
+/// More specifically, it does KDF(32, cdi_attest, ASYM_SALT, "Key Pair").
+pub fn derive_cdi_private_key_seed(cdi_attest: &Cdi) -> Result<CdiPrivateKeySeed> {
+    let mut cdi_private_key_seed: CdiPrivateKeySeed = [0; PRIVATE_KEY_SEED_SIZE];
+
+    check_result(
+        // SAFETY: The pointers passed are only used locally by the C function and not
+        // kept by the C-code. The pointers refer to fixed sized-arrays.
+        // No memory is allocated or freed by this C call.
+        unsafe {
+            DiceDeriveCdiPrivateKeySeed(
+                ptr::null_mut(), /* context, not used */
+                cdi_attest.as_ptr(),
+                cdi_private_key_seed.as_mut_ptr(),
+            )
+        },
+        0, /* buffer_required_size. Not applicable for DiceDeriveCdiPrivateKeySeed */
+    )?;
+
+    Ok(cdi_private_key_seed)
+}
+
 /// Gets a slice the `addr` points to and of length `len`.
 /// The slice should be contained in the buffer.
 fn sub_slice(buffer: &[u8], addr: *const u8, len: usize) -> Result<&[u8]> {
@@ -114,4 +142,11 @@ pub fn check_result(result: DiceResult, buffer_required_size: usize) -> Result<(
         }
         DiceResult::kDiceResultPlatformError => Err(anyhow::Error::msg("Platform error")),
     }
+}
+
+#[test]
+fn derive_cdi_private_key_seed_ok() -> Result<()> {
+    let cdi_attest = [42; CDI_SIZE];
+    let _cdi_private_key_seed = derive_cdi_private_key_seed(&cdi_attest)?;
+    Ok(())
 }
