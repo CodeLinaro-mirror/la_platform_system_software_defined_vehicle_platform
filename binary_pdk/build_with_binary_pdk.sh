@@ -45,6 +45,15 @@ AUTOMOTIVE_SAMPLE_TARGETS=(
   "libdiagnostics_v1_sample_catalog"
   "liboem_diagnostics_sample_with_data_item"
   "liboem_diagnostics_sample_with_event"
+
+  # automotive services user preferences samples
+  "com.sdv.oem.user_preferences"
+  "sdv_car_seats_service_stable"
+  "sdv_hmi_service_stable"
+  "sdv_hvac_service_stable"
+  "libuser_preferences_service_stable"
+  "libuser_controllable_service_impl_stable"
+  "libuser_preferences_utils_stable"
 )
 
 # Log an error message to stderr.
