@@ -2,11 +2,11 @@
 
 package {
     default_applicable_licenses: ["sdv_license"],
+    default_team: "trendy_team_automotive",
 }
 
 rust_test {
     name: "oem_partition_updater_test",
-    team: "trendy_team_automotive",
     srcs: ["oem_partition_updater_test.rs"],
     defaults: [
         "sdv@rust_defaults",
@@ -17,11 +17,13 @@ rust_test {
         "libsdv_oem_partition_updater_test_utils",
     ],
     require_root: true,
+    test_suites: [
+        "automotive-sdv-tests",
+    ],
 }
 
 rust_test {
     name: "oem_update_state_test",
-    team: "trendy_team_automotive",
     srcs: ["oem_update_state_test.rs"],
     defaults: [
         "sdv@rust_defaults",
@@ -31,6 +33,9 @@ rust_test {
         "libsdv_oem_partition_updater_test_utils",
     ],
     require_root: true,
+    test_suites: [
+        "automotive-sdv-tests",
+    ],
 }
 
 rust_library {
