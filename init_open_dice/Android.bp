@@ -4,97 +4,6 @@ package {
     default_applicable_licenses: ["sdv_license"],
 }
 
-rust_bindgen {
-    name: "libsdv_open_dice_cbor_bindgen",
-    wrapper_src: "bindgen/dice.h",
-    crate_name: "sdv_open_dice_cbor_bindgen",
-    source_stem: "bindings",
-    whole_static_libs: ["libopen_dice_cbor"],
-    bindgen_flags: [
-        // Constants
-        "--allowlist-var=DICE_CDI_SIZE",
-        "--allowlist-var=DICE_PRIVATE_KEY_SEED_SIZE",
-
-        "--rustified-enum DiceResult",
-
-        // By generating only essential functions, we can make bindings concise and
-        // optimize compilation time.
-        "--allowlist-function=DiceDeriveCdiPrivateKeySeed",
-    ],
-    vendor_available: true,
-}
-
-rust_bindgen {
-    name: "libsdv_open_dice_android_bindgen",
-    wrapper_src: "bindgen/android.h",
-    crate_name: "sdv_open_dice_android_bindgen",
-    source_stem: "bindings",
-    rustlibs: [
-        "libsdv_open_dice_cbor_bindgen",
-    ],
-    whole_static_libs: ["libopen_dice_android"],
-    bindgen_flags: [
-        // Prevent DiceResult from being generated a second time and
-        // import it instead from open_dice_cbor_bindgen.
-        "--blocklist-type=DiceResult",
-        "--raw-line",
-        "pub use sdv_open_dice_cbor_bindgen::DiceResult;",
-
-        // By generating only essential functions, we can make bindings concise and
-        // optimize compilation time.
-        "--allowlist-function=DiceAndroidHandoverParse",
-    ],
-    vendor_available: true,
-}
-
-rust_library {
-    name: "libopen_dice",
-    crate_name: "open_dice",
-    srcs: ["src/open_dice.rs"],
-    defaults: [
-        "sdv@rust_defaults",
-    ],
-    whole_static_libs: [
-        "libopen_dice_cbor",
-    ],
-    shared_libs: [
-        "libcrypto",
-    ],
-    rustlibs: [
-        "libanyhow",
-        "libsdv_open_dice_android_bindgen",
-        "libsdv_open_dice_cbor_bindgen",
-    ],
-    vendor_available: true,
-}
-
-rust_test {
-    name: "libopen_dice_tests",
-    crate_name: "libopen_dice_tests",
-    srcs: [
-        "src/open_dice.rs",
-    ],
-    defaults: [
-        "sdv@rust_defaults",
-    ],
-    team: "trendy_team_automotive",
-    shared_libs: [
-        "libcrypto",
-    ],
-    rustlibs: [
-        "libanyhow",
-        "libsdv_open_dice_android_bindgen",
-        "libsdv_open_dice_cbor_bindgen",
-    ],
-    test_options: {
-        unit_test: true,
-    },
-    test_suites: [
-        "automotive-sdv-tests",
-        "general-tests",
-    ],
-}
-
 rust_defaults {
     name: "libopen_dice_driver@rust_defaults",
     crate_name: "open_dice_driver",
@@ -109,7 +18,7 @@ rust_defaults {
         "liblibc",
         "liblog_rust",
         "libnix",
-        "libopen_dice",
+        "libdiced_open_dice",
     ],
     vendor_available: true,
 }

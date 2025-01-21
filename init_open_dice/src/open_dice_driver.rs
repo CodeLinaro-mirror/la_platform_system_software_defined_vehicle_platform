@@ -2,11 +2,14 @@
 
 //! Logic for handling the DICE values and boot operations.
 
+mod sdv_dice_artifacts;
+
 use anyhow::{bail, Context, Result};
 #[cfg(not(feature = "from_file"))]
 use byteorder::{NativeEndian, ReadBytesExt};
+use diced_open_dice::bcc_handover_parse;
 use libc::{c_void, mmap, munmap, MAP_FAILED, MAP_PRIVATE, PROT_READ};
-use open_dice::{dice_handover_parse, DiceArtifacts, SdvDiceHandover};
+pub use sdv_dice_artifacts::SdvDiceArtifacts;
 use std::fs;
 use std::os::unix::io::AsRawFd;
 use std::path::{Path, PathBuf};
@@ -22,14 +25,14 @@ pub struct DiceDriver<'a> {
     mmap_addr: *mut c_void,
     /// Size of the mmap.
     mmap_size: usize,
-    /// DICE handover.
-    dice_handover: SdvDiceHandover<'a>,
+    /// DICE artifacts.
+    dice_artifacts: SdvDiceArtifacts<'a>,
 }
 
 impl DiceDriver<'_> {
     /// Expose internal DiceArtifacts
-    pub fn dice_artifacts(&self) -> &dyn DiceArtifacts {
-        &self.dice_handover
+    pub fn dice_artifacts(&self) -> &SdvDiceArtifacts {
+        &self.dice_artifacts
     }
 
     /// Creates a new dice driver from the given driver_path.
@@ -52,13 +55,14 @@ impl DiceDriver<'_> {
         // successfully mapped into the process address space so it will be
         // accessible and not referenced from anywhere else.
         unsafe { slice::from_raw_parts((mmap_addr as *const u8).as_ref().unwrap(), mmap_size) };
-        let dice_handover =
-            dice_handover_parse(mmap_buf).context("Failed to parse DICE Handover")?;
+        let dice_artifacts = SdvDiceArtifacts::from_diced_handover(
+            bcc_handover_parse(mmap_buf).context("Failed to parse DICE Handover")?,
+        )?;
         Ok(DiceDriver {
             driver_path: driver_path.to_path_buf(),
             mmap_addr,
             mmap_size,
-            dice_handover,
+            dice_artifacts,
         })
     }
 
