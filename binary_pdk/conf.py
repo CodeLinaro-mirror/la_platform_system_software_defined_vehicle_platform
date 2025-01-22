@@ -151,6 +151,14 @@ class ModuleFiles:
 # A helpful command to update the list is (assuming __properly__ formatted
 # Android.bp files):
 # egrep -oh '^\s*name: "(.*)"' **/Android.bp | cut -f 6 -d " " | sed 's/\./\\\./g' | sed 's/"\(.*\)"/r"\^\1\.\*\$",/' | sort
+
+####
+#
+# Please sort the following dictionary keys and values alphabetically, to
+# simplify looking up paths and modules.
+#
+####
+
 ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
   "automotive_services": {
     "catalog/Android.bp": [
@@ -158,8 +166,8 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     ],
     "concal/README.md": [],
     "concal/catalog/*": [
-      "^libconcal_api.*$",
-      "^libconcal_protos.*$",
+      r"^libconcal_api.*$",
+      r"^libconcal_protos.*$",
     ],
     "diagnostics/middleware_extension/**/*": [
       r"^libsdv_mw_rs_diag.*$",
@@ -169,16 +177,16 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_v1_uds_serde.*$",
     ],
     "diagnostics/vsidl/**/*": [
+      r"^libcom_sdv_google_diagnostics_authentication_authentication_service_rpc_rs.*$",
+      r"^libcom_sdv_google_diagnostics_data_item_data_item_service_rpc_rs.*$",
+      r"^libcom_sdv_google_diagnostics_diagnostics_manager_service_rpc_rs.*$",
+      r"^libcom_sdv_google_diagnostics_ecu_reset_ecu_reset_service_rpc_rs.*$",
+      r"^libcom_sdv_google_diagnostics_fault_fault_listener_service_rpc_rs.*$",
+      r"^libcom_sdv_google_diagnostics_io_control_io_control_service_rpc_rs.*$",
+      r"^libcom_sdv_google_diagnostics_routine_control_routine_control_service_rpc_rs.*$",
+      r"^libcom_sdv_google_diagnostics_security_access_security_access_service_rpc_rs.*$",
       r"^libdiagnostics_v1_api.*$",
-      r"libcom_sdv_google_diagnostics_authentication_authentication_service_rpc_rs.*$",
-      r"libcom_sdv_google_diagnostics_data_item_data_item_service_rpc_rs.*$",
-      r"libcom_sdv_google_diagnostics_diagnostics_manager_service_rpc_rs.*$",
-      r"libcom_sdv_google_diagnostics_ecu_reset_ecu_reset_service_rpc_rs.*$",
-      r"libcom_sdv_google_diagnostics_fault_fault_listener_service_rpc_rs.*$",
-      r"libcom_sdv_google_diagnostics_io_control_io_control_service_rpc_rs.*$",
-      r"libcom_sdv_google_diagnostics_routine_control_routine_control_service_rpc_rs.*$",
-      r"libcom_sdv_google_diagnostics_security_access_security_access_service_rpc_rs.*$",
-      r"libsdv_mw_rs_com_sdv_google_diagnostics_diagnostics_manager.*$",
+      r"^libsdv_mw_rs_com_sdv_google_diagnostics_diagnostics_manager.*$",
     ],
     "samples/concal/proto/**/*.proto": [],
     "samples/concal/proto/**/Android.bp": [
@@ -196,28 +204,25 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_mw_rs_com_sdv_oem_sample_concal_sample_oem_con_cal_client_service_bundle.*$",
       r"^libsdv_mw_rs_com_sdv_oem_sample_concal_sample_oem_con_cal_service_bundle.*$",
     ],
+    "samples/user_preferences/v1/generated_rs/**/*": [
+      r"^libsdv_mw_rs_com_sdv_oem_user_preferences_hmi_service.*$",
+      r"^libsdv_mw_rs_com_sdv_oem_user_preferences_hvac_service.*$",
+      r"^libsdv_mw_rs_com_sdv_oem_user_preferences_user_preferences_service_bundle.*$",
+      r"^libsdv_mw_rs_com_sdv_oem_user_preferences_car_seats_service.*$",
+      r"^libcom_sdv_google_user_preferences_user_preferences_admin_service_rpc_rs.*$",
+      r"^libcom_sdv_google_user_preferences_user_preferences_management_service_rpc_rs.*$",
+      r"^libcom_sdv_google_user_preferences_user_preferences_registry_service_rpc_rs.*$",
+      r"^libcom_sdv_google_user_preferences_view_change_notifier_rpc_rs.*$",
+      r"^libcom_sdv_google_user_preferences_user_controllable_user_controllable_service_rpc_rs.*$",
+    ],
     "samples/user_preferences/v1/utils/**/*": [
       r"^libuser_preferences_utils_stable.*$",
     ],
     "user_preferences/vsidl/**/*": [
       r"^libuser_preferences_api_stable.*$",
     ],
-    "samples/user_preferences/v1/generated_rs/**/*": [
-      r"libsdv_mw_rs_com_sdv_oem_user_preferences_hmi_service.*$",
-      r"libsdv_mw_rs_com_sdv_oem_user_preferences_hvac_service.*$",
-      r"libsdv_mw_rs_com_sdv_oem_user_preferences_user_preferences_service_bundle.*$",
-      r"libsdv_mw_rs_com_sdv_oem_user_preferences_car_seats_service.*$",
-      r"libcom_sdv_google_user_preferences_user_preferences_admin_service_rpc_rs.*$",
-      r"libcom_sdv_google_user_preferences_user_preferences_management_service_rpc_rs.*$",
-      r"libcom_sdv_google_user_preferences_user_preferences_registry_service_rpc_rs.*$",
-      r"libcom_sdv_google_user_preferences_view_change_notifier_rpc_rs.*$",
-      r"libcom_sdv_google_user_preferences_user_controllable_user_controllable_service_rpc_rs.*$",
-    ],
     "vpm/aidl/**": [
       r"^google\.sdv\.vpm-aidl.*$",
-    ],
-    "vpm/stable/vsidl/**/*": [
-      r"^libsdv_vpm_api.*$",
     ],
     "vpm/generated_rs/**/*": [
       r"^libsdv_mw_rs_com_sdv_google_vpm_client_vpm_system_client.*$",
@@ -226,6 +231,9 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_mw_rs_com_sdv_google_vpm_vpm_system_service_bundle.*$",
       r"^libcom_sdv_google_vpm_vpm_system_service_rpc_rs.*$",
       r"^libsdv_mw_rs_test_sdv_vpm_vpm_system_client.*$",
+    ],
+    "vpm/stable/vsidl/**/*": [
+      r"^libsdv_vpm_api.*$",
     ],
   },
   "core_services": {
@@ -237,6 +245,33 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^crypto_rpc@rust_defaults.*$",
       r"^libcrypto_rpc_rs.*$",
       r"^libcrypto_rpc_unit_tests.*$",
+    ],
+
+    # Data tunnel core C++ library
+    "data_tunnel/libsdv_dt_core/include/*": [],
+
+    # Health Monitor
+    "health_monitor/catalog/**/*": [
+      r"^libhealth_api.*$",
+      r"^libhealth_protos.*$",
+      r"^libhealth_vsidl_with_bp_file.*$",
+      r"^libhealth_vsidl.*$",
+    ],
+
+    "health_monitor/generated_rs/**/*": [
+        r"^libcom_sdv_google_health_health_monitor_registration_service_rpc_rs.*$",
+        r"^libcom_sdv_google_health_health_monitor_service_rpc_rs.*$",
+        r"^libsdv_mw_rs_com_sdv_google_health_health_monitor_service_bundle.*$",
+        r"^libsdv_mw_rs_com_sdv_sample_oem_health_monitoring_vm_hm_bundle.*$",
+    ],
+
+    # Lifecycle Manager
+    "lifecycle_management/clientlib/srcs/cpp/*": [
+      r"^libsdv_lifecycle_client_cpp.*$"
+    ],
+    "lifecycle_management/clientlib/srcs/rust/Android.bp": [],
+    "lifecycle_management/clientlib/srcs/rust/src/*": [
+      r"^libsdv_lifecycle_client_rust.*$",
     ],
 
     "orchestration/engine/stable/generated_rs/**/*": [
@@ -254,56 +289,60 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     "samples/apexkey/**/*": [
       r"^com\.android\.sdv\.samples\.key.*$",
     ],
+
+    # Common SDV libraries
+    "sdv/Android.bp": [],
+    "sdv/src/*": [
+      r"^libsdv_rs.*$",
+    ],
+
+    "sdv_comms/sdk/**/*": [
+      r"^libsdv_comms_bindgen.*$",
+      r"^libsdv_comms_cpp.*$",
+      r"^libsdv_comms_rs.*$",
+    ],
+
+    "sdv_comms/common": [
+      r"^libsdv_comms_common.*$",
+    ],
+    "sdv_comms/defaults": [],
+
+    "sdv_comms/ctx/libsdv_comms_ctx_impl/include_c_abi": [
+      r"^libsdv_comms_ctx_hdrs.*$",
+    ],
+
+    "sdv_comms/dt/libsdv_comms_dt/include_c_abi": [
+      r"^libsdv_comms_dt_hdrs.*$",
+    ],
+
+    "sdv_comms/id/libsdv_comms_id/include_c_abi": [
+      r"^libsdv_comms_id_hdrs.*$",
+    ],
+
+    "sdv_comms/rpc/include_c_abi": [
+      r"^libsdv_comms_rpc_hdrs.*$",
+    ],
+
+    "sdv_comms/sd/libsdv_comms_sd/include_c_abi": [
+      r"^libsdv_comms_sd_hdrs.*$",
+    ],
+
     "service_bundles_registry/aidl/**/*": [
       r"^google\.sdv\.service_bundles_registry.*$"
     ],
 
     # SD public interfaces
+    "service_discovery/aidl/Android.bp": [],
     "service_discovery/aidl/public/**/*": [
       r"^google\.sdv\.authz-aidl.*$",
       r"^google\.sdv\.ca-aidl.*$",
-      r"^google\.sdv\.sd-aidl.*$",
       r"^google\.sdv\.identity-aidl.*$",
       r"^google\.sdv\.mesh\.provisioning-aidl.*$",
       r"^google\.sdv\.sd_common-aidl.*$",
+      r"^google\.sdv\.sd-aidl.*$",
       r"^google\.sdv\.service_discovery\.common-aidl.*$",
       r"^google\.sdv\.service_discovery\.discovery-aidl.*$",
     ],
-    "service_discovery/aidl/Android.bp": [],
-
-    "sdv_comms/sdk/**/*": [
-      r"^libsdv_comms_cpp.*",
-      r"^libsdv_comms_rs.*",
-      r"^libsdv_comms_bindgen.*",
-    ],
-
-    "sdv_comms/common": [
-      r"^libsdv_comms_common.*",
-    ],
-    "sdv_comms/defaults": [],
-
-    "sdv_comms/ctx/libsdv_comms_ctx_impl/include_c_abi": [
-      r"^libsdv_comms_ctx_hdrs.*",
-    ],
-
-    "sdv_comms/dt/libsdv_comms_dt/include_c_abi": [
-      r"^libsdv_comms_dt_hdrs.*",
-    ],
-
-    "sdv_comms/id/libsdv_comms_id/include_c_abi": [
-      r"^libsdv_comms_id_hdrs.*",
-    ],
-
-    "sdv_comms/rpc/include_c_abi": [
-      r"^libsdv_comms_rpc_hdrs.*",
-    ],
-
-    "sdv_comms/sd/libsdv_comms_sd/include_c_abi": [
-      r"^libsdv_comms_sd_hdrs.*",
-    ],
-
-    # Data tunnel core C++ library
-    "data_tunnel/libsdv_dt_core/include/*": [],
 
     # SOME/IP protos are available
     "some_ip/proto/**/*": [
@@ -314,75 +353,48 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^google\.sdv\.someip.*$",
     ],
     "some_ip/vsomeip_stack/**/*": [
-      r"^sdv_someip_stack_agent$",
-      r"^vsomeip_config\.json$",
+      r"^sdv_someip_stack_agent.*$",
+      r"^vsomeip_config\.json.*$",
     ],
-    # core_services/vsidl
-    "vsidl/provider/**/*": [
-      r"^libsdv_config_provider.*$",
-      r"^generate_vsidl_someip_files_test_v1_catalog_files.*$",
-    ],
-    "vsidl/middleware/**/*": [
-      r"^libsdv_mw_local_comms.*$",
-      r"^libsdv_mw_rs_comms.*$",
-      r"^libsdv_mw_rs_sdv_comms.*$",
-    ],
-    # Common SDV libraries
-    "sdv/Android.bp": [],
-    "sdv/src/*": [
-      r"^libsdv_rs.*$",
-    ],
+
     "update_manager/catalog/*": [
       r"^libupdate_manager_api.*$",
       r"^libupdate_manager_protos.*$",
       r"^update_manager_v1_catalog_files.*$",
     ],
+
     "update_manager/generated_rs/**/*": [
       r"^libcom_sdv_google_update_manager_update_manager_listener_service_rpc_rs.*$",
       r"^libcom_sdv_google_update_manager_update_manager_service_rpc_rs.*$",
       r"^libsdv_mw_rs_com_sdv_google_update_manager_update_manager_agent.*$",
       r"^libsdv_mw_rs_com_sdv_google_update_manager_update_manager_client.*$",
     ],
-    "vsidl/common/**/*": [
-      r"^libsdv_vsidl_common.*$",
-    ],
-    # This is the Android.bp for the vsidl/protos which is archived in the next key
+
+    # This is the Android.bp for the vsidl/protos which is archived in a later key
     "vsidl/Android.bp": [
       r"^libvsidl_v1_proto_rs.*$",
     ],
+    "vsidl/common/**/*": [
+      r"^libsdv_vsidl_common.*$",
+    ],
+    "vsidl/middleware/**/*": [
+      r"^libsdv_mw_local_comms.*$",
+      r"^libsdv_mw_rs_comms.*$",
+      r"^libsdv_mw_rs_sdv_comms.*$",
+    ],
     "vsidl/protos/**/*": [],
+    "vsidl/provider/**/*": [
+      r"^libsdv_config_provider.*$",
+      r"^generate_vsidl_someip_files_test_v1_catalog_files.*$",
+    ],
     # VSIDL provider agent api
     "vsidl_provider_agent/api/**/*": [
       r"^libvsidl_provider_agent_protos.*$",
       r"^libvsidl_provider_agent_api.*$",
     ],
-    # Lifecycle Manager
-    "lifecycle_management/clientlib/srcs/rust/Android.bp": [],
-    "lifecycle_management/clientlib/srcs/rust/src/*": [
-      r"^libsdv_lifecycle_client_rust.*$",
-    ],
-    "lifecycle_management/clientlib/srcs/cpp/*": [
-      r"^libsdv_lifecycle_client_cpp.*$"
-    ],
-
-    # Health Monitor
-    "health_monitor/catalog/**/*": [
-      r"^libhealth_api.*$",
-      r"^libhealth_protos.*$",
-      r"^libhealth_vsidl.*$",
-      r"^libhealth_vsidl_with_bp_file.*$",
-    ],
-    "health_monitor/generated_rs/**/*": [
-        r"^libsdv_mw_rs_com_sdv_google_health_health_monitor_service_bundle.*$",
-        r"^libcom_sdv_google_health_health_monitor_registration_service_rpc_rs.*$",
-        r"^libcom_sdv_google_health_health_monitor_service_rpc_rs.*$",
-        r"^libsdv_mw_rs_com_sdv_sample_oem_health_monitoring_vm_hm_bundle.*$",
-    ]
   },
+
   "platform": {
-    "tracing/**/*": [
-      r"^libsdv_tracing_(cpp|rust).*$",
-    ],
     "logging/**/*": [
       r"^libsdv_log.*$",
     ],
@@ -396,6 +408,9 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_status_sys.*$",
       r"^libsdv_status.*$",
     ],
+    "tracing/**/*": [
+      r"^libsdv_tracing_(cpp|rust).*$",
+    ],
   },
 
   # Telemetry client lib and its dependencies
@@ -404,23 +419,23 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^google\.sdv\.telemetry(?!\.configurable_publisher(\.xml)?).*$",
     ],
     "clientlib/**/*": [
-      r"^libtelemetry_c.*",
-      r"^libsdv_telemetry_bindgen.*",
-      r"^libsdv_telemetry_bindgen_tests.*",
-      r"^libsdv_telemetry_status_codes_bindgen.*",
-      r"^libsdv_telemetry_status_codes_bindgen_tests.*",
-      r"^libsdv_telemetry_rust_wrapper.*",
-    ],
-    "proto/**/*": [
-      r"^libsdv_telemetry_proto_cpp.*",
-      r"^libsdv_telemetry_proto_python.*",
-      r"^libsdv_telemetry_proto_rust.*",
-    ],
-    "simulator/proto/**/*": [
-      r"^libsdv_telemetry_proto_simulation_publisher_python.*",
-      r"^libsdv_telemetry_proto_simulation_publisher.*",
+      r"^libtelemetry_c.*$",
+      r"^libsdv_telemetry_bindgen.*$",
+      r"^libsdv_telemetry_bindgen_tests.*$",
+      r"^libsdv_telemetry_status_codes_bindgen.*$",
+      r"^libsdv_telemetry_status_codes_bindgen_tests.*$",
+      r"^libsdv_telemetry_rust_wrapper.*$",
     ],
     "defaults/**/*": [],
+    "proto/**/*": [
+      r"^libsdv_telemetry_proto_cpp.*$",
+      r"^libsdv_telemetry_proto_python.*$",
+      r"^libsdv_telemetry_proto_rust.*$",
+    ],
+    "simulator/proto/**/*": [
+      r"^libsdv_telemetry_proto_simulation_publisher_python.*$",
+      r"^libsdv_telemetry_proto_simulation_publisher.*$",
+    ],
   }
 }
 

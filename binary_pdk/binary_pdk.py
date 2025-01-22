@@ -4,7 +4,7 @@ import functools
 import re
 import shutil
 from pathlib import Path
-
+from os import PathLike
 import log
 from binary_pdk_file_report import BinaryPDKTextFileReport
 from binary_pdk_file_reporter import BinaryPDKFileReporter
@@ -64,7 +64,7 @@ def glob_once(path, glob):
   return output.pop()
 
 def recursive_copy(base_dir: Path, glob: str, destination_dir: Path, file_reporter: BinaryPDKFileReporter):
-  def wrapped_copy(source:str, destination: str) -> str:
+  def wrapped_copy(source:str | PathLike, destination: str | PathLike) -> str:
     file_reporter.add_copied_file(glob, source_file=Path(source), destination_file=Path(destination))
     return shutil.copy2(source, destination)
 
