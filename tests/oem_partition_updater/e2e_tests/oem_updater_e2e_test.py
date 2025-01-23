@@ -119,10 +119,12 @@ class SdvOemUpdaterE2ETest(base_test.BaseTestClass):
         asserts.assert_in(payload_data, payload_output)
 
         # Ensure that the /oem_updates path is still writable.
-        pyaload_data_2 = "test-correct-slot-2"
-        self.device.adb.shell(self.UPDATE_CLIENT_PATH + f" write-update-payload {pyaload_data_2} {OEM_UPDATES_PAYLOAD_FILE_PATH}")
+        payload_data_2 = "test-correct-slot-2"
+        self.device.adb.shell(self.UPDATE_CLIENT_PATH + f" write-update-payload {payload_data_2} {OEM_UPDATES_PAYLOAD_FILE_PATH}")
         payload_output = self.device.adb.shell(self.UPDATE_CLIENT_PATH + f" read-update-payload {OEM_UPDATES_PAYLOAD_FILE_PATH}").decode('utf-8').strip()
-        asserts.assert_in(pyaload_data_2, payload_output)
+        asserts.assert_in(payload_data_2, payload_output)
+
+        self.device.adb.shell(self.UPDATE_CLIENT_PATH + " rollback")
 
     def test_activate_rollback(self):
         payload_data = "test-data"
