@@ -428,4 +428,8 @@ for I in $(seq "$NUM_REPEATS"); do
   benchmark-once "$I"
 done
 
-logi "🎉 All done! Logcat output saved to $LOGCAT_OUTPUT_DIR"
+logi "Collecting data done! Logcat output saved to $LOGCAT_OUTPUT_DIR"
+logi "Calculating stats, this may take a minute"
+"${SCRIPT_DIR}/get-boot-log-stats.py" "$LOGCAT_OUTPUT_DIR/"*
+
+logi "🎉 All done!"
