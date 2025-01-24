@@ -23,10 +23,10 @@ EXIT_COULD_NOT_CREATE_TEMPDIR=3
 # samples are present in source)
 # These targets are sorted by automotive service and then alphabetically.
 AUTOMOTIVE_SAMPLE_TARGETS=(
-  # automotive services concal samples
+  # Automotive Services Configuration and Calibration Samples
   "sdv_concal_sample_client"
 
-  # automotive services diagnostics samples
+  # Automotive Services Diagnostics Samples
   "com.sdv.oem.sample.diagnostics"
   "diag_v1_provider1_sample"
   "diag_v1_provider2_sample"
@@ -46,7 +46,7 @@ AUTOMOTIVE_SAMPLE_TARGETS=(
   "liboem_diagnostics_sample_with_data_item"
   "liboem_diagnostics_sample_with_event"
 
-  # automotive services user preferences samples
+  # Automotive Services User Preferences Samples
   "com.sdv.oem.user_preferences"
   "sdv_car_seats_service_stable"
   "sdv_hmi_service_stable"
@@ -54,6 +54,12 @@ AUTOMOTIVE_SAMPLE_TARGETS=(
   "libuser_preferences_service_stable"
   "libuser_controllable_service_impl_stable"
   "libuser_preferences_utils_stable"
+
+  # Automotive Services Vehicle Power Management Samples
+  "com.sdv.google.vpm.client"
+  "vpm_power_state_client"
+  "vpm_vehicle_state_client"
+  "vepsm"
 )
 
 # Log an error message to stderr.
