@@ -1,0 +1,431 @@
+#!/usr/bin/env bash
+# Copyright 2025 Google LLC
+
+set -e
+
+SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
+
+# Print a colored message to stderr.
+#
+# Usage: log red|green|yellow|blue|default some message...
+log() {
+  # These variables are used indirectly through fg_color.
+  # shellcheck disable=SC2034
+  local red="\e[0;31m"
+  # shellcheck disable=SC2034
+  local green="\e[0;32m"
+  # shellcheck disable=SC2034
+  local yellow="\e[0;33m"
+  # shellcheck disable=SC2034
+  local blue="\e[0;34m"
+  local default="\e[0m"
+
+  local fg_color="${!1}"
+  shift
+
+  echo -e "${fg_color}[benchmark]" "$@" "$default" >&2
+}
+
+# Convenience aliases for different log levels (debug/info/warn/error)
+logd() { log blue "$@"; }
+logi() { log green "$@"; }
+logw() { log yellow "$@"; }
+loge() { log red "$@"; }
+
+# Print a command line and execute it.
+verbose() {
+  logd "execute:" "$@"
+  "$@"
+}
+
+# Print an error message and exit the script.
+die() {
+  loge "$@"
+  exit 1
+}
+
+# Terminate a process, printing its user-provided label when doing so.
+#
+# usage: kill-process label pid
+kill-process() {
+  local name="$1"
+  local pid="$2"
+  logd "shutting down $name ($pid)"
+  kill "$pid"
+}
+
+# A helper for invoking atexit handlers. Used internally by atexit().
+_ATEXIT_HANDLERS=()
+_atexit_invoke() {
+  logd "invoking atexit handlers"
+  for ITEM in "${_ATEXIT_HANDLERS[@]}"; do
+    # Splitting arguments here is intentional.
+    # shellcheck disable=SC2086
+    verbose $ITEM || loge "atexit handler failed: $ITEM"
+  done
+}
+
+# Register command(s) to call when the script exits for any reason.
+# Each argument is interpreted as a separate command.
+#
+# usage: atexit "rm -rf /tmp/foo"
+atexit() {
+  logd "atexit:" "$@"
+  _ATEXIT_HANDLERS+=("$@")
+  trap _atexit_invoke EXIT
+}
+
+# Batch SSH commands on some boards don't pick up required paths, which makes
+# random basic commands fail left and right.
+QNX_EXTRA_PATH=/bin:/usr/bin:/ifs/bin:/ifs/usr/bin:/ifs/usr/sbin:/ifs/sbin:/mnt/bin:/mnt/usr/bin:/mnt/usr/sbin:/mnt/sbin:/mnt/scripts:/proc/boot
+QNX_EXTRA_LD_LIBRARY_PATH=/lib:/lib/dll:/ifs/lib64/:/ifs/usr/lib64:/ifs/lib64/dll:/ifs/lib/:/ifs/usr/lib:/ifs/lib64/dll/pci:/mnt/lib64/:/mnt/usr/lib64:/mnt/lib64/dll:/mnt/lib/:/mnt/usr/lib:/mnt/lib64/dll/pci
+
+# Call a command on the remote QNX host.
+qnx-ssh() {
+  # ADP8255 has some issues with $PATH. Set it explicitly.
+  #
+  # We want to expand $PATH/$LD_LIBRARY_PATH on QNX, not locally.
+  # shellcheck disable=SC2016
+  verbose ssh -F"$SSH_CONFIG_FILE" 127.0.0.1 \
+    'export PATH=$PATH:'"$QNX_EXTRA_PATH"';' \
+    'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:'"$QNX_EXTRA_LD_LIBRARY_PATH"';' \
+    "$@"
+}
+
+# Detect hardware device model from the information available in the filesystem.
+qnx-detect-platform() {
+  logd "Detecting from uname"
+  QNX_PLATFORM="$(qnx-ssh "uname -m")"
+  case "$QNX_PLATFORM" in
+    NXP_S32G399A_VNP_RDB3) echo "nxp_s32"; return ;;
+    SA8155_ADP_Star_v1.0.0_UFS_NORMAL) echo "8155"; return ;;
+    SA8255P_v2.0_ft0_sb1_skuCCCC_ADP_Star_v1.0.0_UFS_NORMAL_pmic_v2.0) echo "8255"; return ;;
+    RaspberryPi4B) echo "rpi4"; return ;;
+    *) ;;
+  esac
+
+  logd "Detecting from /firmware/version/ver_info.txt"
+
+  QNX_PLATFORM="$(qnx-ssh "cat /firmware/verinfo/ver_info.txt" | jq -r .Metabuild_Info.Product_Flavor | sed -e 's/_la$//')"
+  if [[ "$QNX_PLATFORM" ]]; then
+    echo "$QNX_PLATFORM"
+    return
+  fi
+
+  logd "Detecting from /etc/os.version"
+  QNX_PLATFORM="$(qnx-ssh "cat /etc/os.version" | awk '$1 == "Platform:" { print $2 }' | sed -e 's/.ext$//' -e 's/^adp//')"
+  if [[ "$QNX_PLATFORM" ]]; then
+    echo "$QNX_PLATFORM"
+    return
+  fi
+
+  die "Failed to detect hardware platform type"
+}
+
+# List local TCP ports in use.
+tcp-ports-in-use() {
+  netstat -lnt4 | awk '/:/ {print $4}' | sed -e 's/^.*://' | sort
+}
+
+# Find a selected number of unused TCP ports.
+# Using them afterwards is prone to race conditions, but it works good enough.
+find-free-tcp-ports() {
+  local NUM_PORTS="$1"
+  # print only "deleted" lines, i.e. ones that exist only in first set
+  diff --new-line-format='' --unchanged-line-format='' <(seq 10000 11000) <(tcp-ports-in-use) \
+    | head -n"$NUM_PORTS"
+}
+
+ensure-installed() {
+  local COMMAND="$1"
+  local INSTALL_WITH="$2"
+  which "$COMMAND" >/dev/null || die "$COMMAND not installed, install with: $INSTALL_WITH"
+}
+
+# Check prerequisites
+ensure-installed jq "sudo apt install jq"
+gcertstatus -nocheck_ssh >/dev/null || die "Please run gcert first."
+
+# Number of boot attempts to capture.
+NUM_REPEATS=10
+# Shared host directly connected to the board under test.
+PROXY_HOST=sdv-devlab-001.muc.corp.google.com
+# IP of the board to use for benchmarking, see go/sdv-shared-hardware
+BOARD_IP=
+# Directory to put the output in.
+LOGCAT_OUTPUT_DIR=
+# Absolute path to the qnx-docker repo on the local system
+LOCAL_QNX_DOCKER_DIR=
+# Path to the flash.py .json config file, relative to qnx-docker/flash/res/
+FLASH_CONF=
+# Set to 1 to flash currently built image before benchmarking.
+FLASH=
+# Wait that much before shutting down the VM even if boot didn't complete
+BOOT_TIMEOUT_S=60
+# Just print the configuration and exit.
+DRY_RUN=
+
+while [[ "$#" -gt 0 ]]; do
+  ARG="$1"
+  shift
+  case "$ARG" in
+    "-n"|"--num-repeats") NUM_REPEATS="$1"; shift ;;
+    "-p"|"--proxy-host") PROXY_HOST="$1"; shift ;;
+    "-i"|"--board-ip") BOARD_IP="$1"; shift ;;
+    "-o"|"--output-dir") LOGCAT_OUTPUT_DIR="$1"; shift ;;
+    "-q"|"--qnx-docker-dir") LOCAL_QNX_DOCKER_DIR="$1"; shift ;;
+    "-c"|"--flash-conf") FLASH_CONF="$1"; shift ;;
+    "-f"|"--flash") FLASH=1 ;;
+    "-t"|"--boot-timeout-s") BOOT_TIMEOUT_S="$1"; shift ;;
+    "--dry-run") DRY_RUN=1 ;;
+    "-h"|"--help")
+      cat <<EOF >&2
+$0 - repeatedly run a VM on a remote QNX system and capture logcat output from its boot.
+
+SYNTAX
+    $0 -i BOARD_IP [ -c FLASH_CONF ] [ --dry-run ] [ -f ] [ -n REPEATS ] [ -o OUTPUT_DIR ] \
+        [ -p PROXY_HOST ] [ -q QNX_DOCKER_DIR ] [ -t TIMEOUT_S ]
+
+OPTIONS
+    -c, --flash-conf
+        Path to the flash.py .json config file, relative to the flash/res
+        directory in the qnx-docker repository. If not set, the script will
+        attempt to detect one based on the contents of the QNX system.
+
+    --dry-run
+        Print the effective configuration and exit without benchmarking.
+
+    -f, --flash
+        When used, makes the script flash the local Android build on the QNX
+        system. When used, the script must be started from a envsetup'd and
+        lunch'd shell.
+
+    -i, --board-ip
+        IP address of the QNX system to run the VM on. Must be reachable from
+        the proxy host.
+
+    -n, --num-repeats
+        Number of VM reboots to capture
+
+    -o, --output-dir
+        Local directory to store captured logcat output in.
+
+    -p, --proxy-host
+        Hostname of a machine that has direct network connection to the
+        hardware. The machine running this script must be able to SSH to the
+        proxy host.
+
+    -q, --qnx-docker-dir
+        Local directory that contains the qnx-docker repository. If not set, the
+        script will attempt to clone it to a temporary directory.
+
+    -t, --boot-timeout-s
+        Maximum number of seconds to wait for a VM to boot before considering
+        the boot (and entire benchmark) failed.
+
+EOF
+      exit 1
+      ;;
+  esac
+done
+
+logi "Using configuration:"
+logi "  --board-ip = $BOARD_IP"
+logi "  --boot-timeout-s = $BOOT_TIMEOUT_S"
+logi "  --flash = $FLASH"
+logi "  --flash-conf = ${FLASH_CONF:-<autodetect>}"
+logi "  --num-repeats = $NUM_REPEATS"
+logi "  --output-dir = $LOGCAT_OUTPUT_DIR"
+logi "  --proxy-host = $PROXY_HOST"
+logi "  --qnx-docker-dir = $LOCAL_QNX_DOCKER_DIR"
+
+# Verify required parameters
+[[ "$BOARD_IP" ]] || die "-i/--board-ip argument is required"
+
+[[ "$DRY_RUN" ]] && exit 0
+
+# Setup defaults for convenience
+if [[ ! "$LOCAL_QNX_DOCKER_DIR" ]]; then
+  LOCAL_QNX_DOCKER_DIR="$(mktemp -d)"
+  atexit "rm -rf '$LOCAL_QNX_DOCKER_DIR'"
+  logw "--qnx-docker-dir not set. Attempting to clone to $LOCAL_QNX_DOCKER_DIR"
+  verbose git clone sso://android-auto-internal.googlesource.com/qnx-docker/ "$LOCAL_QNX_DOCKER_DIR"
+fi
+
+if [[ ! "$LOGCAT_OUTPUT_DIR" ]]; then
+  LOGCAT_OUTPUT_DIR="$PWD/benchmark-${BOARD_IP}-$(date +'%s')"
+  logd "--output-dir not set, saving logcat output to $LOGCAT_OUTPUT_DIR"
+fi
+
+# Setup SSH tunnel on any available local ports to allow the script to run
+# concurrently for different devices.
+mapfile -t FORWARD_PORTS < <(find-free-tcp-ports 2)
+LOCAL_SSH_PORT="${FORWARD_PORTS[0]}"
+LOCAL_ADB_PORT="${FORWARD_PORTS[1]}"
+
+# in case there's an old adb connection, drop it so it doesn't spam the terminal
+verbose adb disconnect "127.0.0.1:$LOCAL_ADB_PORT" >/dev/null 2>&1 || true
+
+logi "Setting up ssh tunnels:"
+logi "  ssh: 127.0.0.1:$LOCAL_SSH_PORT -> $PROXY_HOST -> $BOARD_IP:22"
+logi "  adb: 127.0.0.1:$LOCAL_ADB_PORT -> $PROXY_HOST -> $BOARD_IP:5555"
+logi "This may need gnubby touch."
+
+ssh "$PROXY_HOST" -L "$LOCAL_SSH_PORT:$BOARD_IP:22" -L "$LOCAL_ADB_PORT:$BOARD_IP:5555" -N &
+atexit "kill-process 'ssh(tunnel)' $!"
+# wait for the security key touch if needed
+while ! ss -tlnp | grep ":$LOCAL_SSH_PORT" ; do sleep 1; done
+logi "SSH tunnel set up!"
+
+# setup ssh config to avoid excessive password typing and known_hosts conflicts
+SSH_CONFIG_FILE="$(mktemp)"
+atexit "rm $SSH_CONFIG_FILE"
+cat >"$SSH_CONFIG_FILE" <<EOF
+Host 127.0.0.1
+  User root
+  Port $LOCAL_SSH_PORT
+  StrictHostKeyChecking no
+  UserKnownHostsFile /dev/null
+  ControlMaster auto
+  ControlPath /tmp/ssh-%r@%h:%p
+  ControlPersist 120
+EOF
+
+logi "Setting up a persistent connection to the board, this may ask for QNX root password"
+qnx-ssh true
+
+if [[ ! "$FLASH_CONF" ]]; then
+  logd "--flash-conf not set, attempting autodetection"
+
+  HW_PLATFORM="$(qnx-detect-platform)"
+  logi "Detected hardware platform: $HW_PLATFORM"
+  case "$HW_PLATFORM" in
+    8155) FLASH_CONF=sdv/sdv-1.json ;;
+    8255) FLASH_CONF=sdv_8255/sdv-1.json ;;
+    rpi4) FLASH_CONF=sdv_raspberry_pi_4b/sdv-1.json ;;
+    nxp_s32) FLASH_CONF=sdv/sdv-1.json ;;
+    *)
+      die "Unrecognized hardware platform: $HW_PLATFORM"
+      ;;
+  esac
+fi
+
+# logcat message that signals successful boot
+BOOT_COMPLETE_LOG='VIRTUAL_DEVICE_BOOT_COMPLETED'
+# absolute path to the flash.py .json config file
+LOCAL_FLASH_CONF="$LOCAL_QNX_DOCKER_DIR/flash/res/$FLASH_CONF"
+# absolute path of the QVM config file on the QNX host after flashing
+QNX_QVM_CONF_FILE="$(jq -r '.target_dir + "/" + .qvm.target' "$LOCAL_FLASH_CONF")"
+
+# Flash local build if requested
+if [[ ! "$FLASH" ]]; then
+  logw "Flashing skipped, benchmarking whatever was preinstalled on the board"
+else
+  [[ "$ANDROID_PRODUCT_OUT" ]] || die "ANDROID_PRODUCT_OUT not set. Did you envsetup/lunch?"
+
+  logi "Flashing the board, this may take a while"
+  logd "Using flash config: $FLASH_CONF"
+  # flash the board
+  env SSH_CONFIG_FILE="$SSH_CONFIG_FILE" \
+    "$LOCAL_QNX_DOCKER_DIR/flash/flash.py" \
+    -a "$ANDROID_PRODUCT_OUT" \
+    -i 127.0.0.1 \
+    --purge-var-log \
+    -c "$FLASH_CONF" \
+    -k "$ANDROID_PRODUCT_OUT/kernel" \
+    -r \
+    --env-path="$QNX_EXTRA_PATH" \
+    --library-path="$QNX_EXTRA_LD_LIBRARY_PATH"
+
+  logi "Waiting for QNX to boot up again..."
+  while ! qnx-ssh true; do sleep 1; done
+fi
+
+# Checks if any VM is running on the QNX host.
+is-qvm-running() {
+  qnx-ssh "pidin -f aA | grep qvm | grep -v grep"
+}
+
+# Check if any NAT port forwarding rules are set up. If not, adb connect
+# attempts will hang for quite a bit, so we can at least give a warning.
+does-qnx-forward-port() {
+  local PORT="$1"
+  qnx-ssh 'pfctl -s nat' | grep -q -E "rdr pass.*port = $PORT ->"
+}
+
+# Collect logcat from a single VM run.
+benchmark-once() {
+  local I="$1"
+
+  # shut down all VMs that may already be running
+  qnx-ssh "pidin -f aA -p sh | grep android-auto | awk '{print \$1}' | xargs kill || true"
+  qnx-ssh 'slay -f -v qvm || true'
+  is-qvm-running && die "Failed to shut down existing QVM processes"
+
+  # Ensure the target log file exists, qvm doesn't like it if it doesn't and
+  # just refuses to start. Also truncate it just in case it contains something,
+  # qvm can just keep old logs after recent ones otherwise.
+  VM_LOGFILE="$(qnx-ssh "cat $QNX_QVM_CONF_FILE" | awk '/vdev pl011/ {s=1} /^$/ {s=0} s==1 && $1 == "hostdev" {print $2}' | sed -e 's/^>//')"
+  if [[ "$VM_LOGFILE" ]]; then
+    logd "Creating VM logfile on QNX: $VM_LOGFILE"
+    qnx-ssh "mkdir -p '$(dirname "$VM_LOGFILE")'; >'$VM_LOGFILE'"
+  else
+    logw "Failed to detect VM logfile path. Skipping truncating the log file."
+    logw "If it doesn't exist, qvm may refuse to start (just because it can)."
+  fi
+
+  # Run in background, because qvm terminates after ssh disconnects. We can't
+  # rely on nohup being available, and the "on -d" command doesn't work either.
+  qnx-ssh "qvm @$QNX_QVM_CONF_FILE" &
+  # We want to expand $! now as it's the PID of ssh process.
+  # shellcheck disable=SC2064
+  trap "kill-process 'ssh(qvm)' $!" RETURN
+  sleep 1
+  is-qvm-running || {
+    loge "qvm failed to start on the remote host. If there's a cryptic message saying"
+    loge "  '-' is not a character device"
+    loge "...that means the VM's console was not redirected to a file, and qvm can't"
+    loge "handle that. Locate the 'vdev pl011' section of the $QNX_QVM_CONF_FILE"
+    loge "and make sure its 'hostdev' line is not commented out."
+
+    die "VM failed to start"
+  }
+
+  mkdir -p "$LOGCAT_OUTPUT_DIR"
+  OUTPUT_FILE="$LOGCAT_OUTPUT_DIR/logcat.$I.out"
+
+  # adb disconnect prints an error when we ask it to disconnect from something
+  # it's not connected to. Just ignore it.
+  verbose adb disconnect "127.0.0.1:$LOCAL_ADB_PORT" >/dev/null 2>&1 || true
+  verbose adb connect "127.0.0.1:$LOCAL_ADB_PORT"
+  verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" wait-for-device
+  verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" root
+  verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" wait-for-device
+  logi "Please wait, capturing logcat to $OUTPUT_FILE"
+  # Collect up to 60s worth of logs. Use monotonic timestamps to get time since
+  # boot. Stop early when $BOOT_COMPLETE_LOG is found.
+  if verbose timeout "$BOOT_TIMEOUT_S" adb -s "127.0.0.1:$LOCAL_ADB_PORT" logcat -v monotonic \
+      | tee "$OUTPUT_FILE" \
+      | grep --quiet --max-count=1 "$BOOT_COMPLETE_LOG"; then
+    logd "boot complete log found"
+  else
+    logw "boot didn't complete in $BOOT_TIMEOUT_S seconds, continuing anyway"
+  fi
+}
+
+if does-qnx-forward-port 5555; then
+  logd "ADB port forwarding seems to be set up on QNX host"
+else
+  logw "QNX host does not seem to forward the ADB port. This is not expected,"
+  logw "and may cause adb connect to fail."
+  logd "If you feel adventurous, you may try SSHing to the QNX host and running"
+  logd "    pfctl -e -f /etc/guest_pf.conf"
+  logd "for a one-off workaround that will be gone after rebooting the board."
+fi
+
+for I in $(seq "$NUM_REPEATS"); do
+  logd "*** iteration $I/$NUM_REPEATS ***"
+  benchmark-once "$I"
+done
+
+logi "🎉 All done! Logcat output saved to $LOGCAT_OUTPUT_DIR"
