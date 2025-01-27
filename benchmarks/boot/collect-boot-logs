@@ -427,6 +427,7 @@ benchmark-once() {
   verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" root
   verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" wait-for-device
   logi "Please wait, capturing logcat to $OUTPUT_FILE"
+  logi "Last iteration took $LAST_ITERATION_TIME_S s; $AVG_ITERATION_TIME_S s on average, ETA $ETA"
   # Collect up to 60s worth of logs. Use monotonic timestamps to get time since
   # boot. Stop early when $BOOT_COMPLETE_LOG is found.
   if verbose timeout "$BOOT_TIMEOUT_S" adb -s "127.0.0.1:$LOCAL_ADB_PORT" logcat -v monotonic \
@@ -448,6 +449,11 @@ else
   logd "for a one-off workaround that will be gone after rebooting the board."
 fi
 
+ELAPSED_TIME_S=0
+LAST_ITERATION_TIME_S="unknown"
+AVG_ITERATION_TIME_S="unknown"
+ETA="unknown"
+
 for I in $(seq "$WARMUP_RUNS"); do
   logd "*** warmup iteration $I/$NUM_REPEATS ***"
   benchmark-once "$I" warmup
@@ -455,10 +461,18 @@ done
 
 for I in $(seq "$NUM_REPEATS"); do
   logd "*** iteration $I/$NUM_REPEATS ***"
+  START_TIMESTAMP="$(date +'%s')"
   benchmark-once "$I"
+  END_TIMESTAMP="$(date +'%s')"
+  LAST_ITERATION_TIME_S="$(echo "$END_TIMESTAMP - $START_TIMESTAMP" | bc)"
+  ELAPSED_TIME_S="$(echo "$ELAPSED_TIME_S + $LAST_ITERATION_TIME_S" | bc)"
+  AVG_ITERATION_TIME_S="$(echo "$ELAPSED_TIME_S / $I" | bc)"
+  ETA_TIMESTAMP="$(echo "$END_TIMESTAMP + $AVG_ITERATION_TIME_S * ($NUM_REPEATS - $I)" | bc)"
+  ETA="$(date -d "@$ETA_TIMESTAMP")"
 done
 
 logi "Collecting data done! Logcat output saved to $LOGCAT_OUTPUT_DIR"
+logi "$ELAPSED_TIME_S s total, $AVG_ITERATION_TIME_S s/iteration"
 logi "Calculating stats, this may take a minute"
 "${SCRIPT_DIR}/get-boot-log-stats.py" "$LOGCAT_OUTPUT_DIR/"*
 
