@@ -429,10 +429,10 @@ benchmark-once() {
   logi "Please wait, capturing logcat to $OUTPUT_FILE"
   logi "Last iteration took $LAST_ITERATION_TIME_S s; $AVG_ITERATION_TIME_S s on average, ETA $ETA"
   # Collect up to 60s worth of logs. Use monotonic timestamps to get time since
-  # boot. Stop early when $BOOT_COMPLETE_LOG is found.
-  if verbose timeout "$BOOT_TIMEOUT_S" adb -s "127.0.0.1:$LOCAL_ADB_PORT" logcat -v monotonic \
-      | tee "$OUTPUT_FILE" \
-      | grep --quiet --max-count=1 "$BOOT_COMPLETE_LOG"; then
+  # boot. Stop early when first $BOOT_COMPLETE_LOG is found.
+  if verbose timeout "$BOOT_TIMEOUT_S" adb -s "127.0.0.1:$LOCAL_ADB_PORT" logcat \
+      -v monotonic --max-count 1 --print --regex "$BOOT_COMPLETE_LOG" \
+      >"$OUTPUT_FILE"; then
     logd "boot complete log found"
   else
     logw "boot didn't complete in $BOOT_TIMEOUT_S seconds, continuing anyway"
