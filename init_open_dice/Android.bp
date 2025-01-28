@@ -193,6 +193,7 @@ rust_test {
     ],
     rustlibs: [
         "libcrypto_rpc_rs",
+        "libsample_dice_handover",
     ],
     team: "trendy_team_automotive",
     test_options: {
@@ -227,12 +228,9 @@ rust_test {
     ],
 }
 
-// A test that constructs a sample SDV DICE handover as a file. See sample_dice_handover/README.md
-rust_test {
-    name: "sample_dice_handover_test",
-    team: "trendy_team_automotive",
-    crate_name: "sample_dice_handover_test",
-    srcs: ["sample_dice_handover/sample_dice_handover_test.rs"],
+rust_defaults {
+    name: "libsample_dice_handover@rust_defaults",
+    srcs: ["src/sample_dice_handover.rs"],
     defaults: [
         "sdv@rust_defaults",
     ],
@@ -240,11 +238,32 @@ rust_test {
     rustlibs: [
         "libbinder_rs",
         "libanyhow",
-        "libdice_chain_verifier",
         "libdiced_open_dice",
         "libciborium",
         "libcoset",
         "librand",
+    ],
+    prefer_rlib: true,
+}
+
+rust_library {
+    name: "libsample_dice_handover",
+    crate_name: "sample_dice_handover",
+    defaults: [
+        "libsample_dice_handover@rust_defaults",
+    ],
+}
+
+// A test that constructs a sample SDV DICE handover as a file. See sample_dice_handover/README.md
+rust_test {
+    name: "sample_dice_handover_test",
+    team: "trendy_team_automotive",
+    crate_name: "sample_dice_handover_test",
+    defaults: [
+        "libsample_dice_handover@rust_defaults",
+    ],
+    rustlibs: [
+        "libdice_chain_verifier",
     ],
     test_options: {
         unit_test: false,

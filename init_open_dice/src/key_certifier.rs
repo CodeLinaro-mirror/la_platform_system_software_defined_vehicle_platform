@@ -106,14 +106,19 @@ mod tests {
     use diced_open_dice::bcc_handover_parse;
     use hwtrust::publickey::PublicKey;
     use open_dice_driver::SdvDiceArtifacts;
+    use sample_dice_handover::{
+        construct_sample_dice_chain_and_cdis, create_random_uds, dice_artifacts_to_value,
+    };
 
-    // TODO: b/392546945 - Consider calling the code that generates a sample DICE chain instead.
-    const SAMPLE_DICE_HANDOVER: &[u8] =
-        include_bytes!("../sample_dice_handover/sample_sdv_dice_handover.raw");
+    fn generate_dice_handover_cbor() -> anyhow::Result<Vec<u8>> {
+        let handover = construct_sample_dice_chain_and_cdis(&create_random_uds())?;
+        Ok(dice_artifacts_to_value(handover)?.to_vec()?)
+    }
 
     #[test]
     fn certify_signing_key_ok() -> anyhow::Result<()> {
-        let bcc_handover = bcc_handover_parse(SAMPLE_DICE_HANDOVER)?;
+        let dice_handover_cbor = generate_dice_handover_cbor()?;
+        let bcc_handover = bcc_handover_parse(&dice_handover_cbor)?;
         let dice_artifacts = SdvDiceArtifacts::from_diced_handover(bcc_handover)?;
 
         let subject_private_key: PKey<Private> = build_ec_private_key()?.try_into()?;

@@ -8,15 +8,12 @@
 //! 2. to have a Security Version field for all CDI layers, because it's required in the SDV
 //!    Profile for DICE.
 
-#![cfg(test)]
-
 use anyhow::{anyhow, Context, Result};
 use ciborium::{de, ser, value::Value};
 use core::ffi::CStr;
 use coset::{
     iana, Algorithm, AsCborValue, CborSerializable, CoseKey, KeyOperation, KeyType, Label,
 };
-use dice_chain_verifier::verify_sdv_dice_chain_cbor;
 use diced_open_dice::{
     derive_cdi_private_key_seed, keypair_from_seed, retry_bcc_format_config_descriptor,
     retry_bcc_main_flow, retry_dice_main_flow, Config, DiceArtifacts, DiceConfigValues, DiceMode,
@@ -202,7 +199,7 @@ fn generate_sdv_config_descriptor_cbor(
 }
 
 /// Returns a random Unique Device Secret (UDS)
-fn create_random_uds() -> [u8; CDI_SIZE] {
+pub fn create_random_uds() -> [u8; CDI_SIZE] {
     rand::random::<[u8; CDI_SIZE]>()
 }
 
@@ -210,7 +207,7 @@ fn create_random_uds() -> [u8; CDI_SIZE] {
 ///
 /// The DICE chain is of the following structure:
 /// public key derived from UDS -> ABL certificate -> AVB certificate -> Android certificate
-fn construct_sample_dice_chain_and_cdis(uds: &[u8; CDI_SIZE]) -> Result<OwnedDiceArtifacts> {
+pub fn construct_sample_dice_chain_and_cdis(uds: &[u8; CDI_SIZE]) -> Result<OwnedDiceArtifacts> {
     // Gets the root public key in DICE chain (BCC).
     let public_key_value = uds_public_key_cbor_value_from_uds(uds)?;
 
@@ -303,7 +300,7 @@ fn construct_sample_dice_chain_and_cdis(uds: &[u8; CDI_SIZE]) -> Result<OwnedDic
 }
 
 /// Converts the OwnedDiceArtifacts into the ciborium Value representation
-fn dice_artifacts_to_value(dice_artifacts: OwnedDiceArtifacts) -> Result<Value> {
+pub fn dice_artifacts_to_value(dice_artifacts: OwnedDiceArtifacts) -> Result<Value> {
     const CDI_ATTEST_KEY: i64 = 1;
     const CDI_SEAL_KEY: i64 = 2;
     const DICE_CHAIN_KEY: i64 = 3;
@@ -320,43 +317,52 @@ fn dice_artifacts_to_value(dice_artifacts: OwnedDiceArtifacts) -> Result<Value> 
     ]))
 }
 
-fn serialize_value_to_file(value: Value, path: &str) -> Result<()> {
-    // 1) serialize to ciborium map into CBOR
-    // 2) write CBOR data into file
-    std::fs::write(path, value.to_vec()?.as_slice())?;
-    Ok(())
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dice_chain_verifier::verify_sdv_dice_chain_cbor;
 
-/// Constructs, serializes into CBOR, and saves a sample SDV DICE handover in a
-/// /data/local/tmp/sample_sdv_dice_handover.raw file.
-#[test]
-fn construct_and_save_sample_dice_handover() -> Result<()> {
-    // construct the DICE artifacts that comprise the DICE handover.
-    let dice_artifacts = construct_sample_dice_chain_and_cdis(&create_random_uds())
-        .context("could not construct the DICE artifacts")?;
+    fn serialize_value_to_file(value: Value, path: &str) -> Result<()> {
+        // 1) serialize to ciborium map into CBOR
+        // 2) write CBOR data into file
+        std::fs::write(path, value.to_vec()?.as_slice())?;
+        Ok(())
+    }
 
-    // Verify the DICE artifacts
-    const FULL_ZERO_CDI: [u8; CDI_SIZE] = [0u8; CDI_SIZE];
-    assert!(!dice_artifacts
-        .bcc()
-        .ok_or_else(|| anyhow!("DICE chain should be present"))?
-        .is_empty());
-    assert_ne!(dice_artifacts.cdi_attest(), &FULL_ZERO_CDI);
-    assert_ne!(dice_artifacts.cdi_seal(), &FULL_ZERO_CDI);
+    /// Constructs, serializes into CBOR, and saves a sample SDV DICE handover in a
+    /// /data/local/tmp/sample_sdv_dice_handover.raw file.
+    #[test]
+    fn construct_and_save_sample_dice_handover() -> Result<()> {
+        // construct the DICE artifacts that comprise the DICE handover.
+        let dice_artifacts = construct_sample_dice_chain_and_cdis(&create_random_uds())
+            .context("could not construct the DICE artifacts")?;
 
-    // Create a ciborium Value::Map from the OwnedDiceArtifacts deserializing the CBOR data in the
-    // bcc field
-    let dice_artifacts_value = dice_artifacts_to_value(dice_artifacts)?;
-    serialize_value_to_file(dice_artifacts_value, "/data/local/tmp/sample_sdv_dice_handover.raw")
-}
+        // Verify the DICE artifacts
+        const FULL_ZERO_CDI: [u8; CDI_SIZE] = [0u8; CDI_SIZE];
+        assert!(!dice_artifacts
+            .bcc()
+            .ok_or_else(|| anyhow!("DICE chain should be present"))?
+            .is_empty());
+        assert_ne!(dice_artifacts.cdi_attest(), &FULL_ZERO_CDI);
+        assert_ne!(dice_artifacts.cdi_seal(), &FULL_ZERO_CDI);
 
-/// Constructs a sample SDV DICE chain and verifies that it's a valid SDV DICE chain.
-#[test]
-fn constructed_sample_dice_chain_is_a_valid_sdv_dice_chain() -> Result<()> {
-    let dice_artifacts = construct_sample_dice_chain_and_cdis(&create_random_uds())
-        .context("could not construct the DICE artifacts")?;
-    verify_sdv_dice_chain_cbor(
-        dice_artifacts.bcc().ok_or_else(|| anyhow!("DICE chain should be present"))?,
-    )
-    .context("DICE chain verification failed")
+        // Create a ciborium Value::Map from the OwnedDiceArtifacts deserializing the CBOR data in the
+        // bcc field
+        let dice_artifacts_value = dice_artifacts_to_value(dice_artifacts)?;
+        serialize_value_to_file(
+            dice_artifacts_value,
+            "/data/local/tmp/sample_sdv_dice_handover.raw",
+        )
+    }
+
+    /// Constructs a sample SDV DICE chain and verifies that it's a valid SDV DICE chain.
+    #[test]
+    fn constructed_sample_dice_chain_is_a_valid_sdv_dice_chain() -> Result<()> {
+        let dice_artifacts = construct_sample_dice_chain_and_cdis(&create_random_uds())
+            .context("could not construct the DICE artifacts")?;
+        verify_sdv_dice_chain_cbor(
+            dice_artifacts.bcc().ok_or_else(|| anyhow!("DICE chain should be present"))?,
+        )
+        .context("DICE chain verification failed")
+    }
 }
