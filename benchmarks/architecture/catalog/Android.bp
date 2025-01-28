@@ -3,24 +3,26 @@ package {
     default_applicable_licenses: ["sdv_license"],
 }
 
-// TODO: b/382022932, b/381536855 - migrate to v1 APIs
-/*
 rust_protobuf {
     name: "libbenchmark_messages_catalog",
     crate_name: "benchmark_messages_catalog",
     protos: [
-        "*.proto",
-        ":libconcal_protos",
+        "**/*.proto",
     ],
     source_stem: "benchmark_messages_catalog_source",
-    rustlibs: ["libvsidl_syntax"],
+    rustlibs: [
+        "libvsidl_v1_proto_rs",
+    ],
     proto_flags: [
         "-I external/protobuf/src",
+    ],
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
     ],
     vendor_available: true,
     product_available: true,
 }
-*/
 
 filegroup {
     name: "vsidl_catalog_benchmark_protos",

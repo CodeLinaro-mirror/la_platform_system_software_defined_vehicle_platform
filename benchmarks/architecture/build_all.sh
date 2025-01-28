@@ -53,7 +53,7 @@ fi
 cd $ANDROID_BUILD_TOP/system/software_defined_vehicle/platform/benchmarks/architecture
 python3 gen.py
 
-vsidl_code_generator --vsidl-path ../../../core_services/vsidl/protos/ --catalog-path ./catalog/ --output-path ./
+vsidlc --catalog-path ./catalog/ --output-path .
 
 m sdv_benchmark_subscriber_throughput sdv_benchmark_publisher_throughput sdv_benchmark_subscriber_latency sdv_benchmark_publisher_latency sdv_benchmark_rpc_client sdv_benchmark_rpc_server
 

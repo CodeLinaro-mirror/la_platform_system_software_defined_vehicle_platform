@@ -6,12 +6,24 @@ package: "sdv.benchmark"
 
 sdv_service_bundle {
     name: "BenchmarkSupplier"
-    server: "BenchmarkService"
+    server {
+        interface: "BenchmarkService"
+    }
+    unit_type {
+        type: "BenchmarkService"
+    }
 }
 
 sdv_service_bundle {
     name: "BenchmarkConsumer"
-    client: "BenchmarkService"
+    client {
+        interface: "BenchmarkService"
+    }
+}
+
+sdv_service_bundle {
+    name: "BenchmarkPublisherTypeOwner"
+%s
 }
 
 sdv_service_bundle {

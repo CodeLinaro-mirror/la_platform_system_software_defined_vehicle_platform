@@ -4,10 +4,11 @@ syntax = "proto3";
 
 package sdv.benchmark;
 
-import "syntax/vsidl.proto";
+import "google/protobuf/empty.proto";
+import "sdv/vsidl/v1/annotations.proto";
 
 enum BenchmarkTopic {
-  option (sdv.vsidl.is_topic) = true;
-  ONE = 0;
-  TWO = 1;
+  ONE_WAY = 0;
+  TWO_WAYS_FW = 1;
+  TWO_WAYS_BW = 2;
 }
