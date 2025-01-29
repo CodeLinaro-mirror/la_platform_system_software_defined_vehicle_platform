@@ -289,6 +289,9 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     "samples/apexkey/**/*": [
       r"^com\.android\.sdv\.samples\.key.*$",
     ],
+    "samples/apex/apex_update_with_service_bundles/**/*": [
+      r"^com\.sdv\.google\.sample\.apex.*$"
+    ],
 
     # Common SDV libraries
     "sdv/Android.bp": [],
