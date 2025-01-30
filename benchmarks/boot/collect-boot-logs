@@ -164,6 +164,8 @@ FLASH=
 BOOT_TIMEOUT_S=60
 # Just print the configuration and exit.
 DRY_RUN=
+# Do that many VM reboots before starting data capture.
+WARMUP_RUNS=
 
 while [[ "$#" -gt 0 ]]; do
   ARG="$1"
@@ -177,6 +179,7 @@ while [[ "$#" -gt 0 ]]; do
     "-c"|"--flash-conf") FLASH_CONF="$1"; shift ;;
     "-f"|"--flash") FLASH=1 ;;
     "-t"|"--boot-timeout-s") BOOT_TIMEOUT_S="$1"; shift ;;
+    "-w"|"--warmup-runs") WARMUP_RUNS="$1"; shift ;;
     "--dry-run") DRY_RUN=1 ;;
     "-h"|"--help")
       cat <<EOF >&2
@@ -223,8 +226,16 @@ OPTIONS
         Maximum number of seconds to wait for a VM to boot before considering
         the boot (and entire benchmark) failed.
 
+    -w, --warmup-runs
+        Number of initial reboots to do before starting to collect data.
+        When not set explicitly, defaults to 1 if --flash option is set or 0
+        otherwise.
+
 EOF
       exit 1
+      ;;
+    *)
+      die "Unknown option: $ARG"
       ;;
   esac
 done
@@ -238,6 +249,7 @@ logi "  --num-repeats = $NUM_REPEATS"
 logi "  --output-dir = $LOGCAT_OUTPUT_DIR"
 logi "  --proxy-host = $PROXY_HOST"
 logi "  --qnx-docker-dir = $LOCAL_QNX_DOCKER_DIR"
+logi "  --warmup-runs = $WARMUP_RUNS"
 
 # Verify required parameters
 [[ "$BOARD_IP" ]] || die "-i/--board-ip argument is required"
@@ -255,6 +267,14 @@ fi
 if [[ ! "$LOGCAT_OUTPUT_DIR" ]]; then
   LOGCAT_OUTPUT_DIR="$PWD/benchmark-${BOARD_IP}-$(date +'%s')"
   logd "--output-dir not set, saving logcat output to $LOGCAT_OUTPUT_DIR"
+fi
+
+if [[ ! "$WARMUP_RUNS" ]]; then
+  if [[ "$FLASH" ]]; then
+    WARMUP_RUNS=1
+  else
+    WARMUP_RUNS=0
+  fi
 fi
 
 # Setup SSH tunnel on any available local ports to allow the script to run
@@ -356,6 +376,7 @@ does-qnx-forward-port() {
 # Collect logcat from a single VM run.
 benchmark-once() {
   local I="$1"
+  local WARMUP="$2"
 
   # shut down all VMs that may already be running
   qnx-ssh "pidin -f aA -p sh | grep android-auto | awk '{print \$1}' | xargs kill || true"
@@ -391,8 +412,12 @@ benchmark-once() {
     die "VM failed to start"
   }
 
-  mkdir -p "$LOGCAT_OUTPUT_DIR"
-  OUTPUT_FILE="$LOGCAT_OUTPUT_DIR/logcat.$I.out"
+  if [[ "$WARMUP" ]]; then
+    OUTPUT_FILE=/dev/null
+  else
+    mkdir -p "$LOGCAT_OUTPUT_DIR"
+    OUTPUT_FILE="$LOGCAT_OUTPUT_DIR/logcat.$I.out"
+  fi
 
   # adb disconnect prints an error when we ask it to disconnect from something
   # it's not connected to. Just ignore it.
@@ -402,6 +427,7 @@ benchmark-once() {
   verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" root
   verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" wait-for-device
   logi "Please wait, capturing logcat to $OUTPUT_FILE"
+  logi "Last iteration took $LAST_ITERATION_TIME_S s; $AVG_ITERATION_TIME_S s on average, ETA $ETA"
   # Collect up to 60s worth of logs. Use monotonic timestamps to get time since
   # boot. Stop early when $BOOT_COMPLETE_LOG is found.
   if verbose timeout "$BOOT_TIMEOUT_S" adb -s "127.0.0.1:$LOCAL_ADB_PORT" logcat -v monotonic \
@@ -423,9 +449,31 @@ else
   logd "for a one-off workaround that will be gone after rebooting the board."
 fi
 
-for I in $(seq "$NUM_REPEATS"); do
-  logd "*** iteration $I/$NUM_REPEATS ***"
-  benchmark-once "$I"
+ELAPSED_TIME_S=0
+LAST_ITERATION_TIME_S="unknown"
+AVG_ITERATION_TIME_S="unknown"
+ETA="unknown"
+
+for I in $(seq "$WARMUP_RUNS"); do
+  logd "*** warmup iteration $I/$NUM_REPEATS ***"
+  benchmark-once "$I" warmup
 done
 
-logi "🎉 All done! Logcat output saved to $LOGCAT_OUTPUT_DIR"
+for I in $(seq "$NUM_REPEATS"); do
+  logd "*** iteration $I/$NUM_REPEATS ***"
+  START_TIMESTAMP="$(date +'%s')"
+  benchmark-once "$I"
+  END_TIMESTAMP="$(date +'%s')"
+  LAST_ITERATION_TIME_S="$(echo "$END_TIMESTAMP - $START_TIMESTAMP" | bc)"
+  ELAPSED_TIME_S="$(echo "$ELAPSED_TIME_S + $LAST_ITERATION_TIME_S" | bc)"
+  AVG_ITERATION_TIME_S="$(echo "$ELAPSED_TIME_S / $I" | bc)"
+  ETA_TIMESTAMP="$(echo "$END_TIMESTAMP + $AVG_ITERATION_TIME_S * ($NUM_REPEATS - $I)" | bc)"
+  ETA="$(date -d "@$ETA_TIMESTAMP")"
+done
+
+logi "Collecting data done! Logcat output saved to $LOGCAT_OUTPUT_DIR"
+logi "$ELAPSED_TIME_S s total, $AVG_ITERATION_TIME_S s/iteration"
+logi "Calculating stats, this may take a minute"
+"${SCRIPT_DIR}/get-boot-log-stats.py" "$LOGCAT_OUTPUT_DIR/"*
+
+logi "🎉 All done!"
