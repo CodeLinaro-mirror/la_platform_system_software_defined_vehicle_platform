@@ -1,0 +1,40 @@
+// Copyright 2025 Google LLC
+
+syntax = "proto3";
+
+package sdv.benchmark;
+
+import "google/protobuf/empty.proto";
+import "sdv/vsidl/v1/annotations.proto";
+
+enum BenchmarkTopic {
+  ONE = 0;
+  TWO = 1;
+}
+
+message BenchmarkInfo128B0 {
+  option (.sdv.vsidl.v1.publication) = {
+    instances_enum: "BenchmarkTopic"
+    message_count: 8
+    model: SINGLE_PUB
+  };
+  bytes data = 1 [(sdv.vsidl.v1.variable_type_max_size) = 128];
+}
+
+message BenchmarkInfo128B1 {
+  option (.sdv.vsidl.v1.publication) = {
+    instances_enum: "BenchmarkTopic"
+    message_count: 8
+    model: SINGLE_PUB
+  };
+  bytes data = 1 [(sdv.vsidl.v1.variable_type_max_size) = 128];
+}
+
+message BenchmarkInfo128B2 {
+  option (.sdv.vsidl.v1.publication) = {
+    instances_enum: "BenchmarkTopic"
+    message_count: 8
+    model: SINGLE_PUB
+  };
+  bytes data = 1 [(sdv.vsidl.v1.variable_type_max_size) = 128];
+}

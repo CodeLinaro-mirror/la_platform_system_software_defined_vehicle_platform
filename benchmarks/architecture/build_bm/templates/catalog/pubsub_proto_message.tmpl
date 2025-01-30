@@ -1,0 +1,9 @@
+
+message BenchmarkInfo128B{number} {{
+  option (.sdv.vsidl.v1.publication) = {{
+    instances_enum: "BenchmarkTopic"
+    message_count: 8
+    model: SINGLE_PUB
+  }};
+  bytes data = 1 [(sdv.vsidl.v1.variable_type_max_size) = 128];
+}}

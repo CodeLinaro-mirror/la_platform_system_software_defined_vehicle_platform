@@ -1,0 +1,24 @@
+
+sdv_service_bundle {{
+  name: "Mixed{mixed_number}"
+
+  publisher {{
+    type: "BenchmarkInfo128B{pubsub_number}"
+  }}
+  subscriber {{
+    type: "BenchmarkInfo128B{pubsub_number}"
+  }}
+  unit_type {{
+    type: "BenchmarkInfo128B{pubsub_number}"
+  }}
+
+  server {{
+    interface: "BenchmarkService{rpc_number}"
+  }}
+  client {{
+    interface: "BenchmarkService{rpc_number}"
+  }}
+  unit_type {{
+    type: "BenchmarkService{rpc_number}"
+  }}
+}}
