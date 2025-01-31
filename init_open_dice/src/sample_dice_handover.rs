@@ -76,7 +76,7 @@ const AUTHORITY_HASH_ANDROID: [u8; HASH_SIZE] = [
     0x0a, 0xde, 0x29, 0x24, 0xff, 0x2e, 0xfa, 0xc7, 0x10, 0xd5, 0x73, 0xd4, 0xc6, 0xdf, 0x62, 0x9f,
 ];
 
-fn ed25519_public_key_to_cbor_value(public_key: &[u8]) -> Result<Value> {
+fn ed25519_public_key_to_cose_key(public_key: &[u8]) -> CoseKey {
     CoseKey {
         kty: KeyType::Assigned(iana::KeyType::OKP),
         alg: Some(Algorithm::Assigned(iana::Algorithm::EdDSA)),
@@ -90,16 +90,16 @@ fn ed25519_public_key_to_cbor_value(public_key: &[u8]) -> Result<Value> {
         ],
         ..Default::default()
     }
-    .to_cbor_value()
-    .context("Failed to serialize CoseKey")
 }
 
-fn uds_public_key_cbor_value_from_uds(uds: &[u8; CDI_SIZE]) -> Result<Value> {
+/// Derives the public key of a given Unique Device Secred (UDS)
+/// It assumes ED25519.
+pub fn uds_public_key_from_uds(uds: &[u8; CDI_SIZE]) -> Result<CoseKey> {
     let private_key_seed = derive_cdi_private_key_seed(uds)
-        .context("In uds_public_key_cbor_value_from_uds: Failed to derive private key seed.")?;
+        .context("In uds_public_key_from_uds: Failed to derive private key seed.")?;
     let (public_key, _) = keypair_from_seed(private_key_seed.as_array())
-        .context("In uds_public_key_cbor_value_from_uds: Failed to generate key pair")?;
-    ed25519_public_key_to_cbor_value(&public_key)
+        .context("In uds_public_key_from_uds: Failed to generate key pair")?;
+    Ok(ed25519_public_key_to_cose_key(&public_key))
 }
 
 // SDV Specific values in the Configuration descriptor and the Component Instance Name from the
@@ -209,7 +209,8 @@ pub fn create_random_uds() -> [u8; CDI_SIZE] {
 /// public key derived from UDS -> ABL certificate -> AVB certificate -> Android certificate
 pub fn construct_sample_dice_chain_and_cdis(uds: &[u8; CDI_SIZE]) -> Result<OwnedDiceArtifacts> {
     // Gets the root public key in DICE chain (BCC).
-    let public_key_value = uds_public_key_cbor_value_from_uds(uds)?;
+    let public_key_value =
+        uds_public_key_from_uds(uds)?.to_cbor_value().context("Failed to serialize CoseKey")?;
 
     // Gets the ABL certificate to as the root certificate of DICE chain.
     let config_values = DiceConfigValues {
