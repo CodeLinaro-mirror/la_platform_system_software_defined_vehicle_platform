@@ -166,6 +166,8 @@ BOOT_TIMEOUT_S=60
 DRY_RUN=
 # Do that many VM reboots before starting data capture.
 WARMUP_RUNS=
+# Stop when the log line is reached. Default, message that signals successful boot.
+RUN_COMPLETE_LOG='Finished processing mode update Power with value "POWER_OFF_EXIT"'
 
 while [[ "$#" -gt 0 ]]; do
   ARG="$1"
@@ -180,6 +182,7 @@ while [[ "$#" -gt 0 ]]; do
     "-f"|"--flash") FLASH=1 ;;
     "-t"|"--boot-timeout-s") BOOT_TIMEOUT_S="$1"; shift ;;
     "-w"|"--warmup-runs") WARMUP_RUNS="$1"; shift ;;
+    "-l"|"--last-log") RUN_COMPLETE_LOG="$1"; shift ;;
     "--dry-run") DRY_RUN=1 ;;
     "-h"|"--help")
       cat <<EOF >&2
@@ -231,6 +234,9 @@ OPTIONS
         When not set explicitly, defaults to 1 if --flash option is set or 0
         otherwise.
 
+    -l, --last-log
+        End the test when this log is reached.
+
 EOF
       exit 1
       ;;
@@ -250,6 +256,7 @@ logi "  --output-dir = $LOGCAT_OUTPUT_DIR"
 logi "  --proxy-host = $PROXY_HOST"
 logi "  --qnx-docker-dir = $LOCAL_QNX_DOCKER_DIR"
 logi "  --warmup-runs = $WARMUP_RUNS"
+logi "  --last-log = $RUN_COMPLETE_LOG"
 
 # Verify required parameters
 [[ "$BOARD_IP" ]] || die "-i/--board-ip argument is required"
@@ -330,8 +337,6 @@ if [[ ! "$FLASH_CONF" ]]; then
   esac
 fi
 
-# logcat message that signals successful boot
-BOOT_COMPLETE_LOG='VIRTUAL_DEVICE_BOOT_COMPLETED'
 # absolute path to the flash.py .json config file
 LOCAL_FLASH_CONF="$LOCAL_QNX_DOCKER_DIR/flash/res/$FLASH_CONF"
 # absolute path of the QVM config file on the QNX host after flashing
@@ -429,11 +434,11 @@ benchmark-once() {
   logi "Please wait, capturing logcat to $OUTPUT_FILE"
   logi "Last iteration took $LAST_ITERATION_TIME_S s; $AVG_ITERATION_TIME_S s on average, ETA $ETA"
   # Collect up to 60s worth of logs. Use monotonic timestamps to get time since
-  # boot. Stop early when first $BOOT_COMPLETE_LOG is found.
+  # boot. Stop early when first $RUN_COMPLETE_LOG is found.
   if verbose timeout "$BOOT_TIMEOUT_S" adb -s "127.0.0.1:$LOCAL_ADB_PORT" logcat \
-      -v monotonic --max-count 1 --print --regex "$BOOT_COMPLETE_LOG" \
+      -v monotonic --max-count 1 --print --regex "$RUN_COMPLETE_LOG" \
       >"$OUTPUT_FILE"; then
-    logd "boot complete log found"
+    logd "run complete log found"
   else
     logw "boot didn't complete in $BOOT_TIMEOUT_S seconds, continuing anyway"
   fi
