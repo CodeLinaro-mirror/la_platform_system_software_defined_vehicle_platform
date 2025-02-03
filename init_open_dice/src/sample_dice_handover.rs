@@ -217,7 +217,7 @@ pub fn construct_sample_dice_chain_and_cdis(uds: &[u8; CDI_SIZE]) -> Result<Owne
         component_name: Some(CStr::from_bytes_with_nul(b"ABL\0").unwrap()),
         component_version: Some(1),
         resettable: true,
-        security_version: Some(1), // Required field in the SDV DICE chain
+        security_version: Some(2), // Required field in the SDV DICE chain
         ..Default::default()
     };
     let config_descriptor = retry_bcc_format_config_descriptor(&config_values)?;
@@ -242,7 +242,7 @@ pub fn construct_sample_dice_chain_and_cdis(uds: &[u8; CDI_SIZE]) -> Result<Owne
         component_name: Some(CStr::from_bytes_with_nul(b"AVB\0").unwrap()),
         component_version: Some(1),
         resettable: true,
-        security_version: Some(1), // Required field in the SDV DICE chain
+        security_version: Some(2), // Required field in the SDV DICE chain
         ..Default::default()
     };
     let config_descriptor = retry_bcc_format_config_descriptor(&config_values)?;
