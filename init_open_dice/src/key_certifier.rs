@@ -1,23 +1,19 @@
 // Copyright 2025 Google LLC
 
-use anyhow::{anyhow, bail, Context};
+use anyhow::Context;
 use binder::Status;
 use coset::{CborSerializable, CoseKey};
-use diced_open_dice::{derive_cdi_private_key_seed, Cdi};
+use diced_open_dice::Cdi;
 use google_sdv_init_open_dice::aidl::google::sdv::init_open_dice::IKeyCertifier::{
     BnKeyCertifier, BpKeyCertifier, IKeyCertifier,
 };
 use google_sdv_init_open_dice::binder;
-use hwtrust::dice::Chain;
 use hwtrust::publickey::{EcKind, PublicKey, SignatureKind};
-use openssl::pkey::{Id, PKey, Private};
+use sdv_dice::CertificateIssuer;
 use vvmtruststore::SignerCertificateClaims;
 
-use crate::hwtrust_session::hwtrust_session;
-
 pub(crate) struct KeyCertifier {
-    issuer: String,
-    issuer_private_key: PKey<Private>,
+    issuer: CertificateIssuer,
 }
 
 impl binder::Interface for KeyCertifier {}
@@ -43,11 +39,11 @@ impl IKeyCertifier for KeyCertifier {
         }
 
         let cert = SignerCertificateClaims {
-            issuer: self.issuer.clone(),
+            issuer: self.issuer.name.clone(),
             subject: subject.to_owned(),
             subject_public_key,
         }
-        .sign(&self.issuer_private_key)
+        .sign(&self.issuer.private_key)
         .map_err(|e| status_err(format!("Failed create certificate: {e}")))?;
 
         let cbor_bytes =
@@ -59,32 +55,8 @@ impl IKeyCertifier for KeyCertifier {
 
 impl KeyCertifier {
     pub fn try_new(cdi_attest: &Cdi, android_dice_chain: &[u8]) -> anyhow::Result<Self> {
-        // TODO: b/392544520 - Consider doing a full SDV DICE chain verification here.
-        let android_dice_chain = Chain::from_cbor(&hwtrust_session(), android_dice_chain)?;
-
-        let cdi_leaf_claims =
-            android_dice_chain.payloads().last().ok_or(anyhow!("Android DICE chain is empty"))?;
-
-        // TODO: b/391534773 - If we decide on supporting other types, derive accordingly.
-        // libdiced_open_dice, which we use, assumes Ed25519.
-
-        if cdi_leaf_claims.subject_public_key().kind() != SignatureKind::Ed25519 {
-            bail!(
-                "Unsupported key type for the Android SDV CDI: {:?}",
-                cdi_leaf_claims.subject_public_key().kind()
-            );
-        }
-
-        let private_key_seed = derive_cdi_private_key_seed(cdi_attest)?;
-
-        // This ends up calling ed25519_set_priv_raw, which expects to receive an Ed25519 "seed",
-        // which is 32 bytes, instead of the actual Ed25519 private key, which is 64 bytes.  It
-        // will then do the key derivation itself by calling ED25519_keypair_from_seed and dropping
-        // the public key.
-        let issuer_private_key =
-            PKey::private_key_from_raw_bytes(private_key_seed.as_array(), Id::ED25519)?;
-
-        Ok(KeyCertifier { issuer: cdi_leaf_claims.subject().to_owned(), issuer_private_key })
+        let issuer = CertificateIssuer::from_dice_artifacts(cdi_attest, android_dice_chain)?;
+        Ok(KeyCertifier { issuer })
     }
 
     pub fn move_service_to_binder(self) -> anyhow::Result<()> {
@@ -104,11 +76,13 @@ mod tests {
     use coset::CoseSign1;
     use crypto_rpc::cert::{build_ec_private_key, public_from_private};
     use diced_open_dice::bcc_handover_parse;
-    use hwtrust::publickey::PublicKey;
+    use hwtrust::{dice::Chain, publickey::PublicKey};
     use open_dice_driver::SdvDiceArtifacts;
+    use openssl::pkey::{PKey, Private};
     use sample_dice_handover::{
         construct_sample_dice_chain_and_cdis, create_random_uds, dice_artifacts_to_value,
     };
+    use sdv_dice::hwtrust_session;
 
     fn generate_dice_handover_cbor() -> anyhow::Result<Vec<u8>> {
         let handover = construct_sample_dice_chain_and_cdis(&create_random_uds())?;

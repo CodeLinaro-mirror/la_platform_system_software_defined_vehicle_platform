@@ -70,6 +70,7 @@ rust_defaults {
         "libcoset",
         "libdiced_open_dice",
         "libhwtrust",
+        "libsdv_dice",
         "liblog_rust",
         "libopenssl",
         "librustutils",
@@ -251,6 +252,31 @@ rust_library {
     crate_name: "sample_dice_handover",
     defaults: [
         "libsample_dice_handover@rust_defaults",
+    ],
+}
+
+rust_defaults {
+    name: "libsdv_dice@rust_defaults",
+    srcs: ["src/lib.rs"],
+    defaults: [
+        "sdv@rust_defaults",
+    ],
+    rustlibs: [
+        "libanyhow",
+        "libdiced_open_dice",
+        "libciborium",
+        "libcoset",
+        "libopenssl",
+        "libhwtrust",
+    ],
+    vendor_available: true,
+}
+
+rust_library {
+    name: "libsdv_dice",
+    crate_name: "sdv_dice",
+    defaults: [
+        "libsdv_dice@rust_defaults",
     ],
 }
 
