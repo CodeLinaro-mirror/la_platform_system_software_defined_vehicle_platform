@@ -24,13 +24,13 @@ pub trait UnitType {
 }
 
 impl UnitType for benchmark_messages_big_catalog::pubsub::BenchmarkInfo128B2 {
-    const PACKAGE: &'static str = "sdv.benchmark";
+    const PACKAGE: &'static str = "com.sdv.google.benchmark";
     const SERVICE_BUNDLE: &'static str = "Mixed0";
     const TYPENAME: &'static str = "BenchmarkInfo128B2";
 }
 
-impl UnitType for dyn sdv_benchmark_benchmark_service1_rpc::Interface {
-    const PACKAGE: &'static str = "sdv.benchmark";
+impl UnitType for dyn com_sdv_google_benchmark_benchmark_service1_rpc::Interface {
+    const PACKAGE: &'static str = "com.sdv.google.benchmark";
     const SERVICE_BUNDLE: &'static str = "Mixed0";
     const TYPENAME: &'static str = "BenchmarkService1";
 }
@@ -64,26 +64,26 @@ pub mod publisher {
                     benchmark_messages_big_catalog::pubsub::file_descriptor().proto().clone(),
                     vsidl_v1::annotations::file_descriptor().proto().clone(),
                 ],
-                message_full_name: String::from(".sdv.benchmark.BenchmarkInfo128B2"),
+                message_full_name: String::from(".com.sdv.google.benchmark.BenchmarkInfo128B2"),
                 ..Default::default()
             }
         }
     }
 
     impl Variant<benchmark_messages_big_catalog::pubsub::BenchmarkInfo128B2> {
-        /// Publication variant 'ONE' of 'sdv.benchmark.BenchmarkInfo128B2'
+        /// Publication variant 'ONE' of 'com.sdv.google.benchmark.BenchmarkInfo128B2'
         pub const ONE: &Self = &Self {
             _proto: std::marker::PhantomData,
             id: benchmark_messages_big_catalog::pubsub::BenchmarkTopic::ONE as i32,
-            service_unit: "sdv-benchmark-benchmark-info128-b2-one",
+            service_unit: "com-sdv-google-benchmark-benchmark-info128-b2-one",
         };
-        /// Publication variant 'TWO' of 'sdv.benchmark.BenchmarkInfo128B2'
+        /// Publication variant 'TWO' of 'com.sdv.google.benchmark.BenchmarkInfo128B2'
         pub const TWO: &Self = &Self {
             _proto: std::marker::PhantomData,
             id: benchmark_messages_big_catalog::pubsub::BenchmarkTopic::TWO as i32,
-            service_unit: "sdv-benchmark-benchmark-info128-b2-two",
+            service_unit: "com-sdv-google-benchmark-benchmark-info128-b2-two",
         };
-        /// List of all publication variants of 'sdv.benchmark.BenchmarkInfo128B2' available to the service bundle
+        /// List of all publication variants of 'com.sdv.google.benchmark.BenchmarkInfo128B2' available to the service bundle
         pub const ALL_VARIANTS: &'static [&'static Self] = &[Self::ONE, Self::TWO];
     }
 }
@@ -113,23 +113,23 @@ pub mod subscriber {
     }
 
     impl Variant<benchmark_messages_big_catalog::pubsub::BenchmarkInfo128B2> {
-        /// Enables access to subscription variant 'ONE' of 'sdv.benchmark.BenchmarkInfo128B2'
+        /// Enables access to subscription variant 'ONE' of 'com.sdv.google.benchmark.BenchmarkInfo128B2'
         pub const ONE: &Self = &Self {
             _proto: std::marker::PhantomData,
             id: benchmark_messages_big_catalog::pubsub::BenchmarkTopic::ONE as i32,
-            service_bundle_package: "sdv.benchmark",
+            service_bundle_package: "com.sdv.google.benchmark",
             service_bundle_name: "Mixed0",
-            service_unit: "sdv-benchmark-benchmark-info128-b2-one",
+            service_unit: "com-sdv-google-benchmark-benchmark-info128-b2-one",
         };
-        /// Enables access to subscription variant 'TWO' of 'sdv.benchmark.BenchmarkInfo128B2'
+        /// Enables access to subscription variant 'TWO' of 'com.sdv.google.benchmark.BenchmarkInfo128B2'
         pub const TWO: &Self = &Self {
             _proto: std::marker::PhantomData,
             id: benchmark_messages_big_catalog::pubsub::BenchmarkTopic::TWO as i32,
-            service_bundle_package: "sdv.benchmark",
+            service_bundle_package: "com.sdv.google.benchmark",
             service_bundle_name: "Mixed0",
-            service_unit: "sdv-benchmark-benchmark-info128-b2-two",
+            service_unit: "com-sdv-google-benchmark-benchmark-info128-b2-two",
         };
-        /// List of all subscription variants of 'sdv.benchmark.BenchmarkInfo128B2' available to the service bundle
+        /// List of all subscription variants of 'com.sdv.google.benchmark.BenchmarkInfo128B2' available to the service bundle
         pub const ALL_VARIANTS: &'static [&'static Self] = &[Self::ONE, Self::TWO];
     }
 }
@@ -146,7 +146,7 @@ impl Mixed0 {
     /// Creates a new instance of the service bundle
     pub async fn new(
         comms: std::sync::Arc<dyn sdv::mw::Communicate>,
-        servers: (std::sync::Arc<dyn sdv_benchmark_benchmark_service1_rpc::Interface>,),
+        servers: (std::sync::Arc<dyn com_sdv_google_benchmark_benchmark_service1_rpc::Interface>,),
     ) -> sdv::status::SdvResult<Self> {
         let mut service = Self {
             comms: comms.clone(),
@@ -155,9 +155,12 @@ impl Mixed0 {
         };
         service.fill_publication_variants(publisher::Variant::<benchmark_messages_big_catalog::pubsub::BenchmarkInfo128B2>::ALL_VARIANTS).await?;
         service
-            .add_server::<dyn sdv_benchmark_benchmark_service1_rpc::Interface>(
-                sdv_benchmark_benchmark_service1_rpc::internal::DEFAULT_UNIT_NAME.to_string(),
-                sdv_benchmark_benchmark_service1_rpc::internal::get_method_map(servers.0.clone()),
+            .add_server::<dyn com_sdv_google_benchmark_benchmark_service1_rpc::Interface>(
+                com_sdv_google_benchmark_benchmark_service1_rpc::internal::DEFAULT_UNIT_NAME
+                    .to_string(),
+                com_sdv_google_benchmark_benchmark_service1_rpc::internal::get_method_map(
+                    servers.0.clone(),
+                ),
             )
             .await?;
         Ok(service)

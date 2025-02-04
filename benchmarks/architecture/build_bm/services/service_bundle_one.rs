@@ -5,7 +5,7 @@
 use benchmark_messages_big_catalog::pubsub::BenchmarkInfo128B1;
 use log::debug;
 use sdv::mw::SdvComms;
-use sdv_mw_rs_sdv_benchmark_publisher1::Publisher1;
+use sdv_mw_rs_com_sdv_google_benchmark_publisher1::Publisher1;
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 
@@ -79,7 +79,7 @@ impl ServiceBundle for Publisher1ServiceBundle {
 async fn sdv_main(mut service_bundle: Publisher1) -> sdv::status::SdvResult<()> {
     // Take ownership of two publications from service bundle and put them in an array.
     let tp_publishers: Vec<sdv::mw::Publisher<BenchmarkInfo128B1>> =
-        sdv_mw_rs_sdv_benchmark_publisher1::publisher::Variant::<BenchmarkInfo128B1>::ALL_VARIANTS
+        sdv_mw_rs_com_sdv_google_benchmark_publisher1::publisher::Variant::<BenchmarkInfo128B1>::ALL_VARIANTS
             .iter()
             .map(|v| service_bundle.take_publisher(*v).expect("Must not be taken"))
             .collect();

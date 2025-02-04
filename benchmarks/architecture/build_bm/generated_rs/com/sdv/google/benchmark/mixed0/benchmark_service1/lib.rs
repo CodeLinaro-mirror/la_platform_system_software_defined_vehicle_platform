@@ -7,8 +7,8 @@
 pub mod internal {
     //! Those are internal symbols utilized by the middleware. Please refrain from using them.
 
-    /// Default unit name for of a service unit implementing BenchmarkService0 interface
-    pub const DEFAULT_UNIT_NAME: &str = "sdv-benchmark-benchmark-service0";
+    /// Default unit name for of a service unit implementing BenchmarkService1 interface
+    pub const DEFAULT_UNIT_NAME: &str = "com-sdv-google-benchmark-benchmark-service1";
 
     /// Creates a method map for an object which implements the RPC interface trait
     pub fn get_method_map(
@@ -31,7 +31,7 @@ pub mod internal {
 
 #[allow(non_snake_case, missing_docs)]
 #[async_trait::async_trait]
-/// BenchmarkService0 RPC server interface trait
+/// BenchmarkService1 RPC server interface trait
 pub trait Interface: Send + Sync {
     async fn GetBenchmarkData(
         &self,
@@ -42,7 +42,7 @@ pub trait Interface: Send + Sync {
     }
 }
 
-/// Client for BenchmarkService0 RPC interface
+/// Client for BenchmarkService1 RPC interface
 pub struct Client(Box<dyn sdv::mw::ClientTransport>);
 
 #[allow(non_snake_case, missing_docs)]
