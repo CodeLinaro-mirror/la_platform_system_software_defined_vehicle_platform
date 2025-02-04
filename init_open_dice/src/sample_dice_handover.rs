@@ -10,7 +10,6 @@
 
 use anyhow::{anyhow, Context, Result};
 use ciborium::{de, ser, value::Value};
-use core::ffi::CStr;
 use coset::{
     iana, Algorithm, AsCborValue, CborSerializable, CoseKey, KeyOperation, KeyType, Label,
 };
@@ -214,7 +213,7 @@ pub fn construct_sample_dice_chain_and_cdis(uds: &[u8; CDI_SIZE]) -> Result<Owne
 
     // Gets the ABL certificate to as the root certificate of DICE chain.
     let config_values = DiceConfigValues {
-        component_name: Some(CStr::from_bytes_with_nul(b"ABL\0").unwrap()),
+        component_name: Some(c"ABL"),
         component_version: Some(1),
         resettable: true,
         security_version: Some(1), // Required field in the SDV DICE chain
@@ -239,7 +238,7 @@ pub fn construct_sample_dice_chain_and_cdis(uds: &[u8; CDI_SIZE]) -> Result<Owne
 
     // Appends AVB certificate to DICE chain.
     let config_values = DiceConfigValues {
-        component_name: Some(CStr::from_bytes_with_nul(b"AVB\0").unwrap()),
+        component_name: Some(c"AVB"),
         component_version: Some(1),
         resettable: true,
         security_version: Some(1), // Required field in the SDV DICE chain
@@ -261,7 +260,7 @@ pub fn construct_sample_dice_chain_and_cdis(uds: &[u8; CDI_SIZE]) -> Result<Owne
 
     // Appends Android certificate to DICE chain.
     let config_values = DiceConfigValues {
-        component_name: Some(CStr::from_bytes_with_nul(b"Android\0").unwrap()),
+        component_name: Some(c"Android"),
         // The OS version from AVB. Same as android.os.Build.VERSION.release
         component_version: Some(15),
         resettable: true,
