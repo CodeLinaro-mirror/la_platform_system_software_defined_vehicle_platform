@@ -191,7 +191,7 @@ fn topdown_to_bottomup(pixels: &[u8], row_size_bytes: usize) -> Vec<u8> {
 
 // Round `value` up to the next multiple of `multiple_of`.
 fn next_multiple_of(value: usize, multiple_of: usize) -> usize {
-    ((value + multiple_of - 1) / multiple_of) * multiple_of
+    value.div_ceil(multiple_of) * multiple_of
 }
 
 // Zero-pad every `row_size_bytes`-long chunk of `pixels` to ensure its length is a multiple of
