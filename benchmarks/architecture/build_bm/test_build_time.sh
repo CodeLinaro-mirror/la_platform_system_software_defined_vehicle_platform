@@ -15,6 +15,46 @@ set -e
 SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
 pushd "$SCRIPT_DIR"
 
+measurement() {
+    m clean &> /dev/null
+
+    # Measure the time required to complete an APEX build process
+    /usr/bin/time -v m com.sdv.benchmark > /dev/null
+
+    echo "BUILD EVERYTHING"
+    # build everything to be sure the image is updated
+    m -j &> /dev/null
+
+    echo "RESETTING CVD"
+    # reset cuttlefish instances
+    cvd reset -y &> /dev/null; cvd rm &> /dev/null ; cvd clear &> /dev/null
+
+    # create new cf instance
+    cvd create -base_instance_num=1 --extra_bootconfig_args="androidboot.sdv.instance_name=instance1 androidboot.virt.address=3" -report_anonymous_usage_stats=yes &> /dev/null
+
+    echo "WAIT FOR DEVICE"
+    # wait for cf to be active
+    adb wait-for-device
+
+    # get size of the apex
+    adb root
+    echo "apex size on device: $(adb shell du -sh /apex/com.sdv.benchmark | awk '{print $1}')"
+
+    # gather rlib size
+    echo "rlib details"
+    find "$OUT"/../../../soong/.intermediates/ -name libbenchmark_messages_big_catalog.rlib -type f -exec stat -c "%y %s %n" {} \;
+    find "$OUT" -name libbenchmark_messages_big_catalog.rlib -type f -exec stat -c "%y %s %n" {} \;
+
+    echo "ffi_library details"
+    find "$OUT"/../../../soong/.intermediates/ -name libsdv_benchmark_zero.so -type f -exec stat -c "%y %s %n" {} \;
+    find "$OUT" -name libsdv_benchmark_zero.so -type f -exec stat -c "%y %s %n" {} \;
+
+    # gather dylib size
+    echo "dylib details"
+    find "$OUT"/../../../soong/.intermediates/ -name libbenchmark_messages_big_catalog.dylib.so -type f -exec stat -c "%y %s %n" {} \;
+    find "$OUT" -name libbenchmark_messages_big_catalog.dylib.so -type f -exec stat -c "%y %s %n" {} \;
+}
+
 execute_test() {
     # $1 is the number of service_bundle we want to create
     # this script assumes we create the same number of pubsub service_bundle and rpc service_bundle
@@ -27,57 +67,54 @@ execute_test() {
 
     echo "execute test --pub $pub_num --rpc $rpc_num --mixed $mixed_num $* ... start $(date)"
 
+    rm -rf catalog/
     python3 gen_multiple_sb.py --pub "$pub_num" --rpc "$rpc_num" --mixed "$mixed_num" "$@"
 
-    # build target to get the time
-    m com.sdv.benchmark | grep -o "#### build completed successfully (.*) ####"
-
-    # build everything to be sure the image is updated
-    m &> /dev/null
-
-    # reset cuttlefish instances
-    cvd reset -y &> /dev/null; cvd rm &> /dev/null ; cvd clear &> /dev/null
-
-    # create new cf instance
-    cvd create -base_instance_num=1 --extra_bootconfig_args="androidboot.sdv.instance_name=instance1 androidboot.virt.address=3" -report_anonymous_usage_stats=yes &> /dev/null
-
-    # wait for cf to be active
-    adb wait-for-device
-
-    # get size of the apex
-    adb root
-    echo "apex size on device: $(adb shell du -sh /apex/com.sdv.benchmark | awk '{print $1}')"
-
-    # gather rlib size
-    echo "rlib details"
-    find $OUT/../../../soong/.intermediates/ -name libbenchmark_messages_big_catalog.rlib -type f -exec stat -c "%y %s %n" {} \;
-    find $OUT -name libbenchmark_messages_big_catalog.rlib -type f -exec stat -c "%y %s %n" {} \;
-
-    echo "ffi_library details"
-    find $OUT/../../../soong/.intermediates/ -name libsdv_benchmark_zero.so -type f -exec stat -c "%y %s %n" {} \;
-    find $OUT -name libsdv_benchmark_zero.so -type f -exec stat -c "%y %s %n" {} \;
-
-    # gather dylib size
-    echo "dylib details"
-    find $OUT/../../../soong/.intermediates/ -name libbenchmark_messages_big_catalog.dylib.so -type f -exec stat -c "%y %s %n" {} \;
-    find $OUT -name libbenchmark_messages_big_catalog.dylib.so -type f -exec stat -c "%y %s %n" {} \;
+    measurement
 
     # print test results
-    echo "execute test --pub $pub_num --rpc $rpc_num --mixed $mixed_num $2 $3 $4 ... stop $(date)"
+    echo "execute test --pub $pub_num --rpc $rpc_num --mixed $mixed_num $* ... stop $(date)"
 
-    rm -rf catalog/
 }
 
-CATALOG_SIZES=(10 100 1000)
+execute_test_split() {
+    # $1 is the number of service_bundle we want to create
+    # this script assumes we create the same number of pubsub service_bundle and rpc service_bundle
+    # and mixed service_bundle (which has both one server, on client, one publisher and one subscriber)
+    # all other parameter are forwarded to the gen_multiple_sb.py script
+    local pub_num="$1"
+    local rpc_num="$1"
+    local mixed_num="$1"
+    shift
+
+    echo "execute test split --pub $pub_num --rpc $rpc_num --mixed $mixed_num $* ... start $(date)"
+
+    rm -rf catalog/
+    python3 gen_multiple_sb.py --pub "$pub_num" --rpc "$rpc_num" --mixed "$mixed_num" "$@"
+
+    python3 splitting.py --pub "$pub_num" --rpc "$rpc_num" --mixed "$mixed_num"
+
+    measurement
+
+    # print test results
+    echo "execute test split --pub $pub_num --rpc $rpc_num --mixed $mixed_num $* ... stop $(date)"
+}
+
+CATALOG_SIZES=(1000 1500 2000)
 
 # one global proto file
-for CATALOG_SIZE in ${CATALOG_SIZES[@]}; do
+for CATALOG_SIZE in "${CATALOG_SIZES[@]}"; do
     execute_test "$CATALOG_SIZE"
     execute_test "$CATALOG_SIZE" --prefer-rlib
 
     # one single proto file per message
     execute_test "$CATALOG_SIZE" --split-proto
     execute_test "$CATALOG_SIZE" --split-proto --prefer-rlib
+
+    # execute tests with multiple protobuf_target
+    execute_test_split "$CATALOG_SIZE" --split-proto
+    execute_test_split "$CATALOG_SIZE" --split-proto --prefer-rlib
+
 
     # one single proto file per message and one single vsidl file per service bundle
     execute_test "$CATALOG_SIZE" --split-proto --split-vsidl
