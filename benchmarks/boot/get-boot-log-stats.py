@@ -20,7 +20,7 @@ class Stage:
     self.tag = tag
     # Regex to match against logcat message.
     self.regex = regex
-    # Earliest time at which a logcat log was found matching the tag and regex.
+    # Latest time at which a logcat log was found matching the tag and regex.
     self.complete_time = None
 
 
@@ -73,10 +73,85 @@ def get_timings_from_logcat(
           regex=r'initial_boot_checkpoint has started successfully',
       ),
       Stage(
-          name='diagnostics-started',
+          name='diagnostics-accepting-connection',
           tag='sdv_diagnostics_agent',
           regex=r'sdv_diagnostics_agent accepts external connections',
       ),
+      Stage(
+          name='update-verifier-finished',
+          tag='update_verifier',
+          regex=r'Leaving update_verifier',
+      ),
+      Stage(
+          name='apexd-snapshotde-finished',
+          tag='apexd-snapshotde',
+          regex=r'Marking APEXd as ready',
+      ),
+      Stage(
+          name='updates-recover-partition-started',
+          tag='',
+          regex=r'recover_partition has started successfully"',
+      ),
+      Stage(
+          name='vpm-agent-started',
+          tag='sdv_vpm_agent',
+          regex=r'sdv_vpm_agent has started successfully',
+      ),
+      Stage(
+          name='diagnostics-started',
+          tag='sdv_diagnostics_agent',
+          regex=r'sdv_diagnostics_agent has started successfully',
+      ),
+      Stage(
+          name='service-bundle-registry-started',
+          regex=r'sdv_service_bundles_registry_agent has started successfully',
+      ),
+      Stage(
+          name='lifecycle-agent-started',
+          tag='lifecycle_manager',
+          regex=r'sdv_lifecycle_agent has started successfully',
+      ),
+      Stage(
+          name='orchestrator-started',
+          tag='sdv_orchestration_agent',
+          regex=r'sdv_orchestration_agent.*has started successfully',
+      ),
+      Stage(
+          name='update-manager-started',
+          tag='sdv_update_manager_ag..',
+          regex=r'sdv_update_manager_agent has started successfully',
+      ),
+      Stage(
+          name='vsidl-provider-agent-started',
+          tag='sdv_vsidl_provider_ag..',
+          regex=r'sdv_vsidl_provider_agent has started successfully',
+      ),
+      Stage(
+          name='sd-agent-started',
+          tag='SdvServiceManagerServer',
+          regex=r'SD Agent has started successfully',
+      ),
+      Stage(
+          name='telemetry-service-started',
+          tag='SdvTelemetryService',
+          regex=r'sdv_telemetry_service_agent has started successfully',
+      ),
+      Stage(
+          name='health-monitoring-started',
+          tag='sdv_hm',
+          regex=r'sdv_health_monitor has started successfully',
+      ),
+      Stage(
+          name='someip-broker-agent-started',
+          tag='someip_broker_agent',
+          regex=r'SOME/IP Broker has started successfully',
+      ),
+      Stage(
+          name='all-bundles-started',
+          tag='sdv_orchestration_agent',
+          regex=r'Finished processing mode update Power with value "POWER_OFF_EXIT',
+      ),
+
   }
 
   with open(logcat_file, 'rb') as f:
@@ -104,8 +179,6 @@ def get_timings_from_logcat(
       header, message = line.strip().split(':', maxsplit=1)
       time_s, *args, tag = header.strip().split()
       for stage in logcat_stages:
-        if stage.complete_time:
-          continue
         if stage.tag and stage.tag != tag:
           continue
         if not re.search(stage.regex, message):
