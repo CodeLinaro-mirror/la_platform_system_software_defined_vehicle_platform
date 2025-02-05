@@ -91,7 +91,7 @@ fn ed25519_public_key_to_cose_key(public_key: &[u8]) -> CoseKey {
     }
 }
 
-/// Derives the public key of a given Unique Device Secred (UDS)
+/// Derives the public key of a given Unique Device Secret (UDS)
 /// It assumes ED25519.
 pub fn uds_public_key_from_uds(uds: &[u8; CDI_SIZE]) -> Result<CoseKey> {
     let private_key_seed = derive_cdi_private_key_seed(uds)
@@ -101,19 +101,147 @@ pub fn uds_public_key_from_uds(uds: &[u8; CDI_SIZE]) -> Result<CoseKey> {
     Ok(ed25519_public_key_to_cose_key(&public_key))
 }
 
-// SDV Specific values in the Configuration descriptor and the Component Instance Name from the
-// Android profile for DICE which is not yet covered by diced_open_dice::DiceConfigValues.
 // TODO: b/368535554 - fix this and cover the component_instance_name in
 //       diced_open_dice::DiceConfigValues.
-struct SdvConfigValues {
-    component_instance_name: String,
-    verified_boot_state: String,
-    build_fingerprint: String,
-    system_ext_security_patch: u64,
-    product_security_patch: u64,
-    vendor_security_patch: u64,
-    boot_security_patch: u64,
-    sdv_boot_mode: String,
+/// SDV Specific values in the Configuration descriptor and the Component Instance Name from the
+/// Android profile for DICE which is not yet covered by diced_open_dice::DiceConfigValues.
+pub struct SdvConfigValues {
+    /// Component Instance Name
+    pub component_instance_name: String,
+    /// Verified Boot State
+    pub verified_boot_state: String,
+    /// Build Fingerprint
+    pub build_fingerprint: String,
+    /// system_ext Security Patch
+    pub system_ext_security_patch: u64,
+    /// product Security Patch
+    pub product_security_patch: u64,
+    /// vendor Security Patch
+    pub vendor_security_patch: u64,
+    /// boot Security Patch
+    pub boot_security_patch: u64,
+    /// SDV Boot Mode
+    pub sdv_boot_mode: String,
+}
+
+impl SdvConfigValues {
+    /// Creates an SdvConfigValues with sample values.
+    pub fn new_with_sample_values() -> Self {
+        Self {
+            component_instance_name: "SDV instance 1".to_string(),
+            verified_boot_state: "green".to_string(),
+            build_fingerprint: "a build fingerprint".to_string(),
+            // An arbitrary security patch level of the system_ext partition in YYYYMMDD format.
+            system_ext_security_patch: 20241105,
+            // An arbitrary security patch level of the product partition in YYYYMMDD format.
+            product_security_patch: 20241105,
+            // An arbitrary security patch level of the vendor partition in YYYYMMDD format.
+            vendor_security_patch: 20241105,
+            // An arbitrary security patch level of the boot partition in YYYYMMDD format.
+            boot_security_patch: 20241105,
+            sdv_boot_mode: "locked".to_string(),
+        }
+    }
+}
+
+/// Builder for DiceArtifacts
+pub struct DiceArtifactsBuilder {
+    /// The Unique Device Secret (UDS).
+    pub uds: [u8; CDI_SIZE],
+    /// Configuration values to be used in the Android SDV CDI.
+    pub sdv_config_values: SdvConfigValues,
+}
+
+impl DiceArtifactsBuilder {
+    /// Creates a new DiceArtifactsBuilder containing sample values.
+    pub fn new_with_sample_values() -> Self {
+        Self {
+            uds: create_random_uds(),
+            sdv_config_values: SdvConfigValues::new_with_sample_values(),
+        }
+    }
+    /// Constructs DICE artifacts from the sample input.
+    ///
+    /// The DICE chain is of the following structure:
+    /// public key derived from UDS -> ABL certificate -> AVB certificate -> Android certificate
+    pub fn build(self) -> Result<OwnedDiceArtifacts> {
+        // Gets the root public key in DICE chain (BCC).
+        let public_key_value = uds_public_key_from_uds(&self.uds)?
+            .to_cbor_value()
+            .context("Failed to serialize CoseKey")?;
+
+        // Gets the ABL certificate to as the root certificate of DICE chain.
+        let config_values = DiceConfigValues {
+            component_name: Some(c"ABL"),
+            component_version: Some(1),
+            resettable: true,
+            security_version: Some(2), // Required field in the SDV DICE chain
+            ..Default::default()
+        };
+        let config_descriptor = retry_bcc_format_config_descriptor(&config_values)?;
+        let input_values = InputValues::new(
+            CODE_HASH_ABL,
+            Config::Descriptor(config_descriptor.as_slice()),
+            AUTHORITY_HASH_ABL,
+            DiceMode::kDiceModeNormal,
+            HIDDEN_ABL,
+        );
+        let (cdi_values, cert) = retry_dice_main_flow(&self.uds, &self.uds, &input_values)
+            .context("DiceArtifactsBuilder: Failed to run first main flow")?;
+        let bcc_value = Value::Array(vec![
+            public_key_value,
+            de::from_reader(&cert[..]).context("Deserialize root DICE certificate failed")?,
+        ]);
+        let mut bcc: Vec<u8> = vec![];
+        ser::into_writer(&bcc_value, &mut bcc).context("Serialize BCC failed")?;
+
+        // Appends AVB certificate to DICE chain.
+        let config_values = DiceConfigValues {
+            component_name: Some(c"AVB"),
+            component_version: Some(1),
+            resettable: true,
+            security_version: Some(2), // Required field in the SDV DICE chain
+            ..Default::default()
+        };
+        let config_descriptor = retry_bcc_format_config_descriptor(&config_values)?;
+        let input_values = InputValues::new(
+            CODE_HASH_AVB,
+            Config::Descriptor(config_descriptor.as_slice()),
+            AUTHORITY_HASH_AVB,
+            DiceMode::kDiceModeNormal,
+            HIDDEN_AVB,
+        );
+        let dice_artifacts =
+            retry_bcc_main_flow(&cdi_values.cdi_attest, &cdi_values.cdi_seal, &bcc, &input_values)
+                .context("DiceArtifactsBuilder: Failed to run first bcc main flow")?;
+
+        // Appends Android certificate to DICE chain.
+        let config_values = DiceConfigValues {
+            component_name: Some(c"Android"),
+            // The OS version from AVB. Same as android.os.Build.VERSION.release
+            component_version: Some(15),
+            resettable: true,
+            // An arbitrary security patch level of the system partition in YYYYMMDD format.
+            security_version: Some(20241105),
+            rkp_vm_marker: true,
+        };
+        let config_descriptor =
+            generate_sdv_config_descriptor_cbor(config_values, self.sdv_config_values)?;
+        let input_values = InputValues::new(
+            [0u8; HASH_SIZE], // code_hash
+            Config::Descriptor(config_descriptor.as_slice()),
+            AUTHORITY_HASH_ANDROID,
+            DiceMode::kDiceModeNormal,
+            [0u8; HIDDEN_SIZE], // hidden
+        );
+        retry_bcc_main_flow(
+            dice_artifacts.cdi_attest(),
+            dice_artifacts.cdi_seal(),
+            dice_artifacts.bcc().ok_or_else(|| anyhow!("bcc is none"))?,
+            &input_values,
+        )
+        .context("DiceArtifactsBuilder: Failed to run second bcc main flow")
+    }
 }
 
 /// Generates Configuration Descriptor that includes the fields from the Android Profile for DICE
@@ -202,103 +330,6 @@ pub fn create_random_uds() -> [u8; CDI_SIZE] {
     rand::random::<[u8; CDI_SIZE]>()
 }
 
-/// Constructs a DICE chain from the sample input.
-///
-/// The DICE chain is of the following structure:
-/// public key derived from UDS -> ABL certificate -> AVB certificate -> Android certificate
-pub fn construct_sample_dice_chain_and_cdis(uds: &[u8; CDI_SIZE]) -> Result<OwnedDiceArtifacts> {
-    // Gets the root public key in DICE chain (BCC).
-    let public_key_value =
-        uds_public_key_from_uds(uds)?.to_cbor_value().context("Failed to serialize CoseKey")?;
-
-    // Gets the ABL certificate to as the root certificate of DICE chain.
-    let config_values = DiceConfigValues {
-        component_name: Some(c"ABL"),
-        component_version: Some(1),
-        resettable: true,
-        security_version: Some(2), // Required field in the SDV DICE chain
-        ..Default::default()
-    };
-    let config_descriptor = retry_bcc_format_config_descriptor(&config_values)?;
-    let input_values = InputValues::new(
-        CODE_HASH_ABL,
-        Config::Descriptor(config_descriptor.as_slice()),
-        AUTHORITY_HASH_ABL,
-        DiceMode::kDiceModeNormal,
-        HIDDEN_ABL,
-    );
-    let (cdi_values, cert) = retry_dice_main_flow(uds, uds, &input_values)
-        .context("In construct_sample_dice_chain_and_cdis: Failed to run first main flow")?;
-    let bcc_value = Value::Array(vec![
-        public_key_value,
-        de::from_reader(&cert[..]).context("Deserialize root DICE certificate failed")?,
-    ]);
-    let mut bcc: Vec<u8> = vec![];
-    ser::into_writer(&bcc_value, &mut bcc).context("Serialize BCC failed")?;
-
-    // Appends AVB certificate to DICE chain.
-    let config_values = DiceConfigValues {
-        component_name: Some(c"AVB"),
-        component_version: Some(1),
-        resettable: true,
-        security_version: Some(2), // Required field in the SDV DICE chain
-        ..Default::default()
-    };
-    let config_descriptor = retry_bcc_format_config_descriptor(&config_values)?;
-    let input_values = InputValues::new(
-        CODE_HASH_AVB,
-        Config::Descriptor(config_descriptor.as_slice()),
-        AUTHORITY_HASH_AVB,
-        DiceMode::kDiceModeNormal,
-        HIDDEN_AVB,
-    );
-    let dice_artifacts =
-        retry_bcc_main_flow(&cdi_values.cdi_attest, &cdi_values.cdi_seal, &bcc, &input_values)
-            .context(
-                "In construct_sample_dice_chain_and_cdis: Failed to run first bcc main flow",
-            )?;
-
-    // Appends Android certificate to DICE chain.
-    let config_values = DiceConfigValues {
-        component_name: Some(c"Android"),
-        // The OS version from AVB. Same as android.os.Build.VERSION.release
-        component_version: Some(15),
-        resettable: true,
-        // An arbitrary security patch level of the system partition in YYYYMMDD format.
-        security_version: Some(20241105),
-        rkp_vm_marker: true,
-    };
-    let sdv_config_values = SdvConfigValues {
-        component_instance_name: "SDV instance 1".to_string(),
-        verified_boot_state: "green".to_string(),
-        build_fingerprint: "a build fingerprint".to_string(),
-        // An arbitrary security patch level of the system_ext partition in YYYYMMDD format.
-        system_ext_security_patch: 20241105,
-        // An arbitrary security patch level of the product partition in YYYYMMDD format.
-        product_security_patch: 20241105,
-        // An arbitrary security patch level of the vendor partition in YYYYMMDD format.
-        vendor_security_patch: 20241105,
-        // An arbitrary security patch level of the boot partition in YYYYMMDD format.
-        boot_security_patch: 20241105,
-        sdv_boot_mode: "locked".to_string(),
-    };
-    let config_descriptor = generate_sdv_config_descriptor_cbor(config_values, sdv_config_values)?;
-    let input_values = InputValues::new(
-        [0u8; HASH_SIZE], // code_hash
-        Config::Descriptor(config_descriptor.as_slice()),
-        AUTHORITY_HASH_ANDROID,
-        DiceMode::kDiceModeNormal,
-        [0u8; HIDDEN_SIZE], // hidden
-    );
-    retry_bcc_main_flow(
-        dice_artifacts.cdi_attest(),
-        dice_artifacts.cdi_seal(),
-        dice_artifacts.bcc().ok_or_else(|| anyhow!("bcc is none"))?,
-        &input_values,
-    )
-    .context("In construct_sample_dice_chain_and_cdis: Failed to run second bcc main flow")
-}
-
 /// Converts the OwnedDiceArtifacts into the ciborium Value representation
 pub fn dice_artifacts_to_value(dice_artifacts: OwnedDiceArtifacts) -> Result<Value> {
     const CDI_ATTEST_KEY: i64 = 1;
@@ -333,8 +364,8 @@ mod tests {
     /// /data/local/tmp/sample_sdv_dice_handover.raw file.
     #[test]
     fn construct_and_save_sample_dice_handover() -> Result<()> {
-        // construct the DICE artifacts that comprise the DICE handover.
-        let dice_artifacts = construct_sample_dice_chain_and_cdis(&create_random_uds())
+        let dice_artifacts = DiceArtifactsBuilder::new_with_sample_values()
+            .build()
             .context("could not construct the DICE artifacts")?;
 
         // Verify the DICE artifacts
@@ -358,7 +389,8 @@ mod tests {
     /// Constructs a sample SDV DICE chain and verifies that it's a valid SDV DICE chain.
     #[test]
     fn constructed_sample_dice_chain_is_a_valid_sdv_dice_chain() -> Result<()> {
-        let dice_artifacts = construct_sample_dice_chain_and_cdis(&create_random_uds())
+        let dice_artifacts = DiceArtifactsBuilder::new_with_sample_values()
+            .build()
             .context("could not construct the DICE artifacts")?;
         verify_sdv_dice_chain_cbor(
             dice_artifacts.bcc().ok_or_else(|| anyhow!("DICE chain should be present"))?,
