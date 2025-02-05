@@ -17,8 +17,6 @@ use key_certifier::KeyCertifier;
 mod simple_logger;
 use simple_logger::LOGGER;
 
-mod hwtrust_session;
-
 /// Returns the path to the file in /product/etc/ which is specified in the command line argument
 /// to store the SDV DICE handover.
 /// The file must be located in /product/etc/, thus, in the command line argument, only the
