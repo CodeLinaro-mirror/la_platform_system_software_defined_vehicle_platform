@@ -340,6 +340,7 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^google\.sdv\.authz-aidl.*$",
       r"^google\.sdv\.ca-aidl.*$",
       r"^google\.sdv\.identity-aidl.*$",
+      r"^google\.sdv\.mesh-status-aidl.*$",
       r"^google\.sdv\.mesh\.provisioning-aidl.*$",
       r"^google\.sdv\.sd_common-aidl.*$",
       r"^google\.sdv\.sd-aidl.*$",
