@@ -168,6 +168,8 @@ DRY_RUN=
 WARMUP_RUNS=
 # Stop when the log line is reached. Default, message that signals successful boot.
 RUN_COMPLETE_LOG='Finished processing mode update Power with value "POWER_OFF_EXIT"'
+# Capture simpleperf profile of each boot.
+USE_SIMPLEPERF=
 
 while [[ "$#" -gt 0 ]]; do
   ARG="$1"
@@ -183,14 +185,16 @@ while [[ "$#" -gt 0 ]]; do
     "-t"|"--boot-timeout-s") BOOT_TIMEOUT_S="$1"; shift ;;
     "-w"|"--warmup-runs") WARMUP_RUNS="$1"; shift ;;
     "-l"|"--last-log") RUN_COMPLETE_LOG="$1"; shift ;;
+    "-s"|"--simpleperf") USE_SIMPLEPERF=1 ;;
     "--dry-run") DRY_RUN=1 ;;
     "-h"|"--help")
       cat <<EOF >&2
 $0 - repeatedly run a VM on a remote QNX system and capture logcat output from its boot.
 
 SYNTAX
-    $0 -i BOARD_IP [ -c FLASH_CONF ] [ --dry-run ] [ -f ] [ -n REPEATS ] [ -o OUTPUT_DIR ] \
-        [ -p PROXY_HOST ] [ -q QNX_DOCKER_DIR ] [ -t TIMEOUT_S ]
+    $0 -i BOARD_IP [ -c FLASH_CONF ] [ --dry-run ] [ -f ] [ -l LOG_REGEX ] \\
+        [ -n REPEATS ] [ -o OUTPUT_DIR ] [ -p PROXY_HOST ] [ -q QNX_DOCKER_DIR ] \\
+        [ -s ] [ -t TIMEOUT_S ]
 
 OPTIONS
     -c, --flash-conf
@@ -210,6 +214,9 @@ OPTIONS
         IP address of the QNX system to run the VM on. Must be reachable from
         the proxy host.
 
+    -l, --last-log
+        End the test when this log is reached.
+
     -n, --num-repeats
         Number of VM reboots to capture
 
@@ -225,6 +232,9 @@ OPTIONS
         Local directory that contains the qnx-docker repository. If not set, the
         script will attempt to clone it to a temporary directory.
 
+    -s, --simpleperf
+        Capture simpleperf boot profile for each VM boot.
+
     -t, --boot-timeout-s
         Maximum number of seconds to wait for a VM to boot before considering
         the boot (and entire benchmark) failed.
@@ -233,9 +243,6 @@ OPTIONS
         Number of initial reboots to do before starting to collect data.
         When not set explicitly, defaults to 1 if --flash option is set or 0
         otherwise.
-
-    -l, --last-log
-        End the test when this log is reached.
 
 EOF
       exit 1
@@ -251,12 +258,13 @@ logi "  --board-ip = $BOARD_IP"
 logi "  --boot-timeout-s = $BOOT_TIMEOUT_S"
 logi "  --flash = $FLASH"
 logi "  --flash-conf = ${FLASH_CONF:-<autodetect>}"
+logi "  --last-log = $RUN_COMPLETE_LOG"
 logi "  --num-repeats = $NUM_REPEATS"
 logi "  --output-dir = $LOGCAT_OUTPUT_DIR"
 logi "  --proxy-host = $PROXY_HOST"
 logi "  --qnx-docker-dir = $LOCAL_QNX_DOCKER_DIR"
+logi "  --simpleperf = $USE_SIMPLEPERF"
 logi "  --warmup-runs = $WARMUP_RUNS"
-logi "  --last-log = $RUN_COMPLETE_LOG"
 
 # Verify required parameters
 [[ "$BOARD_IP" ]] || die "-i/--board-ip argument is required"
@@ -366,6 +374,18 @@ else
   while ! qnx-ssh true; do sleep 1; done
 fi
 
+if [[ "$USE_SIMPLEPERF" ]]; then
+  if qnx-ssh "grep 'androidboot.simpleperf.boot_record=1' '$QNX_QVM_CONF_FILE' -q"; then
+    logd "simpleperf already enabled in QVM config"
+  else
+    logd "simpleperf not enabled in QVM config"
+    logi "Adding androidboot.simpleperf.boot_record=1 to kernel command line"
+    logi "Note: the script will try to clean this up when exiting."
+    qnx-ssh "sed -i -e '/^cmdline/a androidboot.simpleperf.boot_record=1 \\\\' '$QNX_QVM_CONF_FILE'"
+    atexit "qnx-ssh sed -i -e '/androidboot.simpleperf.boot_record=1/d' '$QNX_QVM_CONF_FILE'"
+  fi
+fi
+
 # Checks if any VM is running on the QNX host.
 is-qvm-running() {
   qnx-ssh "pidin -f aA | grep qvm | grep -v grep"
@@ -419,9 +439,11 @@ benchmark-once() {
 
   if [[ "$WARMUP" ]]; then
     OUTPUT_FILE=/dev/null
+    SIMPLEPERF_OUTPUT_FILE=
   else
     mkdir -p "$LOGCAT_OUTPUT_DIR"
     OUTPUT_FILE="$LOGCAT_OUTPUT_DIR/logcat.$I.out"
+    SIMPLEPERF_OUTPUT_FILE="$LOGCAT_OUTPUT_DIR/boot_perf.$I.data"
   fi
 
   # adb disconnect prints an error when we ask it to disconnect from something
@@ -436,6 +458,7 @@ benchmark-once() {
     verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" root
   }
   verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" wait-for-device
+  verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" shell "setenforce 0"
   logi "Please wait, capturing logcat to $OUTPUT_FILE"
   logi "Last iteration took $LAST_ITERATION_TIME_S s; $AVG_ITERATION_TIME_S s on average, ETA $ETA"
   # Collect up to 60s worth of logs. Use monotonic timestamps to get time since
@@ -446,6 +469,21 @@ benchmark-once() {
     logd "run complete log found"
   else
     logw "boot didn't complete in $BOOT_TIMEOUT_S seconds, continuing anyway"
+  fi
+
+  if [[ "$USE_SIMPLEPERF" && "$SIMPLEPERF_OUTPUT_FILE" ]]; then
+    logi "Waiting for simpleperf exit..."
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" shell "while ps -A | grep simpleperf; do sleep 1; done"
+    # OK so this makes no sense at all.
+    #
+    # For some obscure reason, the file isn't fully saved to the filesystem when
+    # simpleperf exits. There is a short interval in which the file exists, but
+    # its header is completely zeroed out. simpleperf tooling can't process such
+    # files. The worst thing is that `sync` doesn't help, even though it should
+    # flush caches.
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" shell "while ! xxd /tmp/boot_perf.data | head -n 1 | grep PERFILE2; do sleep 1; done"
+    logi "Downloading simpleperf profile to $SIMPLEPERF_OUTPUT_FILE"
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" pull "/tmp/boot_perf.data" "$SIMPLEPERF_OUTPUT_FILE"
   fi
 }
 
@@ -484,6 +522,6 @@ done
 logi "Collecting data done! Logcat output saved to $LOGCAT_OUTPUT_DIR"
 logi "$ELAPSED_TIME_S s total, $AVG_ITERATION_TIME_S s/iteration"
 logi "Calculating stats, this may take a minute"
-"${SCRIPT_DIR}/get-boot-log-stats.py" "$LOGCAT_OUTPUT_DIR/"*
+"${SCRIPT_DIR}/get-boot-log-stats.py" "$LOGCAT_OUTPUT_DIR/"logcat.*.out
 
 logi "🎉 All done!"
