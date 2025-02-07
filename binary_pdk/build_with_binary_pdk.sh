@@ -60,6 +60,9 @@ AUTOMOTIVE_SAMPLE_TARGETS=(
   "vpm_power_state_client"
   "vpm_vehicle_state_client"
   "vepsm"
+
+  # CoreServices Some/IP samples
+  "middleware_someip_sample"
 )
 
 # Log an error message to stderr.
@@ -162,7 +165,7 @@ apply_samples() {
   # remove the prebuilt automotive samples
   local automotive_samples_path
   automotive_samples_path=$(realpath "$ANDROID_BUILD_TOP/system/software_defined_vehicle/automotive_services/samples")
-  rm -rf "$automotive_samples_path"
+  rm -rf --verbose "$automotive_samples_path"
 
   unzip "${TEMP_LOCATION}/sdv-binary-pdk/automotive_services_samples.zip" -d "$ANDROID_BUILD_TOP"
 }
