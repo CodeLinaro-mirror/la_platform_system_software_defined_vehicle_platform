@@ -3,10 +3,23 @@
 //! Helper functions for the verifying SDV DICE chain
 
 use anyhow::{anyhow, bail, Context, Result};
+use ciborium::{de::from_reader, value::Value};
 use hwtrust::dice;
+use std::io::Read;
 
 mod hwtrust_session;
 use hwtrust_session::hwtrust_session;
+
+// TODO: b/385343554 - Move this to a common place so to remove duplication with
+// sample_dice_handover and also have it available to shared code that will be used in
+// sdv_sd_agent's CredentialsChecker
+const VERIFIED_BOOT_STATE: i64 = -71000;
+const BUILD_FINGERPRINT: i64 = -71001;
+const SYSTEM_EXT_SECURITY_PATCH: i64 = -71002;
+const PRODUCT_SECURITY_PATCH: i64 = -71003;
+const VENDOR_SECURITY_PATCH: i64 = -71004;
+const BOOT_SECURITY_PATCH: i64 = -71005;
+const SDV_BOOT_MODE: i64 = -71006;
 
 /// Parses and verifies a CBOR encoded DICE chain according to the Android Profile for DICE
 pub fn verify_sdv_dice_chain_cbor(dice_cert_chain: &[u8]) -> Result<()> {
@@ -106,8 +119,9 @@ fn validate_android_cdi_security_version(config_desc: &dice::ConfigDesc) -> Resu
 /// Returns whether Verified Boot State in the Android CDI is valid
 fn validate_android_cdi_verified_boot_state(config_desc: &dice::ConfigDesc) -> Result<()> {
     let verified_boot_state =
-        get_text_extension_value(config_desc, "-71000").context("Verified Boot State")?;
-    if !["green", "yellow", "orange"].contains(&verified_boot_state) {
+        get_text_extension_value(config_desc.extensions(), VERIFIED_BOOT_STATE)
+            .context("Verified Boot State")?;
+    if !["green", "yellow", "orange"].contains(&verified_boot_state.as_str()) {
         bail!("Invalid Verified Boot State value: {verified_boot_state}")
     }
     Ok(())
@@ -116,46 +130,60 @@ fn validate_android_cdi_verified_boot_state(config_desc: &dice::ConfigDesc) -> R
 /// Returns whether Build Fingerprint in the Android CDI is valid
 fn validate_android_cdi_build_fingerprint(config_desc: &dice::ConfigDesc) -> Result<()> {
     // TODO: b/368535554 - Do stricter validation on the build fingerprint
-    let _build_fingerprint =
-        get_text_extension_value(config_desc, "-71001").context("Build Fingerprint")?;
+    let _build_fingerprint = get_text_extension_value(config_desc.extensions(), BUILD_FINGERPRINT)
+        .context("Build Fingerprint")?;
     Ok(())
 }
 
 /// Returns whether the system_ext Security Patch Level in the Android CDI is valid
 fn validate_android_cdi_system_ext_security_patch(config_desc: &dice::ConfigDesc) -> Result<()> {
-    validate_security_patch_level_format(get_integer_extension_value(config_desc, "-71002")?)
-        .context("Android CDI: system_ext Security Patch Level")
+    validate_security_patch_level_format(get_integer_extension_value(
+        config_desc.extensions(),
+        SYSTEM_EXT_SECURITY_PATCH,
+    )?)
+    .context("Android CDI: system_ext Security Patch Level")
 }
 
 /// Returns whether the product Security Patch Level in the Android CDI is valid
 fn validate_android_cdi_product_security_patch(config_desc: &dice::ConfigDesc) -> Result<()> {
-    validate_security_patch_level_format(get_integer_extension_value(config_desc, "-71003")?)
-        .context("Android CDI: product Security Patch Level")
+    validate_security_patch_level_format(get_integer_extension_value(
+        config_desc.extensions(),
+        PRODUCT_SECURITY_PATCH,
+    )?)
+    .context("Android CDI: product Security Patch Level")
 }
 
 /// Returns whether the vendor Security Patch Level in the Android CDI is valid
 fn validate_android_cdi_vendor_security_patch(config_desc: &dice::ConfigDesc) -> Result<()> {
-    validate_security_patch_level_format(get_integer_extension_value(config_desc, "-71004")?)
-        .context("Android CDI: vendor Security Patch Level")
+    validate_security_patch_level_format(get_integer_extension_value(
+        config_desc.extensions(),
+        VENDOR_SECURITY_PATCH,
+    )?)
+    .context("Android CDI: vendor Security Patch Level")
 }
 
 /// Returns whether the boot Security Patch Level in the Android CDI is valid
 fn validate_android_cdi_boot_security_patch(config_desc: &dice::ConfigDesc) -> Result<()> {
-    validate_security_patch_level_format(get_integer_extension_value(config_desc, "-71005")?)
-        .context("Android CDI: boot Security Patch Level")
+    validate_security_patch_level_format(get_integer_extension_value(
+        config_desc.extensions(),
+        BOOT_SECURITY_PATCH,
+    )?)
+    .context("Android CDI: boot Security Patch Level")
 }
 
 /// Returns whether SDV Boot Mode in the Android CDI is valid
 fn validate_android_cdi_sdv_boot_mode(config_desc: &dice::ConfigDesc) -> Result<()> {
-    let sdv_boot_mode = get_text_extension_value(config_desc, "-71006").context("SDV Boot Mode")?;
-    if !["locked", "unlocked"].contains(&sdv_boot_mode) {
+    let sdv_boot_mode = get_text_extension_value(config_desc.extensions(), SDV_BOOT_MODE)
+        .context("SDV Boot Mode")?;
+    if !["locked", "unlocked"].contains(&sdv_boot_mode.as_str()) {
         bail!("Invalid SDV Boot Mode value: {sdv_boot_mode}")
     }
     Ok(())
 }
 
 /// Verifies that the security_patch_level is in a YYYYMMDD format.
-fn validate_security_patch_level_format(security_patch_level: u64) -> Result<()> {
+fn validate_security_patch_level_format(security_patch_level: i128) -> Result<()> {
+    let security_patch_level: u64 = security_patch_level.try_into()?;
     let verify_the_day_value = true;
     validate_security_patch_level_format_inner(security_patch_level, verify_the_day_value)
 }
@@ -198,59 +226,35 @@ fn validate_security_patch_level_format_inner(
     Ok(())
 }
 
-fn get_text_extension_value<'a>(
-    config_desc: &'a dice::ConfigDesc,
-    extension_key: &str,
-) -> Result<&'a str> {
-    const TEXT_PREFIX: &str = "Text(\"";
-    const TEXT_SUFFIX: &str = "\")";
-    get_and_strip_extension_value_string(config_desc, extension_key, TEXT_PREFIX, TEXT_SUFFIX)
+fn get_text_extension_value(config_descriptor: &[(i64, Vec<u8>)], key: i64) -> Result<String> {
+    let value = get_extension_value(config_descriptor, key)?;
+
+    let text: String = value
+        .as_text()
+        .ok_or_else(|| anyhow!("{key} field in the configuration descriptor is not a text"))?
+        .into();
+
+    Ok(text)
 }
 
-fn get_integer_extension_value(config_desc: &dice::ConfigDesc, extension_key: &str) -> Result<u64> {
-    const INTEGER_PREFIX: &str = "Integer(Integer(";
-    const INTEGER_SUFFIX: &str = "))";
-    Ok(get_and_strip_extension_value_string(
-        config_desc,
-        extension_key,
-        INTEGER_PREFIX,
-        INTEGER_SUFFIX,
-    )?
-    .parse::<u64>()?)
+fn get_integer_extension_value(config_descriptor: &[(i64, Vec<u8>)], key: i64) -> Result<i128> {
+    let value = get_extension_value(config_descriptor, key)?;
+
+    let integer = value
+        .as_integer()
+        .ok_or_else(|| anyhow!("{key} field in the configuration descriptor is not an integer"))?;
+
+    Ok(integer.into())
 }
 
-/// The values in the extensions() map in the ConfigDesc are stored as ciborium::Values serialized
-/// into strings. For example:
-/// - "Bool(True)"
-/// - "Integer(Integer(12345))"
-/// - "Text(\"Some Test\")"
-///
-/// This function retrieves the value as string, and strips the specified prefix and postfix from
-/// it to obtain the value value stored in the string. The prefix and postfix must be provided
-/// based on the expected type of the field
-/// TODO: b/368612738 - find a more elegant way to extract these CBOR values
-fn get_and_strip_extension_value_string<'a>(
-    config_desc: &'a dice::ConfigDesc,
-    extension_key: &str,
-    prefix_to_strip: &str,
-    suffix_to_strip: &str,
-) -> Result<&'a str> {
-    let string_value = get_extension_value_string(config_desc, extension_key)?;
-    string_value
-        .strip_prefix(prefix_to_strip)
-        .and_then(|s| s.strip_suffix(suffix_to_strip))
-        .ok_or_else(|| anyhow!("Android CDI: Invalid {extension_key} field"))
-}
-
-fn get_extension_value_string<'a>(
-    config_desc: &'a dice::ConfigDesc,
-    extension_key: &str,
-) -> Result<&'a String> {
-    let (_, value) = config_desc
-        .extensions()
+fn get_extension_value(config_descriptor: &[(i64, Vec<u8>)], key: i64) -> Result<Value> {
+    let (_, value) = config_descriptor
         .iter()
-        .find(|(k, _v)| k == extension_key)
-        .ok_or_else(|| anyhow!("Android CDI: required {extension_key} field is missing"))?;
+        .find(|(k, _v)| *k == key)
+        .ok_or_else(|| anyhow!("Android CDI: required {key} field is missing"))?;
+
+    let mut value_bytes = value.as_slice();
+    let value = from_reader(value_bytes.by_ref())?;
     Ok(value)
 }
 

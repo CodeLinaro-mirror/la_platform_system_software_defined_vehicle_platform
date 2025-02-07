@@ -52,6 +52,7 @@ rust_library {
     prefer_rlib: true,
     rustlibs: [
         "libanyhow",
+        "libciborium",
         "libhwtrust",
         "liblog_rust",
     ],
@@ -218,6 +219,7 @@ rust_test {
     team: "trendy_team_automotive",
     rustlibs: [
         "libanyhow",
+        "libciborium",
         "libhwtrust",
     ],
     test_options: {
