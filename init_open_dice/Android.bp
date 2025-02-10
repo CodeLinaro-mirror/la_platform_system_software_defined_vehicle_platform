@@ -246,7 +246,6 @@ rust_defaults {
         "libcoset",
         "librand",
     ],
-    prefer_rlib: true,
 }
 
 rust_library {
