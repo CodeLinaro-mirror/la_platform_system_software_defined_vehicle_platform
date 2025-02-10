@@ -11,6 +11,10 @@ aidl_interface {
     backend: {
         rust: {
             enabled: true,
+            gen_mockall: true,
+            additional_rustlibs: [
+                "libmockall",
+            ],
         },
         cpp: {
             enabled: false,
