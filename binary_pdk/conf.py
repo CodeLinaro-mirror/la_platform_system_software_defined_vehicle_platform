@@ -332,6 +332,10 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_comms_sd_hdrs.*$",
     ],
 
+    "sdv_gateway/defaults/Android.bp": [
+        r"^libsdvgatewayclient@cc_defaults.*$"
+    ],
+
     "service_authz/enforcement_flag/test_configs/*": [],
 
     "service_bundles_registry/aidl/**/*": [
@@ -377,7 +381,9 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_mw_rs_com_sdv_google_update_manager_update_manager_agent.*$",
       r"^libsdv_mw_rs_com_sdv_google_update_manager_update_manager_client.*$",
     ],
-
+    "vhal_proxy/defaults/Android.bp": [
+      r"^vhal_proxy@cc_defaults.*$",
+    ],
     # This is the Android.bp for the vsidl/protos which is archived in a later key
     "vsidl/Android.bp": [
       r"^libvsidl_v1_proto_rs.*$",
