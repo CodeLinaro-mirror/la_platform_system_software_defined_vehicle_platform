@@ -49,13 +49,14 @@ rust_library {
     defaults: [
         "sdv@rust_defaults",
     ],
-    prefer_rlib: true,
     rustlibs: [
         "libanyhow",
         "libciborium",
         "libhwtrust",
         "liblog_rust",
     ],
+    vendor_available: true,
+    host_supported: true,
 }
 
 rust_defaults {
@@ -239,11 +240,12 @@ rust_defaults {
     ],
     proc_macros: ["libserde_derive"],
     rustlibs: [
-        "libbinder_rs",
         "libanyhow",
-        "libdiced_open_dice",
+        "libbinder_rs",
         "libciborium",
         "libcoset",
+        "libdice_chain_verifier",
+        "libdiced_open_dice",
         "librand",
     ],
 }

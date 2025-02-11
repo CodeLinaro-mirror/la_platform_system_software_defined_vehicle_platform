@@ -5,14 +5,15 @@
 use anyhow::{anyhow, bail, Context, Result};
 use ciborium::{de::from_reader, value::Value};
 use hwtrust::dice;
-use std::io::Read;
+use std::{fmt, io::Read};
 
 mod hwtrust_session;
 use hwtrust_session::hwtrust_session;
 
-// TODO: b/385343554 - Move this to a common place so to remove duplication with
-// sample_dice_handover and also have it available to shared code that will be used in
-// sdv_sd_agent's CredentialsChecker
+// From the Android Profile for DICE
+const COMPONENT_INSTANCE_NAME: i64 = -70007;
+
+// From the SDV profile for DICE
 const VERIFIED_BOOT_STATE: i64 = -71000;
 const BUILD_FINGERPRINT: i64 = -71001;
 const SYSTEM_EXT_SECURITY_PATCH: i64 = -71002;
@@ -20,6 +21,255 @@ const PRODUCT_SECURITY_PATCH: i64 = -71003;
 const VENDOR_SECURITY_PATCH: i64 = -71004;
 const BOOT_SECURITY_PATCH: i64 = -71005;
 const SDV_BOOT_MODE: i64 = -71006;
+
+const LOCKED: &str = "locked";
+const UNLOCKED: &str = "unlocked";
+const GREEN: &str = "green";
+const YELLOW: &str = "yellow";
+const ORANGE: &str = "orange";
+
+/// The SDV Boot Mode
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SdvBootMode {
+    /// SDV Boot Mode LOCKED. Members of the SDV Mesh are authenticated. Communication is
+    /// encrypted.
+    Locked,
+
+    /// SDV Boot Mode LOCKED. Members of the SDV Mesh are not authenticated. Communication
+    /// happens in plain text.
+    Unlocked,
+}
+
+impl From<SdvBootMode> for String {
+    fn from(boot_mode: SdvBootMode) -> Self {
+        match boot_mode {
+            SdvBootMode::Locked => LOCKED.to_owned(),
+            SdvBootMode::Unlocked => UNLOCKED.to_owned(),
+        }
+    }
+}
+
+impl From<SdvBootMode> for Value {
+    fn from(sdv_boot_mode: SdvBootMode) -> Self {
+        Value::Text(sdv_boot_mode.into())
+    }
+}
+
+impl TryFrom<String> for SdvBootMode {
+    type Error = anyhow::Error;
+
+    fn try_from(string: String) -> Result<Self, Self::Error> {
+        match string.as_str() {
+            LOCKED => Ok(SdvBootMode::Locked),
+            UNLOCKED => Ok(SdvBootMode::Unlocked),
+            other => Err(anyhow!("Invalid SDV Boot Mode: {other}")),
+        }
+    }
+}
+
+/// Android Verified Boot State
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum AndroidVerifiedBootState {
+    /// Green
+    Green,
+
+    /// Yellow
+    Yellow,
+
+    /// Orange
+    Orange,
+}
+
+impl From<AndroidVerifiedBootState> for String {
+    fn from(boot_state: AndroidVerifiedBootState) -> Self {
+        boot_state_to_str(&boot_state).to_owned()
+    }
+}
+
+fn boot_state_to_str(boot_state: &AndroidVerifiedBootState) -> &str {
+    match boot_state {
+        AndroidVerifiedBootState::Green => GREEN,
+        AndroidVerifiedBootState::Yellow => YELLOW,
+        AndroidVerifiedBootState::Orange => ORANGE,
+    }
+}
+
+impl From<AndroidVerifiedBootState> for Value {
+    fn from(verified_boot_state: AndroidVerifiedBootState) -> Self {
+        Value::Text(verified_boot_state.into())
+    }
+}
+
+impl TryFrom<String> for AndroidVerifiedBootState {
+    type Error = anyhow::Error;
+
+    fn try_from(string: String) -> Result<Self, Self::Error> {
+        match string.as_str() {
+            GREEN => Ok(AndroidVerifiedBootState::Green),
+            YELLOW => Ok(AndroidVerifiedBootState::Yellow),
+            ORANGE => Ok(AndroidVerifiedBootState::Orange),
+            other => Err(anyhow!("Invalid Android Verified Boot State: {other}")),
+        }
+    }
+}
+
+impl fmt::Display for AndroidVerifiedBootState {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", boot_state_to_str(self))
+    }
+}
+
+/// A Security Patch Level, expressed date in YYYYMMDD format.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SecurityPatchLevel(u32);
+
+impl From<SecurityPatchLevel> for u32 {
+    fn from(sec_patch_level: SecurityPatchLevel) -> Self {
+        sec_patch_level.0
+    }
+}
+
+impl From<SecurityPatchLevel> for Value {
+    fn from(sec_patch_level: SecurityPatchLevel) -> Self {
+        Value::Integer(sec_patch_level.0.into())
+    }
+}
+
+impl TryFrom<i128> for SecurityPatchLevel {
+    type Error = anyhow::Error;
+
+    fn try_from(val: i128) -> Result<Self, Self::Error> {
+        let security_patch_level: u32 = val.try_into()?;
+        let verify_the_day_value = true;
+        validate_security_patch_level_format_inner(security_patch_level, verify_the_day_value)?;
+        Ok(Self(security_patch_level))
+    }
+}
+
+/// SDV Specific values in the Configuration descriptor and the Component Instance Name from the
+/// Android profile for DICE which is not yet covered by diced_open_dice::DiceConfigValues.
+#[derive(Clone)]
+pub struct SdvConfigValues {
+    // TODO: b/368535554 - cover the component_instance_name in
+    //       diced_open_dice::DiceConfigValues.
+    /// Component Instance Name
+    pub component_instance_name: String,
+    /// Verified Boot State
+    pub verified_boot_state: AndroidVerifiedBootState,
+    /// Build Fingerprint
+    pub build_fingerprint: String,
+    /// system_ext Security Patch Level
+    pub system_ext_security_patch: SecurityPatchLevel,
+    /// product Security Patch Level
+    pub product_security_patch: SecurityPatchLevel,
+    /// vendor Security Patch Level
+    pub vendor_security_patch: SecurityPatchLevel,
+    /// boot Security Patch Level
+    pub boot_security_patch: SecurityPatchLevel,
+    /// SDV Boot Mode
+    pub sdv_boot_mode: SdvBootMode,
+}
+
+impl SdvConfigValues {
+    /// Creates an SdvConfigValues with sample values.
+    pub fn new_with_sample_values() -> Self {
+        Self {
+            component_instance_name: "SDV instance 1".to_string(),
+            verified_boot_state: AndroidVerifiedBootState::Green,
+            build_fingerprint: "a build fingerprint".to_string(),
+            // An arbitrary security patch level of the system_ext partition in YYYYMMDD format.
+            system_ext_security_patch: 20241105.try_into().unwrap(),
+            // An arbitrary security patch level of the product partition in YYYYMMDD format.
+            product_security_patch: 20241105.try_into().unwrap(),
+            // An arbitrary security patch level of the vendor partition in YYYYMMDD format.
+            vendor_security_patch: 20241105.try_into().unwrap(),
+            // An arbitrary security patch level of the boot partition in YYYYMMDD format.
+            boot_security_patch: 20241105.try_into().unwrap(),
+            sdv_boot_mode: SdvBootMode::Locked,
+        }
+    }
+
+    /// Converts SdvConfigValues into a ciborium Value map
+    pub fn to_value_map(self) -> Vec<(Value, Value)> {
+        vec![
+            (
+                Value::Integer(COMPONENT_INSTANCE_NAME.into()),
+                Value::Text(self.component_instance_name),
+            ),
+            (Value::Integer(VERIFIED_BOOT_STATE.into()), self.verified_boot_state.into()),
+            (Value::Integer(BUILD_FINGERPRINT.into()), Value::Text(self.build_fingerprint)),
+            (
+                Value::Integer(SYSTEM_EXT_SECURITY_PATCH.into()),
+                self.system_ext_security_patch.into(),
+            ),
+            (Value::Integer(PRODUCT_SECURITY_PATCH.into()), self.product_security_patch.into()),
+            (Value::Integer(VENDOR_SECURITY_PATCH.into()), self.vendor_security_patch.into()),
+            (Value::Integer(BOOT_SECURITY_PATCH.into()), self.boot_security_patch.into()),
+            (Value::Integer(SDV_BOOT_MODE.into()), self.sdv_boot_mode.into()),
+        ]
+    }
+
+    /// Creates a SdvConfigValues from a hwtrust::dice::ConfigDesc
+    pub fn from_config_desc(config_desc: &dice::ConfigDesc) -> anyhow::Result<Self> {
+        // TODO: b/395546822 - Component Instance Name containing the SDV VM Intance Name
+        // doesn't have to be necessarily in the Android SDV CDI. It could also be in an earlier
+        // CDI.
+        let component_instance_name = config_desc
+            .component_instance_name()
+            .ok_or(anyhow!("Missing Component Instance Name"))?
+            .to_owned();
+
+        let verified_boot_state: AndroidVerifiedBootState =
+            get_text_extension_value(config_desc.extensions(), VERIFIED_BOOT_STATE)
+                .context("verified boot state")?
+                .try_into()?;
+
+        // TODO: b/368535554 - Do stricter validation on the build fingerprint
+        let build_fingerprint =
+            get_text_extension_value(config_desc.extensions(), BUILD_FINGERPRINT)
+                .context("build fingerprint")?;
+
+        let system_ext_security_patch: SecurityPatchLevel =
+            get_integer_extension_value(config_desc.extensions(), SYSTEM_EXT_SECURITY_PATCH)
+                .context("system_ext Security Patch Level")?
+                .try_into()
+                .context("system_ext Security Patch Level")?;
+
+        let product_security_patch: SecurityPatchLevel =
+            get_integer_extension_value(config_desc.extensions(), PRODUCT_SECURITY_PATCH)
+                .context("product Security Patch Level")?
+                .try_into()
+                .context("product Security Patch Level")?;
+
+        let vendor_security_patch: SecurityPatchLevel =
+            get_integer_extension_value(config_desc.extensions(), VENDOR_SECURITY_PATCH)
+                .context("vendor Security Patch Level")?
+                .try_into()
+                .context("vendor Security Patch Level")?;
+
+        let boot_security_patch: SecurityPatchLevel =
+            get_integer_extension_value(config_desc.extensions(), BOOT_SECURITY_PATCH)
+                .context("boot Security Patch Level")?
+                .try_into()
+                .context("boot Security Patch Level")?;
+
+        let sdv_boot_mode: SdvBootMode =
+            get_text_extension_value(config_desc.extensions(), SDV_BOOT_MODE)
+                .context("SDV Boot Mode")?
+                .try_into()?;
+
+        Ok(Self {
+            component_instance_name,
+            verified_boot_state,
+            build_fingerprint,
+            system_ext_security_patch,
+            product_security_patch,
+            vendor_security_patch,
+            boot_security_patch,
+            sdv_boot_mode,
+        })
+    }
+}
 
 /// Parses and verifies a CBOR encoded DICE chain according to the Android Profile for DICE
 pub fn verify_sdv_dice_chain_cbor(dice_cert_chain: &[u8]) -> Result<()> {
@@ -68,13 +318,9 @@ pub fn verify_sdv_dice_chain_cbor(dice_cert_chain: &[u8]) -> Result<()> {
 
     validate_android_cdi_component_version(android_cdi_configuration_descriptor)?;
     validate_android_cdi_security_version(android_cdi_configuration_descriptor)?;
-    validate_android_cdi_verified_boot_state(android_cdi_configuration_descriptor)?;
-    validate_android_cdi_build_fingerprint(android_cdi_configuration_descriptor)?;
-    validate_android_cdi_system_ext_security_patch(android_cdi_configuration_descriptor)?;
-    validate_android_cdi_product_security_patch(android_cdi_configuration_descriptor)?;
-    validate_android_cdi_vendor_security_patch(android_cdi_configuration_descriptor)?;
-    validate_android_cdi_boot_security_patch(android_cdi_configuration_descriptor)?;
-    validate_android_cdi_sdv_boot_mode(android_cdi_configuration_descriptor)?;
+
+    SdvConfigValues::from_config_desc(android_cdi_configuration_descriptor)?;
+
     Ok(())
 }
 
@@ -112,86 +358,14 @@ fn validate_android_cdi_security_version(config_desc: &dice::ConfigDesc) -> Resu
         .ok_or_else(|| anyhow!("Android CDI: Security Version is required"))?;
     // The day value is not validated, because that does not necessarily correspond to a real date
     // in the system security patch level
-    validate_security_patch_level_format_without_the_day_value(security_version)
+    validate_security_patch_level_format_without_the_day_value(security_version.try_into()?)
         .context("Android CDI: Invalid Security Version")
-}
-
-/// Returns whether Verified Boot State in the Android CDI is valid
-fn validate_android_cdi_verified_boot_state(config_desc: &dice::ConfigDesc) -> Result<()> {
-    let verified_boot_state =
-        get_text_extension_value(config_desc.extensions(), VERIFIED_BOOT_STATE)
-            .context("Verified Boot State")?;
-    if !["green", "yellow", "orange"].contains(&verified_boot_state.as_str()) {
-        bail!("Invalid Verified Boot State value: {verified_boot_state}")
-    }
-    Ok(())
-}
-
-/// Returns whether Build Fingerprint in the Android CDI is valid
-fn validate_android_cdi_build_fingerprint(config_desc: &dice::ConfigDesc) -> Result<()> {
-    // TODO: b/368535554 - Do stricter validation on the build fingerprint
-    let _build_fingerprint = get_text_extension_value(config_desc.extensions(), BUILD_FINGERPRINT)
-        .context("Build Fingerprint")?;
-    Ok(())
-}
-
-/// Returns whether the system_ext Security Patch Level in the Android CDI is valid
-fn validate_android_cdi_system_ext_security_patch(config_desc: &dice::ConfigDesc) -> Result<()> {
-    validate_security_patch_level_format(get_integer_extension_value(
-        config_desc.extensions(),
-        SYSTEM_EXT_SECURITY_PATCH,
-    )?)
-    .context("Android CDI: system_ext Security Patch Level")
-}
-
-/// Returns whether the product Security Patch Level in the Android CDI is valid
-fn validate_android_cdi_product_security_patch(config_desc: &dice::ConfigDesc) -> Result<()> {
-    validate_security_patch_level_format(get_integer_extension_value(
-        config_desc.extensions(),
-        PRODUCT_SECURITY_PATCH,
-    )?)
-    .context("Android CDI: product Security Patch Level")
-}
-
-/// Returns whether the vendor Security Patch Level in the Android CDI is valid
-fn validate_android_cdi_vendor_security_patch(config_desc: &dice::ConfigDesc) -> Result<()> {
-    validate_security_patch_level_format(get_integer_extension_value(
-        config_desc.extensions(),
-        VENDOR_SECURITY_PATCH,
-    )?)
-    .context("Android CDI: vendor Security Patch Level")
-}
-
-/// Returns whether the boot Security Patch Level in the Android CDI is valid
-fn validate_android_cdi_boot_security_patch(config_desc: &dice::ConfigDesc) -> Result<()> {
-    validate_security_patch_level_format(get_integer_extension_value(
-        config_desc.extensions(),
-        BOOT_SECURITY_PATCH,
-    )?)
-    .context("Android CDI: boot Security Patch Level")
-}
-
-/// Returns whether SDV Boot Mode in the Android CDI is valid
-fn validate_android_cdi_sdv_boot_mode(config_desc: &dice::ConfigDesc) -> Result<()> {
-    let sdv_boot_mode = get_text_extension_value(config_desc.extensions(), SDV_BOOT_MODE)
-        .context("SDV Boot Mode")?;
-    if !["locked", "unlocked"].contains(&sdv_boot_mode.as_str()) {
-        bail!("Invalid SDV Boot Mode value: {sdv_boot_mode}")
-    }
-    Ok(())
-}
-
-/// Verifies that the security_patch_level is in a YYYYMMDD format.
-fn validate_security_patch_level_format(security_patch_level: i128) -> Result<()> {
-    let security_patch_level: u64 = security_patch_level.try_into()?;
-    let verify_the_day_value = true;
-    validate_security_patch_level_format_inner(security_patch_level, verify_the_day_value)
 }
 
 /// Verifies that the security_patch_level is in a YYYYMMDD format, but it doesn't verify that the
 /// DD section contains a valid day value.
 fn validate_security_patch_level_format_without_the_day_value(
-    security_patch_level: u64,
+    security_patch_level: u32,
 ) -> Result<()> {
     let verify_the_day_value = false;
     validate_security_patch_level_format_inner(security_patch_level, verify_the_day_value)
@@ -200,7 +374,7 @@ fn validate_security_patch_level_format_without_the_day_value(
 /// Verifies that the security_patch_level is in a YYYYMMDD format. If the verify_the_day_value is true,
 /// then it verifies that the DD section contains a valid date, otherwise it doesn't.
 fn validate_security_patch_level_format_inner(
-    security_patch_level: u64,
+    security_patch_level: u32,
     verify_the_day_value: bool,
 ) -> Result<()> {
     let year = security_patch_level / 10000;
@@ -259,22 +433,23 @@ fn get_extension_value(config_descriptor: &[(i64, Vec<u8>)], key: i64) -> Result
 }
 
 #[test]
-fn validates_valid_security_patch_level_format() {
-    assert!(validate_security_patch_level_format(20240404).is_ok());
-    assert!(validate_security_patch_level_format(20240000).is_ok());
-    assert!(validate_security_patch_level_format(20250412).is_ok());
-    assert!(validate_security_patch_level_format(20251231).is_ok());
-    assert!(validate_security_patch_level_format(22001231).is_ok());
+fn security_patch_level_ok() -> anyhow::Result<()> {
+    SecurityPatchLevel::try_from(20240404)?;
+    SecurityPatchLevel::try_from(20240000)?;
+    SecurityPatchLevel::try_from(20250412)?;
+    SecurityPatchLevel::try_from(20251231)?;
+    SecurityPatchLevel::try_from(22001231)?;
+    Ok(())
 }
 
 #[test]
-fn not_validates_ivalid_security_patch_level_format() {
-    assert!(validate_security_patch_level_format(2250404).is_err());
-    assert!(validate_security_patch_level_format(0).is_err());
-    assert!(validate_security_patch_level_format(20240432).is_err());
-    assert!(validate_security_patch_level_format(20241304).is_err());
-    assert!(validate_security_patch_level_format(30010404).is_err());
-    assert!(validate_security_patch_level_format(20230404).is_err());
+fn security_patch_level_err() {
+    assert!(SecurityPatchLevel::try_from(2250404).is_err());
+    assert!(SecurityPatchLevel::try_from(0).is_err());
+    assert!(SecurityPatchLevel::try_from(20240432).is_err());
+    assert!(SecurityPatchLevel::try_from(20241304).is_err());
+    assert!(SecurityPatchLevel::try_from(30010404).is_err());
+    assert!(SecurityPatchLevel::try_from(20230404).is_err());
 }
 
 #[test]
@@ -294,4 +469,51 @@ fn not_validates_valid_security_patch_level_format_without_the_day_value() {
     assert!(validate_security_patch_level_format_without_the_day_value(20241304).is_err());
     assert!(validate_security_patch_level_format_without_the_day_value(30010404).is_err());
     assert!(validate_security_patch_level_format_without_the_day_value(20230404).is_err());
+}
+
+#[test]
+fn sdv_boot_mode_into_value() {
+    assert_eq!(Value::Text(LOCKED.to_owned()), Value::from(SdvBootMode::Locked));
+    assert_eq!(Value::Text(UNLOCKED.to_owned()), Value::from(SdvBootMode::Unlocked));
+}
+
+#[test]
+fn sdv_boot_mode_from_str_err() {
+    assert!(SdvBootMode::try_from("foo".to_owned()).is_err());
+}
+
+#[test]
+fn sdv_boot_mode_from_str_ok() -> anyhow::Result<()> {
+    assert_eq!(SdvBootMode::Locked, SdvBootMode::try_from(LOCKED.to_owned())?);
+    assert_eq!(SdvBootMode::Unlocked, SdvBootMode::try_from(UNLOCKED.to_owned())?);
+    Ok(())
+}
+
+#[test]
+fn android_verified_boot_state_into_value() {
+    assert_eq!(Value::Text(GREEN.to_owned()), Value::from(AndroidVerifiedBootState::Green));
+    assert_eq!(Value::Text(YELLOW.to_owned()), Value::from(AndroidVerifiedBootState::Yellow));
+    assert_eq!(Value::Text(ORANGE.to_owned()), Value::from(AndroidVerifiedBootState::Orange));
+}
+
+#[test]
+fn android_verified_boot_state_from_str_err() {
+    assert!(AndroidVerifiedBootState::try_from("foo".to_owned()).is_err());
+}
+
+#[test]
+fn android_verified_boot_state_from_str_ok() -> anyhow::Result<()> {
+    assert_eq!(
+        AndroidVerifiedBootState::Green,
+        AndroidVerifiedBootState::try_from(GREEN.to_owned())?
+    );
+    assert_eq!(
+        AndroidVerifiedBootState::Yellow,
+        AndroidVerifiedBootState::try_from(YELLOW.to_owned())?
+    );
+    assert_eq!(
+        AndroidVerifiedBootState::Orange,
+        AndroidVerifiedBootState::try_from(ORANGE.to_owned())?
+    );
+    Ok(())
 }

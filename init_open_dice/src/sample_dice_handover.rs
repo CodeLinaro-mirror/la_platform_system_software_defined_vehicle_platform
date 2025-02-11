@@ -13,6 +13,7 @@ use ciborium::{de, ser, value::Value};
 use coset::{
     iana, Algorithm, AsCborValue, CborSerializable, CoseKey, KeyOperation, KeyType, Label,
 };
+use dice_chain_verifier::SdvConfigValues;
 use diced_open_dice::{
     derive_cdi_private_key_seed, keypair_from_seed, retry_bcc_format_config_descriptor,
     retry_bcc_main_flow, retry_dice_main_flow, Cdi, CdiValues, Config, DiceArtifacts,
@@ -142,50 +143,6 @@ pub fn uds_public_key_from_uds(uds: &Cdi) -> Result<CoseKey> {
     Ok(ed25519_public_key_to_cose_key(&public_key))
 }
 
-// TODO: b/368535554 - fix this and cover the component_instance_name in
-//       diced_open_dice::DiceConfigValues.
-/// SDV Specific values in the Configuration descriptor and the Component Instance Name from the
-/// Android profile for DICE which is not yet covered by diced_open_dice::DiceConfigValues.
-#[derive(Clone)]
-pub struct SdvConfigValues {
-    /// Component Instance Name
-    pub component_instance_name: String,
-    /// Verified Boot State
-    pub verified_boot_state: String,
-    /// Build Fingerprint
-    pub build_fingerprint: String,
-    /// system_ext Security Patch
-    pub system_ext_security_patch: u64,
-    /// product Security Patch
-    pub product_security_patch: u64,
-    /// vendor Security Patch
-    pub vendor_security_patch: u64,
-    /// boot Security Patch
-    pub boot_security_patch: u64,
-    /// SDV Boot Mode
-    pub sdv_boot_mode: String,
-}
-
-impl SdvConfigValues {
-    /// Creates an SdvConfigValues with sample values.
-    pub fn new_with_sample_values() -> Self {
-        Self {
-            component_instance_name: "SDV instance 1".to_string(),
-            verified_boot_state: "green".to_string(),
-            build_fingerprint: "a build fingerprint".to_string(),
-            // An arbitrary security patch level of the system_ext partition in YYYYMMDD format.
-            system_ext_security_patch: 20241105,
-            // An arbitrary security patch level of the product partition in YYYYMMDD format.
-            product_security_patch: 20241105,
-            // An arbitrary security patch level of the vendor partition in YYYYMMDD format.
-            vendor_security_patch: 20241105,
-            // An arbitrary security patch level of the boot partition in YYYYMMDD format.
-            boot_security_patch: 20241105,
-            sdv_boot_mode: "locked".to_string(),
-        }
-    }
-}
-
 /// Builder for DiceArtifacts
 pub struct DiceArtifactsBuilder {
     /// The Unique Device Secret (UDS).
@@ -299,16 +256,6 @@ fn generate_sdv_config_descriptor_cbor(
     const RESETTABLE: i64 = -70004;
     const SECURITY_VERSION: i64 = -70005;
     const RKP_VM_MARKER: i64 = -70006;
-    const COMPONENT_INSTANCE_NAME: i64 = -70007;
-
-    // From the SDV profile for DICE
-    const VERIFIED_BOOT_STATE: i64 = -71000;
-    const BUILD_FINGERPRINT: i64 = -71001;
-    const SYSTEM_EXT_SECURITY_PATCH: i64 = -71002;
-    const PRODUCT_SECURITY_PATCH: i64 = -71003;
-    const VENDOR_SECURITY_PATCH: i64 = -71004;
-    const BOOT_SECURITY_PATCH: i64 = -71005;
-    const SDV_BOOT_MODE: i64 = -71006;
 
     let mut config = vec![];
     if let Some(component_name) = config_values.component_name {
@@ -335,36 +282,9 @@ fn generate_sdv_config_descriptor_cbor(
     if config_values.rkp_vm_marker {
         config.push((Value::Integer(RKP_VM_MARKER.into()), Value::Null))
     }
-    config.push((
-        Value::Integer(COMPONENT_INSTANCE_NAME.into()),
-        Value::Text(sdv_config_values.component_instance_name),
-    ));
-    config.push((
-        Value::Integer(VERIFIED_BOOT_STATE.into()),
-        Value::Text(sdv_config_values.verified_boot_state),
-    ));
-    config.push((
-        Value::Integer(BUILD_FINGERPRINT.into()),
-        Value::Text(sdv_config_values.build_fingerprint),
-    ));
-    config.push((
-        Value::Integer(SYSTEM_EXT_SECURITY_PATCH.into()),
-        Value::Integer(sdv_config_values.system_ext_security_patch.into()),
-    ));
-    config.push((
-        Value::Integer(PRODUCT_SECURITY_PATCH.into()),
-        Value::Integer(sdv_config_values.product_security_patch.into()),
-    ));
-    config.push((
-        Value::Integer(VENDOR_SECURITY_PATCH.into()),
-        Value::Integer(sdv_config_values.vendor_security_patch.into()),
-    ));
-    config.push((
-        Value::Integer(BOOT_SECURITY_PATCH.into()),
-        Value::Integer(sdv_config_values.boot_security_patch.into()),
-    ));
-    config
-        .push((Value::Integer(SDV_BOOT_MODE.into()), Value::Text(sdv_config_values.sdv_boot_mode)));
+
+    config.append(&mut sdv_config_values.to_value_map());
+
     Ok(Value::Map(config).to_vec()?)
 }
 
