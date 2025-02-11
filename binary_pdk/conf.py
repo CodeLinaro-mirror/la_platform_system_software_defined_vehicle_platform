@@ -332,6 +332,8 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_comms_sd_hdrs.*$",
     ],
 
+    "service_authz/enforcement_flag/test_configs/*": [],
+
     "service_bundles_registry/aidl/**/*": [
       r"^google\.sdv\.service_bundles_registry.*$"
     ],
