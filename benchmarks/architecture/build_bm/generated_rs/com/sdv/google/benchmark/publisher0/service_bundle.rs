@@ -24,7 +24,7 @@ pub trait UnitType {
 }
 
 impl UnitType for benchmark_messages_big_catalog::pubsub::BenchmarkInfo128B0 {
-    const PACKAGE: &'static str = "sdv.benchmark";
+    const PACKAGE: &'static str = "com.sdv.google.benchmark";
     const SERVICE_BUNDLE: &'static str = "Publisher0";
     const TYPENAME: &'static str = "BenchmarkInfo128B0";
 }
@@ -58,26 +58,26 @@ pub mod publisher {
                     benchmark_messages_big_catalog::pubsub::file_descriptor().proto().clone(),
                     vsidl_v1::annotations::file_descriptor().proto().clone(),
                 ],
-                message_full_name: String::from(".sdv.benchmark.BenchmarkInfo128B0"),
+                message_full_name: String::from(".com.sdv.google.benchmark.BenchmarkInfo128B0"),
                 ..Default::default()
             }
         }
     }
 
     impl Variant<benchmark_messages_big_catalog::pubsub::BenchmarkInfo128B0> {
-        /// Publication variant 'ONE' of 'sdv.benchmark.BenchmarkInfo128B0'
+        /// Publication variant 'ONE' of 'com.sdv.google.benchmark.BenchmarkInfo128B0'
         pub const ONE: &Self = &Self {
             _proto: std::marker::PhantomData,
             id: benchmark_messages_big_catalog::pubsub::BenchmarkTopic::ONE as i32,
-            service_unit: "sdv-benchmark-benchmark-info128-b0-one",
+            service_unit: "com-sdv-google-benchmark-benchmark-info128-b0-one",
         };
-        /// Publication variant 'TWO' of 'sdv.benchmark.BenchmarkInfo128B0'
+        /// Publication variant 'TWO' of 'com.sdv.google.benchmark.BenchmarkInfo128B0'
         pub const TWO: &Self = &Self {
             _proto: std::marker::PhantomData,
             id: benchmark_messages_big_catalog::pubsub::BenchmarkTopic::TWO as i32,
-            service_unit: "sdv-benchmark-benchmark-info128-b0-two",
+            service_unit: "com-sdv-google-benchmark-benchmark-info128-b0-two",
         };
-        /// List of all publication variants of 'sdv.benchmark.BenchmarkInfo128B0' available to the service bundle
+        /// List of all publication variants of 'com.sdv.google.benchmark.BenchmarkInfo128B0' available to the service bundle
         pub const ALL_VARIANTS: &'static [&'static Self] = &[Self::ONE, Self::TWO];
     }
 }
@@ -107,23 +107,23 @@ pub mod subscriber {
     }
 
     impl Variant<benchmark_messages_big_catalog::pubsub::BenchmarkInfo128B0> {
-        /// Enables access to subscription variant 'ONE' of 'sdv.benchmark.BenchmarkInfo128B0'
+        /// Enables access to subscription variant 'ONE' of 'com.sdv.google.benchmark.BenchmarkInfo128B0'
         pub const ONE: &Self = &Self {
             _proto: std::marker::PhantomData,
             id: benchmark_messages_big_catalog::pubsub::BenchmarkTopic::ONE as i32,
-            service_bundle_package: "sdv.benchmark",
+            service_bundle_package: "com.sdv.google.benchmark",
             service_bundle_name: "Publisher0",
-            service_unit: "sdv-benchmark-benchmark-info128-b0-one",
+            service_unit: "com-sdv-google-benchmark-benchmark-info128-b0-one",
         };
-        /// Enables access to subscription variant 'TWO' of 'sdv.benchmark.BenchmarkInfo128B0'
+        /// Enables access to subscription variant 'TWO' of 'com.sdv.google.benchmark.BenchmarkInfo128B0'
         pub const TWO: &Self = &Self {
             _proto: std::marker::PhantomData,
             id: benchmark_messages_big_catalog::pubsub::BenchmarkTopic::TWO as i32,
-            service_bundle_package: "sdv.benchmark",
+            service_bundle_package: "com.sdv.google.benchmark",
             service_bundle_name: "Publisher0",
-            service_unit: "sdv-benchmark-benchmark-info128-b0-two",
+            service_unit: "com-sdv-google-benchmark-benchmark-info128-b0-two",
         };
-        /// List of all subscription variants of 'sdv.benchmark.BenchmarkInfo128B0' available to the service bundle
+        /// List of all subscription variants of 'com.sdv.google.benchmark.BenchmarkInfo128B0' available to the service bundle
         pub const ALL_VARIANTS: &'static [&'static Self] = &[Self::ONE, Self::TWO];
     }
 }

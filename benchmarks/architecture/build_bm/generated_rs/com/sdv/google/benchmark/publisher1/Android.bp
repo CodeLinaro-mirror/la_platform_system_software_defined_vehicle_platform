@@ -8,8 +8,8 @@ package {
 }
 
 rust_library {
-    name: "libsdv_mw_rs_sdv_benchmark_publisher1",
-    crate_name: "sdv_mw_rs_sdv_benchmark_publisher1",
+    name: "libsdv_mw_rs_com_sdv_google_benchmark_publisher1",
+    crate_name: "sdv_mw_rs_com_sdv_google_benchmark_publisher1",
     srcs: [
         "service_bundle.rs",
     ],

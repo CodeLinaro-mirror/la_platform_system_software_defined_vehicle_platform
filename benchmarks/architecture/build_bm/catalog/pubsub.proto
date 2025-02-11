@@ -2,7 +2,7 @@
 
 syntax = "proto3";
 
-package sdv.benchmark;
+package com.sdv.google.benchmark;
 
 import "google/protobuf/empty.proto";
 import "sdv/vsidl/v1/annotations.proto";
@@ -18,7 +18,7 @@ message BenchmarkInfo128B0 {
     message_count: 8
     model: SINGLE_PUB
   };
-  bytes data = 1 [(sdv.vsidl.v1.variable_type_max_size) = 128];
+  bytes data = 1 [(.sdv.vsidl.v1.variable_type_max_size) = 128];
 }
 
 message BenchmarkInfo128B1 {
@@ -27,7 +27,7 @@ message BenchmarkInfo128B1 {
     message_count: 8
     model: SINGLE_PUB
   };
-  bytes data = 1 [(sdv.vsidl.v1.variable_type_max_size) = 128];
+  bytes data = 1 [(.sdv.vsidl.v1.variable_type_max_size) = 128];
 }
 
 message BenchmarkInfo128B2 {
@@ -36,5 +36,5 @@ message BenchmarkInfo128B2 {
     message_count: 8
     model: SINGLE_PUB
   };
-  bytes data = 1 [(sdv.vsidl.v1.variable_type_max_size) = 128];
+  bytes data = 1 [(.sdv.vsidl.v1.variable_type_max_size) = 128];
 }

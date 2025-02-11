@@ -19,7 +19,7 @@ measurement() {
     m clean &> /dev/null
 
     # Measure the time required to complete an APEX build process
-    /usr/bin/time -v m com.sdv.benchmark > /dev/null
+    /usr/bin/time -v m com.sdv.google.benchmark > /dev/null
 
     echo "BUILD EVERYTHING"
     # build everything to be sure the image is updated
@@ -38,7 +38,12 @@ measurement() {
 
     # get size of the apex
     adb root
-    echo "apex size on device: $(adb shell du -sh /apex/com.sdv.benchmark | awk '{print $1}')"
+    echo "apex size on device: $(adb shell du -sh /apex/com.sdv.google.benchmark | awk '{print $1}')"
+
+    # start service bundle and read RAM used by that PID
+    adb shell sdv_service_bundle launch local-vm:com.sdv.google.benchmark.Publisher0ServiceBundle/instance1
+    PID=$(adb shell ps -A -o PID,NAME | grep Publisher0 | grep -oE "[[:space:]]+[0-9]+[[:space:]]+")
+    adb shell ps -p"$PID"
 
     # gather rlib size
     echo "rlib details"
@@ -114,7 +119,6 @@ for CATALOG_SIZE in "${CATALOG_SIZES[@]}"; do
     # execute tests with multiple protobuf_target
     execute_test_split "$CATALOG_SIZE" --split-proto
     execute_test_split "$CATALOG_SIZE" --split-proto --prefer-rlib
-
 
     # one single proto file per message and one single vsidl file per service bundle
     execute_test "$CATALOG_SIZE" --split-proto --split-vsidl

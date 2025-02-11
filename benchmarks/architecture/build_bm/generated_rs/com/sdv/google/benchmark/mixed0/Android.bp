@@ -8,8 +8,8 @@ package {
 }
 
 rust_library {
-    name: "libsdv_mw_rs_sdv_benchmark_rpc0",
-    crate_name: "sdv_mw_rs_sdv_benchmark_rpc0",
+    name: "libsdv_mw_rs_com_sdv_google_benchmark_mixed0",
+    crate_name: "sdv_mw_rs_com_sdv_google_benchmark_mixed0",
     srcs: [
         "service_bundle.rs",
     ],
@@ -18,7 +18,10 @@ rust_library {
         "liblog_rust",
         "libsdv_rs",
         "libfutures",
-        "libsdv_benchmark_benchmark_service0_rpc_rs",
+        "libbenchmark_messages_big_catalog",
+        "libvsidl_v1_proto_rs",
+        "libcom_sdv_google_benchmark_benchmark_service1_rpc_rs",
+        "libsdv_proto_reflection_rs",
     ],
     apex_available: [
         "//apex_available:platform",
@@ -30,10 +33,10 @@ rust_library {
 }
 
 rust_library {
-    name: "libsdv_benchmark_benchmark_service0_rpc_rs",
-    crate_name: "sdv_benchmark_benchmark_service0_rpc",
+    name: "libcom_sdv_google_benchmark_benchmark_service1_rpc_rs",
+    crate_name: "com_sdv_google_benchmark_benchmark_service1_rpc",
     srcs: [
-        "benchmark_service0/lib.rs",
+        "benchmark_service1/lib.rs",
     ],
     rustlibs: [
         "libsdv_rs",

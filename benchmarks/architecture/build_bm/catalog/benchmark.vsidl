@@ -2,7 +2,7 @@
 # proto-file: //system/software_defined_vehicle/core_services/vsidl/protos/syntax/vsidl.proto
 # proto-message: VsidlEntry
 
-package: "sdv.benchmark"
+package: "com.sdv.google.benchmark"
 
 sdv_service_bundle {
   name: "Publisher0"
