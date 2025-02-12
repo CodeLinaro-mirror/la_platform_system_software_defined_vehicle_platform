@@ -254,6 +254,7 @@ rust_library {
     defaults: [
         "libsample_dice_handover@rust_defaults",
     ],
+    host_supported: true,
 }
 
 rust_defaults {
