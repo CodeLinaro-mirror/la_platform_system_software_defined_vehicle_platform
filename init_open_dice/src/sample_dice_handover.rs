@@ -146,6 +146,7 @@ pub fn uds_public_key_from_uds(uds: &Cdi) -> Result<CoseKey> {
 //       diced_open_dice::DiceConfigValues.
 /// SDV Specific values in the Configuration descriptor and the Component Instance Name from the
 /// Android profile for DICE which is not yet covered by diced_open_dice::DiceConfigValues.
+#[derive(Clone)]
 pub struct SdvConfigValues {
     /// Component Instance Name
     pub component_instance_name: String,
@@ -431,5 +432,24 @@ mod tests {
             .context("could not construct the DICE artifacts")?;
         verify_sdv_dice_chain_cbor(dice_artifacts.dice_chain())
             .context("DICE chain verification failed")
+    }
+
+    #[test]
+    fn constructing_a_sample_dice_chain_twice_from_the_same_input_gives_the_same_result(
+    ) -> Result<()> {
+        let uds = create_random_uds();
+        let sdv_config_values = SdvConfigValues::new_with_sample_values();
+        let dice_artifacts1 =
+            DiceArtifactsBuilder { uds, sdv_config_values: sdv_config_values.clone() }
+                .build()
+                .context("could not construct the DICE artifacts")?;
+        let dice_artifacts2 = DiceArtifactsBuilder { uds, sdv_config_values }
+            .build()
+            .context("could not construct the DICE artifacts")?;
+
+        assert_eq!(dice_artifacts1.cdi_seal(), dice_artifacts2.cdi_seal());
+        assert_eq!(dice_artifacts1.cdi_attest(), dice_artifacts2.cdi_attest());
+        assert_eq!(dice_artifacts1.dice_chain(), dice_artifacts2.dice_chain());
+        Ok(())
     }
 }
