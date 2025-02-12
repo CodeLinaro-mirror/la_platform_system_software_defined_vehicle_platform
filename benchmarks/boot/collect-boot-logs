@@ -330,7 +330,7 @@ if [[ ! "$FLASH_CONF" ]]; then
     8155) FLASH_CONF=sdv/sdv-1.json ;;
     8255) FLASH_CONF=sdv_8255/sdv-1.json ;;
     rpi4) FLASH_CONF=sdv_raspberry_pi_4b/sdv-1.json ;;
-    nxp_s32) FLASH_CONF=sdv/sdv-1.json ;;
+    nxp_s32) FLASH_CONF=sdv_nxp_s32g/sdv-1.json ;;
     *)
       die "Unrecognized hardware platform: $HW_PLATFORM"
       ;;
