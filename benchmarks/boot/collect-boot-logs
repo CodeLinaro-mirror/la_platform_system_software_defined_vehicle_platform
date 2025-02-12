@@ -429,7 +429,12 @@ benchmark-once() {
   verbose adb disconnect "127.0.0.1:$LOCAL_ADB_PORT" >/dev/null 2>&1 || true
   verbose adb connect "127.0.0.1:$LOCAL_ADB_PORT"
   verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" wait-for-device
-  verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" root
+  verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" root || {
+    logw "Lost adb connection; reconnecting once"
+    verbose adb connect "127.0.0.1:$LOCAL_ADB_PORT"
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" wait-for-device
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" root
+  }
   verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" wait-for-device
   logi "Please wait, capturing logcat to $OUTPUT_FILE"
   logi "Last iteration took $LAST_ITERATION_TIME_S s; $AVG_ITERATION_TIME_S s on average, ETA $ETA"
