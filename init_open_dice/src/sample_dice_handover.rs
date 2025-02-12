@@ -15,9 +15,50 @@ use coset::{
 };
 use diced_open_dice::{
     derive_cdi_private_key_seed, keypair_from_seed, retry_bcc_format_config_descriptor,
-    retry_bcc_main_flow, retry_dice_main_flow, Config, DiceArtifacts, DiceConfigValues, DiceMode,
-    InputValues, OwnedDiceArtifacts, CDI_SIZE, HASH_SIZE, HIDDEN_SIZE,
+    retry_bcc_main_flow, retry_dice_main_flow, Cdi, CdiValues, Config, DiceArtifacts,
+    DiceConfigValues, DiceMode, InputValues, OwnedDiceArtifacts, HASH_SIZE, HIDDEN_SIZE,
 };
+
+/// OwnedSdvDiceArtifacts stores the open profile for DICE artifacts until the Android SDV CDI
+/// layer. It consists of
+/// 1. The Attestation CDI value
+/// 2. The Sealing CDI value
+/// 3. The DICE chain
+#[derive(Debug)]
+pub struct OwnedSdvDiceArtifacts {
+    cdi_values: CdiValues,
+    dice_chain: Vec<u8>,
+}
+
+impl OwnedSdvDiceArtifacts {
+    /// Returns the CDI attest
+    pub fn cdi_attest(&self) -> &Cdi {
+        &self.cdi_values.cdi_attest
+    }
+
+    /// Returns the Sealing CDI value
+    pub fn cdi_seal(&self) -> &Cdi {
+        &self.cdi_values.cdi_seal
+    }
+
+    /// Returns the DICE chain
+    pub fn dice_chain(&self) -> &[u8] {
+        &self.dice_chain
+    }
+
+    fn from_owned_dice_artifacts(owned_dice_artifacts: OwnedDiceArtifacts) -> Result<Self> {
+        Ok(OwnedSdvDiceArtifacts {
+            cdi_values: CdiValues {
+                cdi_attest: *owned_dice_artifacts.cdi_attest(),
+                cdi_seal: *owned_dice_artifacts.cdi_seal(),
+            },
+            dice_chain: owned_dice_artifacts
+                .bcc()
+                .ok_or_else(|| anyhow!("DICE chain must be present in an SDV DICE handover"))?
+                .to_vec(),
+        })
+    }
+}
 
 /// The following values are Input values for the DICE chain for all layers in the sample DICE
 /// chain. See https://pigweed.googlesource.com/open-dice/+/HEAD/docs/specification.md#input-values
@@ -93,7 +134,7 @@ fn ed25519_public_key_to_cose_key(public_key: &[u8]) -> CoseKey {
 
 /// Derives the public key of a given Unique Device Secret (UDS)
 /// It assumes ED25519.
-pub fn uds_public_key_from_uds(uds: &[u8; CDI_SIZE]) -> Result<CoseKey> {
+pub fn uds_public_key_from_uds(uds: &Cdi) -> Result<CoseKey> {
     let private_key_seed = derive_cdi_private_key_seed(uds)
         .context("In uds_public_key_from_uds: Failed to derive private key seed.")?;
     let (public_key, _) = keypair_from_seed(private_key_seed.as_array())
@@ -147,7 +188,7 @@ impl SdvConfigValues {
 /// Builder for DiceArtifacts
 pub struct DiceArtifactsBuilder {
     /// The Unique Device Secret (UDS).
-    pub uds: [u8; CDI_SIZE],
+    pub uds: Cdi,
     /// Configuration values to be used in the Android SDV CDI.
     pub sdv_config_values: SdvConfigValues,
 }
@@ -164,7 +205,7 @@ impl DiceArtifactsBuilder {
     ///
     /// The DICE chain is of the following structure:
     /// public key derived from UDS -> ABL certificate -> AVB certificate -> Android certificate
-    pub fn build(self) -> Result<OwnedDiceArtifacts> {
+    pub fn build(self) -> Result<OwnedSdvDiceArtifacts> {
         // Gets the root public key in DICE chain (BCC).
         let public_key_value = uds_public_key_from_uds(&self.uds)?
             .to_cbor_value()
@@ -234,13 +275,14 @@ impl DiceArtifactsBuilder {
             DiceMode::kDiceModeNormal,
             [0u8; HIDDEN_SIZE], // hidden
         );
-        retry_bcc_main_flow(
+        let owned_dice_artifacts = retry_bcc_main_flow(
             dice_artifacts.cdi_attest(),
             dice_artifacts.cdi_seal(),
             dice_artifacts.bcc().ok_or_else(|| anyhow!("bcc is none"))?,
             &input_values,
         )
-        .context("DiceArtifactsBuilder: Failed to run second bcc main flow")
+        .context("DiceArtifactsBuilder: Failed to run second bcc main flow")?;
+        OwnedSdvDiceArtifacts::from_owned_dice_artifacts(owned_dice_artifacts)
     }
 }
 
@@ -326,25 +368,22 @@ fn generate_sdv_config_descriptor_cbor(
 }
 
 /// Returns a random Unique Device Secret (UDS)
-pub fn create_random_uds() -> [u8; CDI_SIZE] {
-    rand::random::<[u8; CDI_SIZE]>()
+pub fn create_random_uds() -> Cdi {
+    rand::random::<Cdi>()
 }
 
 /// Converts the OwnedDiceArtifacts into the ciborium Value representation
-pub fn dice_artifacts_to_value(dice_artifacts: OwnedDiceArtifacts) -> Result<Value> {
+pub fn dice_artifacts_to_value(dice_artifacts: OwnedSdvDiceArtifacts) -> Result<Value> {
     const CDI_ATTEST_KEY: i64 = 1;
     const CDI_SEAL_KEY: i64 = 2;
     const DICE_CHAIN_KEY: i64 = 3;
     Ok(Value::Map(vec![
         (Value::Integer(CDI_ATTEST_KEY.into()), Value::Bytes(dice_artifacts.cdi_attest().to_vec())),
         (Value::Integer(CDI_SEAL_KEY.into()), Value::Bytes(dice_artifacts.cdi_seal().to_vec())),
-        // The DICE chain is stored as a serialized CBOR in the bcc field, it must be deserialized
-        // first so then the complete handover including the CDI values can be serialized together
-        // into CBOR.
-        (
-            Value::Integer(DICE_CHAIN_KEY.into()),
-            Value::from_slice(dice_artifacts.bcc().expect("DICE chain should be present"))?,
-        ),
+        // The DICE chain is stored as a serialized CBOR in the DICE chain field, it must be
+        // deserialized first so then the complete handover including the CDI values can be
+        // serialized together into CBOR.
+        (Value::Integer(DICE_CHAIN_KEY.into()), Value::from_slice(dice_artifacts.dice_chain())?),
     ]))
 }
 
@@ -352,6 +391,7 @@ pub fn dice_artifacts_to_value(dice_artifacts: OwnedDiceArtifacts) -> Result<Val
 mod tests {
     use super::*;
     use dice_chain_verifier::verify_sdv_dice_chain_cbor;
+    use diced_open_dice::CDI_SIZE;
 
     fn serialize_value_to_file(value: Value, path: &str) -> Result<()> {
         // 1) serialize to ciborium map into CBOR
@@ -369,11 +409,8 @@ mod tests {
             .context("could not construct the DICE artifacts")?;
 
         // Verify the DICE artifacts
-        const FULL_ZERO_CDI: [u8; CDI_SIZE] = [0u8; CDI_SIZE];
-        assert!(!dice_artifacts
-            .bcc()
-            .ok_or_else(|| anyhow!("DICE chain should be present"))?
-            .is_empty());
+        const FULL_ZERO_CDI: Cdi = [0u8; CDI_SIZE];
+        assert!(!dice_artifacts.dice_chain().is_empty());
         assert_ne!(dice_artifacts.cdi_attest(), &FULL_ZERO_CDI);
         assert_ne!(dice_artifacts.cdi_seal(), &FULL_ZERO_CDI);
 
@@ -392,9 +429,7 @@ mod tests {
         let dice_artifacts = DiceArtifactsBuilder::new_with_sample_values()
             .build()
             .context("could not construct the DICE artifacts")?;
-        verify_sdv_dice_chain_cbor(
-            dice_artifacts.bcc().ok_or_else(|| anyhow!("DICE chain should be present"))?,
-        )
-        .context("DICE chain verification failed")
+        verify_sdv_dice_chain_cbor(dice_artifacts.dice_chain())
+            .context("DICE chain verification failed")
     }
 }
