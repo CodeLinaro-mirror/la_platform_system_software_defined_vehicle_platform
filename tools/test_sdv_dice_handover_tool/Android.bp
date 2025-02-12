@@ -1,0 +1,43 @@
+// Copyright 2025 Google LLC
+
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+rust_defaults {
+    name: "test_sdv_dice_handover_tool@rust_defaults",
+    defaults: ["sdv@rust_defaults"],
+    srcs: ["src/main.rs"],
+    rustlibs: [
+        "libanyhow",
+        "libciborium",
+        "libclap",
+        "libcoset",
+        "libdice_chain_verifier",
+        "libhex",
+        "libsample_dice_handover",
+    ],
+}
+
+rust_binary_host {
+    name: "test_sdv_dice_handover_tool",
+    defaults: ["test_sdv_dice_handover_tool@rust_defaults"],
+}
+
+rust_test_host {
+    name: "test_sdv_dice_handover_tool_tests",
+    defaults: ["test_sdv_dice_handover_tool@rust_defaults"],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+    rustlibs: [
+        "libtempfile",
+    ],
+    data: [
+        "test/golden_sdv_dice_handover.cbor",
+    ],
+}
