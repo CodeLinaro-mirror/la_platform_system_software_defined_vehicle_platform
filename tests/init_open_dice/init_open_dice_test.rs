@@ -1,7 +1,7 @@
 // Copyright 2024 Google LLC
 
 use anyhow::Context;
-use dice_chain_verifier::verify_sdv_dice_chain_cbor;
+use dice_chain_verifier::VerifiedSdvDiceChain;
 use google_sdv_init_open_dice::aidl::google::sdv::init_open_dice::IDiceChainProvider::{
     BpDiceChainProvider, IDiceChainProvider,
 };
@@ -25,5 +25,6 @@ fn dice_chain_from_init_open_dice_is_a_valid_sdv_android_dice_chain() -> anyhow:
 
     let dice_chain =
         dice_chain_provider.getAndroidDiceChain().context("Failed to obtain the DICE chain")?;
-    verify_sdv_dice_chain_cbor(&dice_chain).context("Failed to verify the DICE chain")
+    VerifiedSdvDiceChain::from_cbor(&dice_chain).context("Failed to verify the DICE chain")?;
+    Ok(())
 }

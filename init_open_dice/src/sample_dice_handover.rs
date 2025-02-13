@@ -311,7 +311,7 @@ pub fn dice_artifacts_to_value(dice_artifacts: OwnedSdvDiceArtifacts) -> Result<
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dice_chain_verifier::verify_sdv_dice_chain_cbor;
+    use dice_chain_verifier::VerifiedSdvDiceChain;
     use diced_open_dice::CDI_SIZE;
 
     fn serialize_value_to_file(value: Value, path: &str) -> Result<()> {
@@ -350,8 +350,9 @@ mod tests {
         let dice_artifacts = DiceArtifactsBuilder::new_with_sample_values()
             .build()
             .context("could not construct the DICE artifacts")?;
-        verify_sdv_dice_chain_cbor(dice_artifacts.dice_chain())
-            .context("DICE chain verification failed")
+        VerifiedSdvDiceChain::from_cbor(dice_artifacts.dice_chain())
+            .context("DICE chain verification failed")?;
+        Ok(())
     }
 
     #[test]

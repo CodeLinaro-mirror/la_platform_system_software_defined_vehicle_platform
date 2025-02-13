@@ -271,57 +271,81 @@ impl SdvConfigValues {
     }
 }
 
-/// Parses and verifies a CBOR encoded DICE chain according to the Android Profile for DICE
-pub fn verify_sdv_dice_chain_cbor(dice_cert_chain: &[u8]) -> Result<()> {
-    // Chain::from_cbor() verifies, not just parses the DICE chain, and Session contains the
-    // options for the verification.
-    let chain = dice::Chain::from_cbor(&hwtrust_session(), dice_cert_chain)?;
-    // Verifying that the security version field of the configuration descriptor is present in all
-    // layers.
-    // Note that the android.16 profile version already makes the security version required, and
-    // Chain::from_cbor() would verify its presence if Android15 was not allowed in the Options,
-    // which would make this check redundant. However, the android.16 profile version is still WIP.
-    for payload in chain.payloads().iter() {
-        payload
-            .config_desc()
-            .security_version()
-            .ok_or_else(|| anyhow!("Security Version is required on all layers"))?;
-    }
+/// Resulting material from a successful verification of a CBOR Android SDV DICE Chain
+pub struct VerifiedSdvDiceChain {
+    /// The deserialized Android SDV DICE chain
+    pub android_sdv_dice_chain: dice::Chain,
 
-    let mut first_vm_specific_payload: Option<&dice::Payload> = None;
-    // Getting the first layer that has the RKP VM Marker set, and there can only be one
-    for payload_with_rkp_vm_marker in
-        chain.payloads().iter().filter(|payload| payload.config_desc().rkp_vm_marker())
-    {
-        if first_vm_specific_payload.is_none() {
-            first_vm_specific_payload = Some(payload_with_rkp_vm_marker);
-        } else {
-            bail!("RKP VM Marker is required on the first VM specific layer of the Android DICE chain, and must not present on any other layer");
+    /// Configuration descriptor values of the SDV Profile for DICE present
+    /// in the Android HLOS CDI.
+    pub sdv_config_values: SdvConfigValues,
+
+    /// The SDV VM instance name.
+    /// Taken from the Component Instance Name of the first VM specific CDI layer.
+    pub vm_instance_name: String,
+}
+
+impl VerifiedSdvDiceChain {
+    /// Parses and verifies a CBOR encoded DICE chain according to the Android Profile for DICE.
+    pub fn from_cbor(dice_cert_chain: &[u8]) -> anyhow::Result<Self> {
+        // Chain::from_cbor() verifies, not just parses the DICE chain, and Session contains the
+        // options for the verification.
+        let android_sdv_dice_chain = dice::Chain::from_cbor(&hwtrust_session(), dice_cert_chain)?;
+        // Verifying that the security version field of the configuration descriptor is present in all
+        // layers.
+        // Note that the android.16 profile version already makes the security version required, and
+        // Chain::from_cbor() would verify its presence if Android15 was not allowed in the Options,
+        // which would make this check redundant. However, the android.16 profile version is still WIP.
+        for payload in android_sdv_dice_chain.payloads().iter() {
+            payload
+                .config_desc()
+                .security_version()
+                .ok_or_else(|| anyhow!("Security Version is required on all layers"))?;
         }
-    }
 
-    let first_vm_specific_configuration_descriptor = first_vm_specific_payload
+        let mut first_vm_specific_payload: Option<&dice::Payload> = None;
+        // Getting the first layer that has the RKP VM Marker set, and there can only be one
+        for payload_with_rkp_vm_marker in android_sdv_dice_chain
+            .payloads()
+            .iter()
+            .filter(|payload| payload.config_desc().rkp_vm_marker())
+        {
+            if first_vm_specific_payload.is_none() {
+                first_vm_specific_payload = Some(payload_with_rkp_vm_marker);
+            } else {
+                bail!("RKP VM Marker is required on the first VM specific layer of the Android DICE chain, and must not present on any other layer");
+            }
+        }
+
+        let first_vm_specific_configuration_descriptor = first_vm_specific_payload
         .ok_or_else(|| anyhow!("RKP VM Marker is required on the first VM specific layer of the Android DICE chain"))?
         .config_desc();
 
-    if first_vm_specific_configuration_descriptor
-        .component_instance_name()
-        .filter(|s| !s.is_empty())
-        .is_none()
-    {
-        bail!("Component Instance Name is required on the first VM specific layer of the Android DICE Chain");
+        let vm_instance_name = first_vm_specific_configuration_descriptor.component_instance_name()
+        .ok_or_else(
+            || anyhow!("Component Instance Name is required on the first VM specific layer of the Android DICE Chain")
+            )?
+        .to_owned();
+
+        if vm_instance_name.is_empty() {
+            bail!("Component Instance Name on the first VM specific layer of the Android DICE Chain cannot be empty");
+        }
+
+        // The Android CDI's configuration descriptor is the last in the payloads array.
+        let android_cdi_configuration_descriptor = android_sdv_dice_chain
+            .payloads()
+            .last()
+            .ok_or_else(|| anyhow!("DICE chain is required"))?
+            .config_desc();
+
+        validate_android_cdi_component_version(android_cdi_configuration_descriptor)?;
+        validate_android_cdi_security_version(android_cdi_configuration_descriptor)?;
+
+        let sdv_config_values =
+            SdvConfigValues::from_config_desc(android_cdi_configuration_descriptor)?;
+
+        Ok(VerifiedSdvDiceChain { android_sdv_dice_chain, sdv_config_values, vm_instance_name })
     }
-
-    // The Android CDI's configuration descriptor is the last in the payloads array.
-    let android_cdi_configuration_descriptor =
-        chain.payloads().last().ok_or_else(|| anyhow!("DICE chain is required"))?.config_desc();
-
-    validate_android_cdi_component_version(android_cdi_configuration_descriptor)?;
-    validate_android_cdi_security_version(android_cdi_configuration_descriptor)?;
-
-    SdvConfigValues::from_config_desc(android_cdi_configuration_descriptor)?;
-
-    Ok(())
 }
 
 /// Returns whether Component Version in the Android CDI is valid
