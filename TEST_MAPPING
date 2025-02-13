@@ -40,7 +40,7 @@
       "name": "libdice_chain_verifier_tests"
     },
     {
-      "name": "sample_dice_handover_test"
+      "name": "libsample_dice_handover_test"
     },
     {
       "name": "init_open_dice_tests"

@@ -141,53 +141,6 @@ rust_binary {
     vendor: true,
 }
 
-prebuilt_etc {
-    name: "sample_dice_handover_file",
-    // The sample_dice_handover_file is created using the create_sample_dice_handover_test
-    src: "sample_dice_handover/sample_sdv_dice_handover.raw",
-    product_specific: true,
-}
-
-prebuilt_etc {
-    name: "sample_dice_handover_file_vendor",
-    // The sample_dice_handover_file is created using the create_sample_dice_handover_test
-    src: "sample_dice_handover/sample_sdv_dice_handover.raw",
-    vendor: true,
-}
-
-// The DICE handover of the "instance1" VM declared in
-// system/software_defined_vehicle/core_services/samples/vvmconfig_generator/vvmconfig.json
-// Useful for manual testing.
-// Created by create_sample_dice_handover_test with a random unique device
-// secret (UDS).
-prebuilt_etc {
-    name: "dice_handover_instance1",
-    src: "sample_dice_handover/dice_handover_instance1.raw",
-    product_specific: true,
-}
-
-// The DICE handover of the "instance2" VM declared in
-// system/software_defined_vehicle/core_services/samples/vvmconfig_generator/vvmconfig.json
-// Useful for manual testing.
-// Created by create_sample_dice_handover_test with a random unique device
-// secret (UDS).
-prebuilt_etc {
-    name: "dice_handover_instance2",
-    src: "sample_dice_handover/dice_handover_instance2.raw",
-    product_specific: true,
-}
-
-// The DICE handover of the "instance3" VM declared in
-// system/software_defined_vehicle/core_services/samples/vvmconfig_generator/vvmconfig.json
-// Useful for manual testing.
-// Created by create_sample_dice_handover_test with a random unique device
-// secret (UDS).
-prebuilt_etc {
-    name: "dice_handover_instance3",
-    src: "sample_dice_handover/dice_handover_instance3.raw",
-    product_specific: true,
-}
-
 rust_test {
     name: "init_open_dice_tests",
     crate_name: "init_open_dice_tests",
@@ -284,9 +237,8 @@ rust_library {
     ],
 }
 
-// A test that constructs a sample SDV DICE handover as a file. See sample_dice_handover/README.md
 rust_test {
-    name: "sample_dice_handover_test",
+    name: "libsample_dice_handover_test",
     team: "trendy_team_automotive",
     crate_name: "sample_dice_handover_test",
     defaults: [
