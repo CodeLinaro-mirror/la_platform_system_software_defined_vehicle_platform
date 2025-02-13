@@ -10,9 +10,6 @@ use std::{fmt, io::Read};
 mod hwtrust_session;
 use hwtrust_session::hwtrust_session;
 
-// From the Android Profile for DICE
-const COMPONENT_INSTANCE_NAME: i64 = -70007;
-
 // From the SDV profile for DICE
 const VERIFIED_BOOT_STATE: i64 = -71000;
 const BUILD_FINGERPRINT: i64 = -71001;
@@ -150,10 +147,6 @@ impl TryFrom<i128> for SecurityPatchLevel {
 /// Android profile for DICE which is not yet covered by diced_open_dice::DiceConfigValues.
 #[derive(Clone)]
 pub struct SdvConfigValues {
-    // TODO: b/368535554 - cover the component_instance_name in
-    //       diced_open_dice::DiceConfigValues.
-    /// Component Instance Name
-    pub component_instance_name: String,
     /// Verified Boot State
     pub verified_boot_state: AndroidVerifiedBootState,
     /// Build Fingerprint
@@ -174,7 +167,6 @@ impl SdvConfigValues {
     /// Creates an SdvConfigValues with sample values.
     pub fn new_with_sample_values() -> Self {
         Self {
-            component_instance_name: "SDV instance 1".to_string(),
             verified_boot_state: AndroidVerifiedBootState::Green,
             build_fingerprint: "a build fingerprint".to_string(),
             // An arbitrary security patch level of the system_ext partition in YYYYMMDD format.
@@ -192,10 +184,6 @@ impl SdvConfigValues {
     /// Converts SdvConfigValues into a ciborium Value map
     pub fn to_value_map(self) -> Vec<(Value, Value)> {
         vec![
-            (
-                Value::Integer(COMPONENT_INSTANCE_NAME.into()),
-                Value::Text(self.component_instance_name),
-            ),
             (Value::Integer(VERIFIED_BOOT_STATE.into()), self.verified_boot_state.into()),
             (Value::Integer(BUILD_FINGERPRINT.into()), Value::Text(self.build_fingerprint)),
             (
@@ -211,14 +199,6 @@ impl SdvConfigValues {
 
     /// Creates a SdvConfigValues from a hwtrust::dice::ConfigDesc
     pub fn from_config_desc(config_desc: &dice::ConfigDesc) -> anyhow::Result<Self> {
-        // TODO: b/395546822 - Component Instance Name containing the SDV VM Intance Name
-        // doesn't have to be necessarily in the Android SDV CDI. It could also be in an earlier
-        // CDI.
-        let component_instance_name = config_desc
-            .component_instance_name()
-            .ok_or(anyhow!("Missing Component Instance Name"))?
-            .to_owned();
-
         let verified_boot_state: AndroidVerifiedBootState =
             get_text_extension_value(config_desc.extensions(), VERIFIED_BOOT_STATE)
                 .context("verified boot state")?
@@ -259,7 +239,6 @@ impl SdvConfigValues {
                 .try_into()?;
 
         Ok(Self {
-            component_instance_name,
             verified_boot_state,
             build_fingerprint,
             system_ext_security_patch,

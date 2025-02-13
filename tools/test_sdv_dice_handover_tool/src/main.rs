@@ -60,15 +60,17 @@ fn main() -> anyhow::Result<()> {
 
 fn construct(
     uds_hex: String,
-    component_instance_name: String,
+    vm_instance_name: String,
     output_sdv_dice_handover_file: PathBuf,
 ) -> anyhow::Result<()> {
     let uds = hex::decode(uds_hex).context("Could not hex decode UDS")?;
-    let mut sdv_config_values = SdvConfigValues::new_with_sample_values();
-    sdv_config_values.component_instance_name = component_instance_name;
 
-    let dice_artifacts =
-        DiceArtifactsBuilder { uds: uds.as_slice().try_into()?, sdv_config_values }.build()?;
+    let dice_artifacts = DiceArtifactsBuilder {
+        uds: uds.as_slice().try_into()?,
+        sdv_config_values: SdvConfigValues::new_with_sample_values(),
+        vm_instance_name,
+    }
+    .build()?;
     let value = dice_artifacts_to_value(dice_artifacts)?;
 
     std::fs::write(output_sdv_dice_handover_file, value.to_vec()?.as_slice())?;

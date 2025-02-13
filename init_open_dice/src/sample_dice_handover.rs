@@ -149,6 +149,9 @@ pub struct DiceArtifactsBuilder {
     pub uds: Cdi,
     /// Configuration values to be used in the Android SDV CDI.
     pub sdv_config_values: SdvConfigValues,
+    /// The SDV VM Instance Name.
+    /// Will be set as the Component Instance Name of the Android SDV CDI.
+    pub vm_instance_name: String,
 }
 
 impl DiceArtifactsBuilder {
@@ -157,6 +160,7 @@ impl DiceArtifactsBuilder {
         Self {
             uds: create_random_uds(),
             sdv_config_values: SdvConfigValues::new_with_sample_values(),
+            vm_instance_name: "instance1".to_owned(),
         }
     }
     /// Constructs DICE artifacts from the sample input.
@@ -224,8 +228,11 @@ impl DiceArtifactsBuilder {
             security_version: Some(20241105),
             rkp_vm_marker: true,
         };
-        let config_descriptor =
-            generate_sdv_config_descriptor_cbor(config_values, self.sdv_config_values)?;
+        let config_descriptor = generate_sdv_config_descriptor_cbor(
+            config_values,
+            self.sdv_config_values,
+            self.vm_instance_name,
+        )?;
         let input_values = InputValues::new(
             [0u8; HASH_SIZE], // code_hash
             Config::Descriptor(config_descriptor.as_slice()),
@@ -249,6 +256,7 @@ impl DiceArtifactsBuilder {
 fn generate_sdv_config_descriptor_cbor(
     config_values: DiceConfigValues,
     sdv_config_values: SdvConfigValues,
+    vm_instance_name: String,
 ) -> Result<Vec<u8>> {
     // From the Android Profile for DICE
     const COMPONENT_NAME: i64 = -70002;
@@ -256,6 +264,7 @@ fn generate_sdv_config_descriptor_cbor(
     const RESETTABLE: i64 = -70004;
     const SECURITY_VERSION: i64 = -70005;
     const RKP_VM_MARKER: i64 = -70006;
+    const COMPONENT_INSTANCE_NAME: i64 = -70007;
 
     let mut config = vec![];
     if let Some(component_name) = config_values.component_name {
@@ -282,6 +291,10 @@ fn generate_sdv_config_descriptor_cbor(
     if config_values.rkp_vm_marker {
         config.push((Value::Integer(RKP_VM_MARKER.into()), Value::Null))
     }
+
+    // TODO: b/368535554 - cover the component_instance_name in
+    //       diced_open_dice::DiceConfigValues.
+    config.push((Value::Integer(COMPONENT_INSTANCE_NAME.into()), Value::Text(vm_instance_name)));
 
     config.append(&mut sdv_config_values.to_value_map());
 
@@ -358,13 +371,17 @@ mod tests {
     #[test]
     fn constructing_a_sample_dice_chain_twice_from_the_same_input_gives_the_same_result(
     ) -> Result<()> {
+        let vm_instance_name = "some_vm".to_owned();
         let uds = create_random_uds();
         let sdv_config_values = SdvConfigValues::new_with_sample_values();
-        let dice_artifacts1 =
-            DiceArtifactsBuilder { uds, sdv_config_values: sdv_config_values.clone() }
-                .build()
-                .context("could not construct the DICE artifacts")?;
-        let dice_artifacts2 = DiceArtifactsBuilder { uds, sdv_config_values }
+        let dice_artifacts1 = DiceArtifactsBuilder {
+            uds,
+            sdv_config_values: sdv_config_values.clone(),
+            vm_instance_name: vm_instance_name.clone(),
+        }
+        .build()
+        .context("could not construct the DICE artifacts")?;
+        let dice_artifacts2 = DiceArtifactsBuilder { uds, sdv_config_values, vm_instance_name }
             .build()
             .context("could not construct the DICE artifacts")?;
 
