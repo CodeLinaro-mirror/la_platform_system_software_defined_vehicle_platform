@@ -37,6 +37,7 @@ HOST_PREBUILT_DIR = Path("host")
 CORE_MODULES = [
   "AUTOMOTIVE_SERVICES",
   "BASE_SERVICES",
+  "BINARY_PDK", # additional modules that we need for the binary PDK
   "CORE_SERVICES",
   "CORE_TELEMETRY",
   "PLATFORM",
