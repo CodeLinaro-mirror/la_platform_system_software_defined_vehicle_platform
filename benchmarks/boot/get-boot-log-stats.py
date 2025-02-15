@@ -217,7 +217,7 @@ def print_summary(results: typing.List[typing.Dict[str, float]]):
   stage_order = list(
       sorted(
           timings_by_stage_name,
-          key=lambda name: min(val or 0 for val in timings_by_stage_name[name]),
+          key=lambda name: min(val or 1e100 for val in timings_by_stage_name[name]),
       )
   )
 
