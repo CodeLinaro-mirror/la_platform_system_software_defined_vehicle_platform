@@ -8,6 +8,7 @@ DICE_HANDOVER_FILENAME=""
 SDV_INSTANCE_NAME=""
 FACTORY_TRUST="00"
 SDV_BOOT_MODE="unlocked"
+AUTHZ_ENABLE="true"
 PREPROVISIONED=0
 DICE_AUTHN="0"
 
@@ -28,6 +29,7 @@ print_help() {
   echo "  -d|--dice_handover=... [OPTIONAL] The init_open_dice DICE handover file."
   echo "  -b|--boot_mode=...     [OPTIONAL] The SDV Boot Mode. Either locked or unlocked. Default: $SDV_BOOT_MODE"
   echo "  -f|--factory_trust=... [OPTIONAL] The VVMFactoryTrust. Default: $FACTORY_TRUST"
+  echo "  -z|--authz_enable=...  [OPTIONAL] Enable/Disable Authz. Either true or false. Default: $AUTHZ_ENABLE"
   echo "  -p|--preprovisioned    [OPTIONAL] Use a pre-provisioned vvmtruststore image and a matching"
   echo "                         vvmfactorytrust. It cannot be used in conjunction with -f."
   echo "  -a|--dice_authn        Use DICE-based VM authentication"
@@ -55,6 +57,10 @@ for i in "$@"; do
       ;;
     -f=*|--factory_trust=*)
       FACTORY_TRUST="${i#*=}"
+      shift # past argument=value
+      ;;
+    -z=*|--authz_enable=*)
+      AUTHZ_ENABLE="${i#*=}"
       shift # past argument=value
       ;;
     -p|--preprovisioned)
@@ -147,11 +153,12 @@ fi
 PARAM_FACTORY_TRUST="androidboot.sdv.vvmfactorytrust=$FACTORY_TRUST"
 PARAM_HBK="androidboot.sdv.keymint.rpc.hbk=${HBK}"
 PARAM_DICE_AUTHN="androidboot.sdv.dice_authn=${DICE_AUTHN}"
+PARAM_AUTHZ_ENABLE="androidboot.sdv.authz.enable=$AUTHZ_ENABLE"
 
 # Build our long list of kernel parameters
 PARAMS="${PARAM_INSTANCE_NAME} ${PARAM_BOOT_MODE} ${VIRT_ADDRESS}"
 PARAMS="${PARAMS} ${PARAM_DICE_HANDOVER} ${PARAM_FACTORY_TRUST}"
-PARAMS="${PARAMS} ${PARAM_HBK} ${PARAM_DICE_AUTHN}"
+PARAMS="${PARAMS} ${PARAM_HBK} ${PARAM_DICE_AUTHN} ${PARAM_AUTHZ_ENABLE}"
 if [ "${PREPROVISIONED}" -eq 1 ]; then
   # init needs to know that we are using a preprovisioned vvmstruststore image.
   # So that it can set the SELinux context and file onwership appropriately. See
