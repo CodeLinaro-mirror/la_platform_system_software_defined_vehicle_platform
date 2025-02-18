@@ -138,8 +138,7 @@ impl TryFrom<i128> for SecurityPatchLevel {
 
     fn try_from(val: i128) -> Result<Self, Self::Error> {
         let security_patch_level: u32 = val.try_into()?;
-        let verify_the_day_value = true;
-        validate_security_patch_level_format_inner(security_patch_level, verify_the_day_value)?;
+        validate_security_patch_level_format(security_patch_level)?;
         Ok(Self(security_patch_level))
     }
 }
@@ -205,10 +204,10 @@ impl SdvConfigValues {
                 .context("verified boot state")?
                 .try_into()?;
 
-        // TODO: b/368535554 - Do stricter validation on the build fingerprint
         let build_fingerprint =
             get_text_extension_value(config_desc.extensions(), BUILD_FINGERPRINT)
                 .context("build fingerprint")?;
+        validate_build_fingerprint_format(&build_fingerprint)?;
 
         let system_ext_security_patch: SecurityPatchLevel =
             get_integer_extension_value(config_desc.extensions(), SYSTEM_EXT_SECURITY_PATCH)
@@ -364,16 +363,14 @@ fn validate_android_cdi_security_version(config_desc: &dice::ConfigDesc) -> Resu
         .ok_or_else(|| anyhow!("Android CDI: Security Version is required"))?;
     // The day value is not validated, because that does not necessarily correspond to a real date
     // in the system security patch level
-    validate_security_patch_level_format_without_the_day_value(security_version.try_into()?)
+    let verify_the_day_value = false;
+    validate_security_patch_level_format_inner(security_version.try_into()?, verify_the_day_value)
         .context("Android CDI: Invalid Security Version")
 }
 
-/// Verifies that the security_patch_level is in a YYYYMMDD format, but it doesn't verify that the
-/// DD section contains a valid day value.
-fn validate_security_patch_level_format_without_the_day_value(
-    security_patch_level: u32,
-) -> Result<()> {
-    let verify_the_day_value = false;
+/// Verifies that the security_patch_level is in a YYYYMMDD format.
+fn validate_security_patch_level_format(security_patch_level: u32) -> Result<()> {
+    let verify_the_day_value = true;
     validate_security_patch_level_format_inner(security_patch_level, verify_the_day_value)
 }
 
@@ -403,6 +400,12 @@ fn validate_security_patch_level_format_inner(
     if day > 31 {
         bail!("Invalid security patch level value");
     }
+    Ok(())
+}
+
+fn validate_build_fingerprint_format(val: &str) -> anyhow::Result<()> {
+    // TODO: b/368535554 - Do stricter validation on the build fingerprint
+    ensure!(!val.is_empty(), "The build fingerprint cannot be empty");
     Ok(())
 }
 
@@ -465,31 +468,34 @@ fn security_patch_level_ok() -> anyhow::Result<()> {
 
 #[test]
 fn security_patch_level_err() {
-    assert!(SecurityPatchLevel::try_from(2250404).is_err());
-    assert!(SecurityPatchLevel::try_from(0).is_err());
-    assert!(SecurityPatchLevel::try_from(20240432).is_err());
-    assert!(SecurityPatchLevel::try_from(20241304).is_err());
-    assert!(SecurityPatchLevel::try_from(30010404).is_err());
-    assert!(SecurityPatchLevel::try_from(20230404).is_err());
+    SecurityPatchLevel::try_from(2250404).unwrap_err();
+    SecurityPatchLevel::try_from(0).unwrap_err();
+    SecurityPatchLevel::try_from(20240432).unwrap_err();
+    SecurityPatchLevel::try_from(20241304).unwrap_err();
+    SecurityPatchLevel::try_from(30010404).unwrap_err();
+    SecurityPatchLevel::try_from(20230404).unwrap_err();
 }
 
 #[test]
-fn validates_valid_security_patch_level_format_without_the_day_value() {
-    assert!(validate_security_patch_level_format_without_the_day_value(20240404).is_ok());
-    assert!(validate_security_patch_level_format_without_the_day_value(20240000).is_ok());
-    assert!(validate_security_patch_level_format_without_the_day_value(20250412).is_ok());
-    assert!(validate_security_patch_level_format_without_the_day_value(20251231).is_ok());
-    assert!(validate_security_patch_level_format_without_the_day_value(22001231).is_ok());
-    assert!(validate_security_patch_level_format_without_the_day_value(20240432).is_ok());
+fn valid_security_patch_level_format_without_the_day_value() -> anyhow::Result<()> {
+    let verify_the_day_value = false;
+    validate_security_patch_level_format_inner(20240404, verify_the_day_value)?;
+    validate_security_patch_level_format_inner(20240000, verify_the_day_value)?;
+    validate_security_patch_level_format_inner(20250412, verify_the_day_value)?;
+    validate_security_patch_level_format_inner(20251231, verify_the_day_value)?;
+    validate_security_patch_level_format_inner(22001231, verify_the_day_value)?;
+    validate_security_patch_level_format_inner(20240432, verify_the_day_value)?;
+    Ok(())
 }
 
 #[test]
-fn not_validates_valid_security_patch_level_format_without_the_day_value() {
-    assert!(validate_security_patch_level_format_without_the_day_value(2250404).is_err());
-    assert!(validate_security_patch_level_format_without_the_day_value(0).is_err());
-    assert!(validate_security_patch_level_format_without_the_day_value(20241304).is_err());
-    assert!(validate_security_patch_level_format_without_the_day_value(30010404).is_err());
-    assert!(validate_security_patch_level_format_without_the_day_value(20230404).is_err());
+fn invalid_security_patch_level_format_without_the_day_value() {
+    let verify_the_day_value = false;
+    validate_security_patch_level_format_inner(2250404, verify_the_day_value).unwrap_err();
+    validate_security_patch_level_format_inner(0, verify_the_day_value).unwrap_err();
+    validate_security_patch_level_format_inner(20241304, verify_the_day_value).unwrap_err();
+    validate_security_patch_level_format_inner(30010404, verify_the_day_value).unwrap_err();
+    validate_security_patch_level_format_inner(20230404, verify_the_day_value).unwrap_err();
 }
 
 #[test]
