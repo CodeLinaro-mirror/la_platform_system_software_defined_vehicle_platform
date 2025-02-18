@@ -42,9 +42,8 @@ rust_library {
     ],
 }
 
-rust_library {
-    name: "libdice_chain_verifier",
-    crate_name: "dice_chain_verifier",
+rust_defaults {
+    name: "libdice_chain_verifier@rust_defaults",
     srcs: ["src/dice_chain_verifier.rs"],
     defaults: [
         "sdv@rust_defaults",
@@ -52,8 +51,18 @@ rust_library {
     rustlibs: [
         "libanyhow",
         "libciborium",
+        "libdiced_open_dice",
+        "libhex",
         "libhwtrust",
         "liblog_rust",
+    ],
+}
+
+rust_library {
+    name: "libdice_chain_verifier",
+    crate_name: "dice_chain_verifier",
+    defaults: [
+        "libdice_chain_verifier@rust_defaults",
     ],
     vendor_available: true,
     host_supported: true,
@@ -164,18 +173,10 @@ rust_test {
 rust_test {
     name: "libdice_chain_verifier_tests",
     crate_name: "libdice_chain_verifier_tests",
-    srcs: [
-        "src/dice_chain_verifier.rs",
-    ],
     defaults: [
-        "sdv@rust_defaults",
+        "libdice_chain_verifier@rust_defaults",
     ],
     team: "trendy_team_automotive",
-    rustlibs: [
-        "libanyhow",
-        "libciborium",
-        "libhwtrust",
-    ],
     test_options: {
         unit_test: true,
     },

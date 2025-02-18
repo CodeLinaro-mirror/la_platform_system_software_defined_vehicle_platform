@@ -2,8 +2,9 @@
 
 //! Helper functions for the verifying SDV DICE chain
 
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{anyhow, bail, ensure, Context, Result};
 use ciborium::{de::from_reader, value::Value};
+use diced_open_dice::ID_SIZE;
 use hwtrust::dice;
 use std::{fmt, io::Read};
 
@@ -280,6 +281,8 @@ impl VerifiedSdvDiceChain {
                 .config_desc()
                 .security_version()
                 .ok_or_else(|| anyhow!("Security Version is required on all layers"))?;
+            validate_subject_or_issuer(payload.issuer())?;
+            validate_subject_or_issuer(payload.subject())?;
         }
 
         let mut first_vm_specific_payload: Option<&dice::Payload> = None;
@@ -435,6 +438,21 @@ fn get_extension_value(config_descriptor: &[(i64, Vec<u8>)], key: i64) -> Result
     Ok(value)
 }
 
+fn validate_subject_or_issuer(subject_or_issuer: &str) -> Result<()> {
+    // The subject and issuer fields are the UDS or CDI IDs in hex encoded lower case.
+    let id = hex::decode(subject_or_issuer)
+        .context("Subject or issuer {subject_or_issuer} is not a hex encoded value")?;
+    ensure!(
+        id.len() == ID_SIZE,
+        "hex encoded value in subject or issuer {subject_or_issuer} has an invalid size"
+    );
+    ensure!(
+        subject_or_issuer.chars().all(|c| c.is_lowercase()),
+        "Subject or issuer {subject_or_issuer} is not a lower case hex encoded value"
+    );
+    Ok(())
+}
+
 #[test]
 fn security_patch_level_ok() -> anyhow::Result<()> {
     SecurityPatchLevel::try_from(20240404)?;
@@ -518,5 +536,30 @@ fn android_verified_boot_state_from_str_ok() -> anyhow::Result<()> {
         AndroidVerifiedBootState::Orange,
         AndroidVerifiedBootState::try_from(ORANGE.to_owned())?
     );
+    Ok(())
+}
+
+#[test]
+fn subject_or_issuer_ok() -> anyhow::Result<()> {
+    let id_hex = vec![b'a'; ID_SIZE * 2];
+    validate_subject_or_issuer(&String::from_utf8(id_hex)?)?;
+    Ok(())
+}
+
+#[test]
+fn subject_or_issuer_err() -> anyhow::Result<()> {
+    let validate = |v| -> anyhow::Result<anyhow::Error> {
+        validate_subject_or_issuer(&String::from_utf8(v)?).err().ok_or(anyhow!("Error expected"))
+    };
+
+    assert!(validate(vec![b'a'; ID_SIZE * 2 - 2])?.to_string().contains("invalid size"));
+    assert!(validate(vec![b'a'; ID_SIZE * 2 + 2])?.to_string().contains("invalid size"));
+    assert!(validate(vec![b'a'; ID_SIZE * 2 - 1])?.to_string().contains("not a hex encoded value"));
+    assert!(validate(vec![b'a'; ID_SIZE * 2 + 1])?.to_string().contains("not a hex encoded value"));
+    assert!(validate(vec![b'g'; ID_SIZE * 2])?.to_string().contains("not a hex encoded value"));
+    assert!(validate(vec![])?.to_string().contains("invalid size"));
+    assert!(validate(vec![b'A'; ID_SIZE * 2])?
+        .to_string()
+        .contains("not a lower case hex encoded value"));
     Ok(())
 }
