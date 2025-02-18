@@ -120,9 +120,13 @@ if [ "${PREPROVISIONED}" -eq 1 ]; then
     exit 1
   fi
 
-  # SHA256(vm_certs). This has to be SHA256(uds_pubs) instead for DICE-based
-  # authentication.
-  FACTORY_TRUST="d2f60db6f242f4f186235de3c0150b33f731c09f711b317a4158ef905a140ff3"
+  if [ "${DICE_AUTHN}" -eq 1 ]; then
+    # SHA256(uds_pubs)
+    FACTORY_TRUST="c779a73d0595a6814ba0414a419e99ad4026ad0feb603f2ad80ee6a9e4d1adb7"
+  else
+    # SHA256(vm_certs)
+    FACTORY_TRUST="d2f60db6f242f4f186235de3c0150b33f731c09f711b317a4158ef905a140ff3"
+  fi
 
   # TODO: b/379662565 - Use a single preprovisioned image for all instances
   #                     of vvmconfig.example.
