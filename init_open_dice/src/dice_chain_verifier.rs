@@ -6,7 +6,7 @@ use anyhow::{anyhow, bail, ensure, Context, Result};
 use ciborium::{de::from_reader, value::Value};
 use diced_open_dice::ID_SIZE;
 use hwtrust::dice;
-use std::{fmt, io::Read};
+use std::fmt;
 
 mod hwtrust_session;
 use hwtrust_session::hwtrust_session;
@@ -53,15 +53,23 @@ impl From<SdvBootMode> for Value {
     }
 }
 
-impl TryFrom<String> for SdvBootMode {
+impl TryFrom<&str> for SdvBootMode {
     type Error = anyhow::Error;
 
-    fn try_from(string: String) -> Result<Self, Self::Error> {
-        match string.as_str() {
+    fn try_from(string: &str) -> Result<Self, Self::Error> {
+        match string {
             LOCKED => Ok(SdvBootMode::Locked),
             UNLOCKED => Ok(SdvBootMode::Unlocked),
             other => Err(anyhow!("Invalid SDV Boot Mode: {other}")),
         }
+    }
+}
+
+impl TryFrom<Value> for SdvBootMode {
+    type Error = anyhow::Error;
+
+    fn try_from(value: Value) -> Result<Self, Self::Error> {
+        value.as_text().ok_or_else(|| anyhow!("Text value expected"))?.try_into()
     }
 }
 
@@ -98,16 +106,24 @@ impl From<AndroidVerifiedBootState> for Value {
     }
 }
 
-impl TryFrom<String> for AndroidVerifiedBootState {
+impl TryFrom<&str> for AndroidVerifiedBootState {
     type Error = anyhow::Error;
 
-    fn try_from(string: String) -> Result<Self, Self::Error> {
-        match string.as_str() {
+    fn try_from(string: &str) -> Result<Self, Self::Error> {
+        match string {
             GREEN => Ok(AndroidVerifiedBootState::Green),
             YELLOW => Ok(AndroidVerifiedBootState::Yellow),
             ORANGE => Ok(AndroidVerifiedBootState::Orange),
             other => Err(anyhow!("Invalid Android Verified Boot State: {other}")),
         }
+    }
+}
+
+impl TryFrom<Value> for AndroidVerifiedBootState {
+    type Error = anyhow::Error;
+
+    fn try_from(value: Value) -> Result<Self, Self::Error> {
+        value.as_text().ok_or_else(|| anyhow!("Text value expected"))?.try_into()
     }
 }
 
@@ -133,11 +149,21 @@ impl From<SecurityPatchLevel> for Value {
     }
 }
 
-impl TryFrom<i128> for SecurityPatchLevel {
+impl TryFrom<u32> for SecurityPatchLevel {
     type Error = anyhow::Error;
 
-    fn try_from(val: i128) -> Result<Self, Self::Error> {
-        let security_patch_level: u32 = val.try_into()?;
+    fn try_from(val: u32) -> Result<Self, Self::Error> {
+        validate_security_patch_level_format(val)?;
+        Ok(Self(val))
+    }
+}
+
+impl TryFrom<Value> for SecurityPatchLevel {
+    type Error = anyhow::Error;
+
+    fn try_from(val: Value) -> Result<Self, Self::Error> {
+        let security_patch_level: u32 =
+            val.as_integer().ok_or_else(|| anyhow!("Integer value expected"))?.try_into()?;
         validate_security_patch_level_format(security_patch_level)?;
         Ok(Self(security_patch_level))
     }
@@ -199,53 +225,59 @@ impl SdvConfigValues {
 
     /// Creates a SdvConfigValues from a hwtrust::dice::ConfigDesc
     pub fn from_config_desc(config_desc: &dice::ConfigDesc) -> anyhow::Result<Self> {
-        let verified_boot_state: AndroidVerifiedBootState =
-            get_text_extension_value(config_desc.extensions(), VERIFIED_BOOT_STATE)
-                .context("verified boot state")?
-                .try_into()?;
+        let mut verified_boot_state: Option<AndroidVerifiedBootState> = None;
+        let mut build_fingerprint: Option<String> = None;
+        let mut system_ext_security_patch: Option<SecurityPatchLevel> = None;
+        let mut product_security_patch: Option<SecurityPatchLevel> = None;
+        let mut vendor_security_patch: Option<SecurityPatchLevel> = None;
+        let mut boot_security_patch: Option<SecurityPatchLevel> = None;
+        let mut sdv_boot_mode: Option<SdvBootMode> = None;
 
-        let build_fingerprint =
-            get_text_extension_value(config_desc.extensions(), BUILD_FINGERPRINT)
-                .context("build fingerprint")?;
-        validate_build_fingerprint_format(&build_fingerprint)?;
-
-        let system_ext_security_patch: SecurityPatchLevel =
-            get_integer_extension_value(config_desc.extensions(), SYSTEM_EXT_SECURITY_PATCH)
-                .context("system_ext Security Patch Level")?
-                .try_into()
-                .context("system_ext Security Patch Level")?;
-
-        let product_security_patch: SecurityPatchLevel =
-            get_integer_extension_value(config_desc.extensions(), PRODUCT_SECURITY_PATCH)
-                .context("product Security Patch Level")?
-                .try_into()
-                .context("product Security Patch Level")?;
-
-        let vendor_security_patch: SecurityPatchLevel =
-            get_integer_extension_value(config_desc.extensions(), VENDOR_SECURITY_PATCH)
-                .context("vendor Security Patch Level")?
-                .try_into()
-                .context("vendor Security Patch Level")?;
-
-        let boot_security_patch: SecurityPatchLevel =
-            get_integer_extension_value(config_desc.extensions(), BOOT_SECURITY_PATCH)
-                .context("boot Security Patch Level")?
-                .try_into()
-                .context("boot Security Patch Level")?;
-
-        let sdv_boot_mode: SdvBootMode =
-            get_text_extension_value(config_desc.extensions(), SDV_BOOT_MODE)
-                .context("SDV Boot Mode")?
-                .try_into()?;
+        for (key, value_vec) in config_desc.extensions() {
+            let value: Value = from_reader(value_vec.as_slice())?;
+            match *key {
+                VERIFIED_BOOT_STATE => {
+                    verified_boot_state = Some(value.try_into()?);
+                }
+                BUILD_FINGERPRINT => {
+                    let fingerprint: String =
+                        value.as_text().ok_or_else(|| anyhow!("Expected text"))?.try_into()?;
+                    validate_build_fingerprint_format(&fingerprint)?;
+                    build_fingerprint = Some(fingerprint);
+                }
+                SYSTEM_EXT_SECURITY_PATCH => {
+                    system_ext_security_patch = Some(value.try_into()?);
+                }
+                PRODUCT_SECURITY_PATCH => {
+                    product_security_patch = Some(value.try_into()?);
+                }
+                VENDOR_SECURITY_PATCH => {
+                    vendor_security_patch = Some(value.try_into()?);
+                }
+                BOOT_SECURITY_PATCH => {
+                    boot_security_patch = Some(value.try_into()?);
+                }
+                SDV_BOOT_MODE => {
+                    sdv_boot_mode = Some(value.try_into()?);
+                }
+                _ => log::debug!("Unknown key value: {key}"),
+            };
+        }
 
         Ok(Self {
-            verified_boot_state,
-            build_fingerprint,
-            system_ext_security_patch,
-            product_security_patch,
-            vendor_security_patch,
-            boot_security_patch,
-            sdv_boot_mode,
+            verified_boot_state: verified_boot_state
+                .ok_or_else(|| anyhow!("Missing verified boot state"))?,
+            build_fingerprint: build_fingerprint
+                .ok_or_else(|| anyhow!("Missing build fingerprint"))?,
+            system_ext_security_patch: system_ext_security_patch
+                .ok_or_else(|| anyhow!("Missing system_ext Security Path Level"))?,
+            product_security_patch: product_security_patch
+                .ok_or_else(|| anyhow!("Missing product Security Path Level"))?,
+            vendor_security_patch: vendor_security_patch
+                .ok_or_else(|| anyhow!("Missing vendor Security Path Level"))?,
+            boot_security_patch: boot_security_patch
+                .ok_or_else(|| anyhow!("Missing boot Security Path Level"))?,
+            sdv_boot_mode: sdv_boot_mode.ok_or_else(|| anyhow!("Missing SDV Boot Mode"))?,
         })
     }
 }
@@ -415,38 +447,6 @@ fn validate_build_fingerprint_format(val: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn get_text_extension_value(config_descriptor: &[(i64, Vec<u8>)], key: i64) -> Result<String> {
-    let value = get_extension_value(config_descriptor, key)?;
-
-    let text: String = value
-        .as_text()
-        .ok_or_else(|| anyhow!("{key} field in the configuration descriptor is not a text"))?
-        .into();
-
-    Ok(text)
-}
-
-fn get_integer_extension_value(config_descriptor: &[(i64, Vec<u8>)], key: i64) -> Result<i128> {
-    let value = get_extension_value(config_descriptor, key)?;
-
-    let integer = value
-        .as_integer()
-        .ok_or_else(|| anyhow!("{key} field in the configuration descriptor is not an integer"))?;
-
-    Ok(integer.into())
-}
-
-fn get_extension_value(config_descriptor: &[(i64, Vec<u8>)], key: i64) -> Result<Value> {
-    let (_, value) = config_descriptor
-        .iter()
-        .find(|(k, _v)| *k == key)
-        .ok_or_else(|| anyhow!("Android CDI: required {key} field is missing"))?;
-
-    let mut value_bytes = value.as_slice();
-    let value = from_reader(value_bytes.by_ref())?;
-    Ok(value)
-}
-
 fn validate_subject_or_issuer(subject_or_issuer: &str) -> Result<()> {
     // The subject and issuer fields are the UDS or CDI IDs in hex encoded lower case.
     let id = hex::decode(subject_or_issuer)
@@ -512,13 +512,13 @@ fn sdv_boot_mode_into_value() {
 
 #[test]
 fn sdv_boot_mode_from_str_err() {
-    assert!(SdvBootMode::try_from("foo".to_owned()).is_err());
+    assert!(SdvBootMode::try_from("foo").is_err());
 }
 
 #[test]
 fn sdv_boot_mode_from_str_ok() -> anyhow::Result<()> {
-    assert_eq!(SdvBootMode::Locked, SdvBootMode::try_from(LOCKED.to_owned())?);
-    assert_eq!(SdvBootMode::Unlocked, SdvBootMode::try_from(UNLOCKED.to_owned())?);
+    assert_eq!(SdvBootMode::Locked, SdvBootMode::try_from(LOCKED)?);
+    assert_eq!(SdvBootMode::Unlocked, SdvBootMode::try_from(UNLOCKED)?);
     Ok(())
 }
 
@@ -531,23 +531,14 @@ fn android_verified_boot_state_into_value() {
 
 #[test]
 fn android_verified_boot_state_from_str_err() {
-    assert!(AndroidVerifiedBootState::try_from("foo".to_owned()).is_err());
+    assert!(AndroidVerifiedBootState::try_from("foo").is_err());
 }
 
 #[test]
 fn android_verified_boot_state_from_str_ok() -> anyhow::Result<()> {
-    assert_eq!(
-        AndroidVerifiedBootState::Green,
-        AndroidVerifiedBootState::try_from(GREEN.to_owned())?
-    );
-    assert_eq!(
-        AndroidVerifiedBootState::Yellow,
-        AndroidVerifiedBootState::try_from(YELLOW.to_owned())?
-    );
-    assert_eq!(
-        AndroidVerifiedBootState::Orange,
-        AndroidVerifiedBootState::try_from(ORANGE.to_owned())?
-    );
+    assert_eq!(AndroidVerifiedBootState::Green, AndroidVerifiedBootState::try_from(GREEN)?);
+    assert_eq!(AndroidVerifiedBootState::Yellow, AndroidVerifiedBootState::try_from(YELLOW)?);
+    assert_eq!(AndroidVerifiedBootState::Orange, AndroidVerifiedBootState::try_from(ORANGE)?);
     Ok(())
 }
 
