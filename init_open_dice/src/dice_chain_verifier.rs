@@ -270,47 +270,53 @@ impl VerifiedSdvDiceChain {
         // Chain::from_cbor() verifies, not just parses the DICE chain, and Session contains the
         // options for the verification.
         let android_sdv_dice_chain = dice::Chain::from_cbor(&hwtrust_session(), dice_cert_chain)?;
-        // Verifying that the security version field of the configuration descriptor is present in all
-        // layers.
-        // Note that the android.16 profile version already makes the security version required, and
-        // Chain::from_cbor() would verify its presence if Android15 was not allowed in the Options,
-        // which would make this check redundant. However, the android.16 profile version is still WIP.
+
+        let mut found_rkp_vm_marker = false;
+        let mut vm_instance_name: Option<String> = None;
         for payload in android_sdv_dice_chain.payloads().iter() {
-            payload
-                .config_desc()
-                .security_version()
-                .ok_or_else(|| anyhow!("Security Version is required on all layers"))?;
             validate_subject_or_issuer(payload.issuer())?;
             validate_subject_or_issuer(payload.subject())?;
-        }
 
-        let mut first_vm_specific_payload: Option<&dice::Payload> = None;
-        // Getting the first layer that has the RKP VM Marker set, and there can only be one
-        for payload_with_rkp_vm_marker in android_sdv_dice_chain
-            .payloads()
-            .iter()
-            .filter(|payload| payload.config_desc().rkp_vm_marker())
-        {
-            if first_vm_specific_payload.is_none() {
-                first_vm_specific_payload = Some(payload_with_rkp_vm_marker);
-            } else {
-                bail!("RKP VM Marker is required on the first VM specific layer of the Android DICE chain, and must not present on any other layer");
+            let config_desc = payload.config_desc();
+            // Verifying that the security version field of the configuration descriptor is present
+            // in all layers.
+            // Note that the android.16 profile version already makes the security version
+            // required, and Chain::from_cbor() would verify its presence if Android15 was not
+            // allowed in the Options, which would make this check redundant. However, the
+            // android.16 profile version is still WIP.
+            config_desc
+                .security_version()
+                .ok_or_else(|| anyhow!("Security Version is required on all layers"))?;
+
+            if config_desc.rkp_vm_marker() {
+                ensure!(!found_rkp_vm_marker, "RKP VM Marker must be only set on a single layer");
+                found_rkp_vm_marker = true;
+            }
+
+            if let Some(component_instance_name) = config_desc.component_instance_name() {
+                if let Some(ref previous_vm_instance_name) = vm_instance_name {
+                    ensure!(
+                        previous_vm_instance_name == component_instance_name,
+                        "The Component Instance Names must match within the chain"
+                    );
+                } else {
+                    vm_instance_name = Some(component_instance_name.to_owned());
+                }
             }
         }
 
-        let first_vm_specific_configuration_descriptor = first_vm_specific_payload
-        .ok_or_else(|| anyhow!("RKP VM Marker is required on the first VM specific layer of the Android DICE chain"))?
-        .config_desc();
+        // The RKP VM marker must be included as early as possible after the point of divergence
+        // between TEE and non-TEE components (i.e. the Android SDV DICE chain) in the DICE chain,
+        // prior to loading the Android Bootloader (ABL).
+        ensure!(
+            found_rkp_vm_marker,
+            "RKP VM Marker is required on the first layer after the point of divergence from the TEE components"
+        );
 
-        let vm_instance_name = first_vm_specific_configuration_descriptor.component_instance_name()
-        .ok_or_else(
-            || anyhow!("Component Instance Name is required on the first VM specific layer of the Android DICE Chain")
-            )?
-        .to_owned();
-
-        if vm_instance_name.is_empty() {
-            bail!("Component Instance Name on the first VM specific layer of the Android DICE Chain cannot be empty");
-        }
+        let vm_instance_name = vm_instance_name.ok_or_else(|| {
+            anyhow!("Component Instance Name is required on the first VM specific layer")
+        })?;
+        ensure!(!vm_instance_name.is_empty(), "Component Instance Name cannot be empty");
 
         // The Android CDI's configuration descriptor is the last in the payloads array.
         let android_cdi_configuration_descriptor = android_sdv_dice_chain
