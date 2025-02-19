@@ -450,7 +450,7 @@ fn validate_subject_or_issuer(subject_or_issuer: &str) -> Result<()> {
         "hex encoded value in subject or issuer {subject_or_issuer} has an invalid size"
     );
     ensure!(
-        subject_or_issuer.chars().all(|c| c.is_lowercase()),
+        subject_or_issuer.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()),
         "Subject or issuer {subject_or_issuer} is not a lower case hex encoded value"
     );
     Ok(())
@@ -547,8 +547,8 @@ fn android_verified_boot_state_from_str_ok() -> anyhow::Result<()> {
 
 #[test]
 fn subject_or_issuer_ok() -> anyhow::Result<()> {
-    let id_hex = vec![b'a'; ID_SIZE * 2];
-    validate_subject_or_issuer(&String::from_utf8(id_hex)?)?;
+    validate_subject_or_issuer(&String::from_utf8(vec![b'a'; ID_SIZE * 2])?)?;
+    validate_subject_or_issuer(&String::from_utf8(vec![b'0'; ID_SIZE * 2])?)?;
     Ok(())
 }
 
