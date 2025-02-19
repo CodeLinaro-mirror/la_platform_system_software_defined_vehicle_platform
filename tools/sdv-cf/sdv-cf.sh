@@ -6,7 +6,7 @@ TOOL_NAME=$(basename "$0")
 COMMAND=""
 DICE_HANDOVER_FILENAME=""
 SDV_INSTANCE_NAME=""
-FACTORY_TRUST="00"
+FACTORY_TRUST=""
 SDV_BOOT_MODE="unlocked"
 AUTHZ_ENABLE="true"
 PREPROVISIONED=0
@@ -30,8 +30,9 @@ print_help() {
   echo "  -b|--boot_mode=...     [OPTIONAL] The SDV Boot Mode. Either locked or unlocked. Default: $SDV_BOOT_MODE"
   echo "  -f|--factory_trust=... [OPTIONAL] The VVMFactoryTrust. Default: $FACTORY_TRUST"
   echo "  -z|--authz_enable=...  [OPTIONAL] Enable/Disable Authz. Either true or false. Default: $AUTHZ_ENABLE"
-  echo "  -p|--preprovisioned    [OPTIONAL] Use a pre-provisioned vvmtruststore image and a matching"
-  echo "                         vvmfactorytrust. It cannot be used in conjunction with -f."
+  echo "  -p|--preprovisioned    [OPTIONAL] Use a pre-provisioned vvmtruststore image."
+  echo "                         Automatically sets the matching VVMFactoryTrust that can be"
+  echo "                         overridden using -f."
   echo "  -a|--dice_authn        Use DICE-based VM authentication"
   echo "  -h|--help              Prints what you're seeing here an exits."
 }
@@ -121,23 +122,24 @@ else
 fi
 
 if [ "${PREPROVISIONED}" -eq 1 ]; then
-  if [ "${FACTORY_TRUST}" -ne "00" ]; then
-    echo "--preprovisioned cannot be used together with --factory_trust."
-    exit 1
-  fi
-
-  if [ "${DICE_AUTHN}" -eq 1 ]; then
-    # SHA256(uds_pubs)
-    FACTORY_TRUST="c779a73d0595a6814ba0414a419e99ad4026ad0feb603f2ad80ee6a9e4d1adb7"
-  else
-    # SHA256(vm_certs)
-    FACTORY_TRUST="d2f60db6f242f4f186235de3c0150b33f731c09f711b317a4158ef905a140ff3"
+  if [ -z "${FACTORY_TRUST}" ]; then
+    if [ "${DICE_AUTHN}" -eq 1 ]; then
+      # SHA256(uds_pubs)
+      FACTORY_TRUST="c779a73d0595a6814ba0414a419e99ad4026ad0feb603f2ad80ee6a9e4d1adb7"
+    else
+      # SHA256(vm_certs)
+      FACTORY_TRUST="d2f60db6f242f4f186235de3c0150b33f731c09f711b317a4158ef905a140ff3"
+    fi
   fi
 
   # TODO: b/379662565 - Use a single preprovisioned image for all instances
   #                     of vvmconfig.example.
   VVMTRUSTSTORE_IMG_FILENAME="vvmtruststore_preprovisioned_$SDV_INSTANCE_NAME.img"
 else
+  if [ -z "${FACTORY_TRUST}" ]; then
+    # 00 indicates that the factory trust has not yet been written.
+    FACTORY_TRUST="00"
+  fi
   VVMTRUSTSTORE_IMG_FILENAME="vvmtruststore.img"
 fi
 
