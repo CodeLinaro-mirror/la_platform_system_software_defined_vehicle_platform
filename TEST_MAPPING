@@ -27,9 +27,15 @@
     },
     {
       "name": "oem_update_state_test"
+    },
+    {
+      "name": "sdv_pstore_test"
     }
   ],
   "sdv_platform_tests_postsubmit": [
+    {
+      "name": "data_partition_persistence_test"
+    },
     {
       "name": "init_open_dice_test"
     },
@@ -61,6 +67,9 @@
     }
   ],
   "sdv_platform_integration_tests_presubmit": [
+    {
+      "name": "sdv_keymint_test"
+    },
     {
       "name": "sdv_partitions_test"
     }
