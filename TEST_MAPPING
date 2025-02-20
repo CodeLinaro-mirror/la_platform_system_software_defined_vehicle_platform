@@ -34,10 +34,10 @@
   ],
   "sdv_platform_tests_postsubmit": [
     {
-      "name": "data_partition_persistence_test"
+      "name": "android_sdv_dice_chain_test"
     },
     {
-      "name": "init_open_dice_test"
+      "name": "data_partition_persistence_test"
     },
     {
       "name": "libuser_repository_tests"

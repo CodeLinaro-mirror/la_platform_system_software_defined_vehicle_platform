@@ -20,7 +20,7 @@ fn get_dice_chain_provider_service() -> anyhow::Result<binder::Strong<dyn IDiceC
 //    Android SDV DICE chain.
 // Thus, this test can be used to verify the platform integration of the Android SDV DICE chain.
 #[test]
-fn dice_chain_from_init_open_dice_is_a_valid_sdv_android_dice_chain() -> anyhow::Result<()> {
+fn android_sdv_dice_chain_is_valid() -> anyhow::Result<()> {
     let dice_chain_provider = get_dice_chain_provider_service()?;
 
     let dice_chain =

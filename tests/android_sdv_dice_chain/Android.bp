@@ -1,13 +1,13 @@
-// Copyright 2024 Google LLC
+// Copyright 2025 Google LLC
 
 package {
     default_applicable_licenses: ["sdv_license"],
 }
 
 rust_test {
-    name: "init_open_dice_test",
+    name: "android_sdv_dice_chain_test",
     team: "trendy_team_automotive",
-    srcs: ["init_open_dice_test.rs"],
+    srcs: ["android_sdv_dice_chain_test.rs"],
     defaults: [
         "sdv@rust_defaults",
     ],
