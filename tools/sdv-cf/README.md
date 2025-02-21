@@ -2,12 +2,12 @@
 
 # SDV Cuttlefish scripts
 
-A collection of scripts to help managing SDV cuttlefish VMs.
+A collection of scripts to help managing sample SDV cuttlefish VMs.
 
 ## sdv-cf
 
 `sdv-cf` is a tool that helps putting toguether the very long list of parameters
-needed to properly create or start an SDV VM with Cuttlefish.
+needed to properly create or start a sample SDV VM with Cuttlefish.
 
 ## sdv-avb-lock
 

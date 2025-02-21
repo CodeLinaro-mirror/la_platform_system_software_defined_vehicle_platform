@@ -14,8 +14,8 @@ DICE_AUTHN="0"
 
 print_help() {
   echo "Helps putting toguether the very long list of parameters needed to properly create or"
-  echo "start an SDV VM with Cuttlefish."
-  echo "It expects an SDV lunch target that was built with: m && m custom_images"
+  echo "start a sample SDV VM with Cuttlefish."
+  echo "It expects either an sdv_core_cf or an sdv_ivi_cf lunch target that was built with: m && m custom_images"
   echo ""
   echo "Usage:"
   echo "$TOOL_NAME COMMAND OPTIONS"
