@@ -511,7 +511,13 @@ class Module:
     #   * Vendor variants will get a <lib name>.vendor.so
     # Use the `stem` parameter to enforce the original filename, regardless of
     # how the Soong module is named.
-    if self.soong_rule == soong.RuleType.CC_PREBUILT_LIBRARY_SHARED:
+    #
+    # The exception to the rule above are stub libraries, which should have their
+    # concrete implementation deployed to the filesystem, though, having the stubs
+    # deployed (with a different filename) doesn't hurt.
+    #
+    # Particularly for SDV, the only stubs present are `sdv_comms_*_(stub|ffi)`.
+    if (self.soong_rule == soong.RuleType.CC_PREBUILT_LIBRARY_SHARED) and not is_comms_stub(module["name"]):
       if android_module:
         android_module["stem"] = Path(android_module["srcs"][0]).stem
 
