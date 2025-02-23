@@ -337,6 +337,8 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
         r"^libsdvgatewayclient@cc_defaults.*$"
     ],
 
+    "sdv_gateway/libsdvgatewayclient/include/*": [],
+
     "service_authz/enforcement_flag/test_configs/*": [],
 
     "service_bundles_registry/aidl/**/*": [
@@ -503,6 +505,10 @@ SDV_MODULES_TEMPLATES = {
   # libsdv_dt_core header files
   "libsdv_dt_core": {
     "export_include_dirs": ["libsdv_dt_core/include"]
+  },
+  # libsdvgatewayclient header files
+  "libsdvgatewayclient": {
+    "export_include_dirs": ["libsdvgatewayclient/include"]
   },
   # telemetry sample app on the vendor partition
   "telemetry_java_sample_ivi_publisher": {
