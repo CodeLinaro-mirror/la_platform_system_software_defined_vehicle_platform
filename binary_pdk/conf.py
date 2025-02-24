@@ -37,6 +37,7 @@ HOST_PREBUILT_DIR = Path("host")
 CORE_MODULES = [
   "AUTOMOTIVE_SERVICES",
   "BASE_SERVICES",
+  "BINARY_PDK", # additional modules that we need for the binary PDK
   "CORE_SERVICES",
   "CORE_TELEMETRY",
   "PLATFORM",
@@ -295,6 +296,45 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^com\.sdv\.google\.sample\.apex.*$"
     ],
 
+    # NativeSdvGatewayTestApp
+    "samples/sdv_gateway/NativeSdvGatewayTestApp/*": [
+      r"^native_sdv_gateway_test_app.*$",
+      r"^native_test_app_acl_policy.*$",
+      r"^sunroof_server_acl_policy.*$",
+    ],
+
+    # Dependencies for NativeSdvGatewayTestApp
+    "samples/sdv_gateway/proto/*": [
+      r"^cluster_protos.*$",
+      r"^ClusterStub_cc.*$",
+      r"^ClusterStub_h.*$",
+      r"^mirror_protos.*$",
+      r"^MirrorProto.*$",
+      r"^sunroof_protos.*$",
+      r"^SunroofStub_cc.*$",
+      r"^SunroofStub_h.*$",
+      r"^tire_protos.*$",
+      r"^TireProto.*$",
+      r"^tpms_protos.*$",
+      r"^TpmsStub_cc.*$",
+      r"^TpmsStub_h.*$",
+    ],
+
+    "samples/sdv_gateway/rpc/cluster/catalog/*": [
+      r"^libstable_sample_cluster_proto.*$",
+      r"^stable_sample_cluster_proto_files.*$",
+    ],
+
+    "samples/sdv_gateway/rpc/sunroof/catalog/*": [
+      r"^libstable_sample_sunroof_proto.*$",
+      r"^stable_sample_sunroof_proto_files.*$",
+    ],
+
+    "samples/sdv_gateway/rpc/tpms/catalog/*": [
+      r"^libstable_sample_tpms_proto.*$",
+      r"^stable_sample_tpms_proto_files.*$",
+    ],
+
     # Common SDV libraries
     "sdv/Android.bp": [],
     "sdv/src/*": [
@@ -335,6 +375,8 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     "sdv_gateway/defaults/Android.bp": [
         r"^libsdvgatewayclient@cc_defaults.*$"
     ],
+
+    "sdv_gateway/libsdvgatewayclient/include/*": [],
 
     "service_authz/enforcement_flag/test_configs/*": [],
 
@@ -502,6 +544,10 @@ SDV_MODULES_TEMPLATES = {
   # libsdv_dt_core header files
   "libsdv_dt_core": {
     "export_include_dirs": ["libsdv_dt_core/include"]
+  },
+  # libsdvgatewayclient header files
+  "libsdvgatewayclient": {
+    "export_include_dirs": ["libsdvgatewayclient/include"]
   },
   # telemetry sample app on the vendor partition
   "telemetry_java_sample_ivi_publisher": {
