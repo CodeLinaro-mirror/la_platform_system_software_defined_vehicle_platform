@@ -11,6 +11,7 @@ SDV_BOOT_MODE="unlocked"
 AUTHZ_ENABLE="true"
 PREPROVISIONED=0
 DICE_AUTHN="0"
+ENFORCE_SELINUX="true"
 
 print_help() {
   echo "Helps putting toguether the very long list of parameters needed to properly create or"
@@ -21,20 +22,21 @@ print_help() {
   echo "$TOOL_NAME COMMAND OPTIONS"
   echo ""
   echo "Commands:"
-  echo "  create                 Issues a \"cvd create\""
-  echo "  start                  Issues a \"cvd start\""
+  echo "  create                    Issues a \"cvd create\""
+  echo "  start                     Issues a \"cvd start\""
   echo ""
   echo "Options:"
-  echo "  -i|--instance_name=... The SDV VM instance name"
-  echo "  -d|--dice_handover=... [OPTIONAL] The init_open_dice DICE handover file."
-  echo "  -b|--boot_mode=...     [OPTIONAL] The SDV Boot Mode. Either locked or unlocked. Default: $SDV_BOOT_MODE"
-  echo "  -f|--factory_trust=... [OPTIONAL] The VVMFactoryTrust. Default: $FACTORY_TRUST"
-  echo "  -z|--authz_enable=...  [OPTIONAL] Enable/Disable Authz. Either true or false. Default: $AUTHZ_ENABLE"
-  echo "  -p|--preprovisioned    [OPTIONAL] Use a pre-provisioned vvmtruststore image."
-  echo "                         Automatically sets the matching VVMFactoryTrust that can be"
-  echo "                         overridden using -f."
-  echo "  -a|--dice_authn        Use DICE-based VM authentication"
-  echo "  -h|--help              Prints what you're seeing here an exits."
+  echo "  -i|--instance_name=...   The SDV VM instance name"
+  echo "  -d|--dice_handover=...   [OPTIONAL] The init_open_dice DICE handover file."
+  echo "  -b|--boot_mode=...       [OPTIONAL] The SDV Boot Mode. Either locked or unlocked. Default: $SDV_BOOT_MODE"
+  echo "  -f|--factory_trust=...   [OPTIONAL] The VVMFactoryTrust. Default: $FACTORY_TRUST"
+  echo "  -z|--authz_enable=...    [OPTIONAL] Enable/Disable Authz. Either true or false. Default: $AUTHZ_ENABLE"
+  echo "  -p|--preprovisioned      [OPTIONAL] Use a pre-provisioned vvmtruststore image."
+  echo "                           Automatically sets the matching VVMFactoryTrust that can be"
+  echo "                           overridden using -f."
+  echo "  -s|--enforce_selinux=... [OPTIONAL] Enable/disable SELinux. Default: $ENFORCE_SELINUX"
+  echo "  -a|--dice_authn          Use DICE-based VM authentication"
+  echo "  -h|--help                Prints what you're seeing here an exits."
 }
 
 if [ "$#" -eq 0 ]; then
@@ -70,6 +72,10 @@ for i in "$@"; do
       ;;
     -a|--dice_authn)
       DICE_AUTHN="1"
+      shift # past argument
+      ;;
+    -s=*|--enforce_selinux=*)
+      ENFORCE_SELINUX="${i#*=}"
       shift # past argument
       ;;
     -h|--help)
@@ -191,6 +197,7 @@ set -o xtrace
 cvd \
  -instance_name="$SDV_INSTANCE_NAME" \
  "$COMMAND" \
+ -guest_enforce_security="$ENFORCE_SELINUX" \
  -report_anonymous_usage_stats=y \
  -extra_bootconfig_args="$PARAMS" \
  -vvmtruststore_path="$ANDROID_PRODUCT_OUT/$VVMTRUSTSTORE_IMG_FILENAME"
