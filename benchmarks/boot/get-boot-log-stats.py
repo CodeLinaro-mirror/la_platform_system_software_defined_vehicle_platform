@@ -118,12 +118,12 @@ def get_timings_from_logcat(
       ),
       Stage(
           name='update-manager-started',
-          tag='sdv_update_manager_ag..',
+          tag='sdv_update_manager_agen',
           regex=r'sdv_update_manager_agent has started successfully',
       ),
       Stage(
           name='vsidl-provider-agent-started',
-          tag='sdv_vsidl_provider_ag..',
+          tag='sdv_vsidl_provider_agen',
           regex=r'sdv_vsidl_provider_agent has started successfully',
       ),
       Stage(
@@ -145,6 +145,16 @@ def get_timings_from_logcat(
           name='someip-broker-agent-started',
           tag='someip_broker_agent',
           regex=r'SOME/IP Broker has started successfully',
+      ),
+        Stage(
+          name='dt-agent-started',
+          tag='sdv_dt_agent',
+          regex=r'dt_agent has started successfully',
+      ),
+         Stage(
+          name='rpc-agent-started',
+          tag='RpcAgent',
+          regex=r'rpcagent has started successfully',
       ),
       Stage(
           name='all-bundles-started',
