@@ -77,7 +77,7 @@ mod tests {
     use crypto_rpc::cert::{build_ec_private_key, public_from_private};
     use diced_open_dice::bcc_handover_parse;
     use hwtrust::{dice::Chain, publickey::PublicKey};
-    use open_dice_driver::SdvDiceArtifacts;
+    use open_dice_driver::DiceArtifactsWithDiceChain;
     use openssl::pkey::{PKey, Private};
     use sample_dice_handover::{dice_artifacts_to_value, DiceArtifactsBuilder};
     use sdv_dice::hwtrust_session;
@@ -91,7 +91,7 @@ mod tests {
     fn certify_signing_key_ok() -> anyhow::Result<()> {
         let dice_handover_cbor = generate_dice_handover_cbor()?;
         let bcc_handover = bcc_handover_parse(&dice_handover_cbor)?;
-        let dice_artifacts = SdvDiceArtifacts::from_diced_handover(bcc_handover)?;
+        let dice_artifacts = DiceArtifactsWithDiceChain::from_diced_handover(bcc_handover)?;
 
         let subject_private_key: PKey<Private> = build_ec_private_key()?.try_into()?;
         let subject_public_key: PublicKey =

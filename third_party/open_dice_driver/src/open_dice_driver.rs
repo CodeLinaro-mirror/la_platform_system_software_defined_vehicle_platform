@@ -1,15 +1,29 @@
-// Copyright 2024 Google LLC
+// Copyright 2022, The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
 
 //! Logic for handling the DICE values and boot operations.
 
-mod sdv_dice_artifacts;
+// TODO: b/354858311 - upstream changes and remove this file.
+
+mod dice_artifacts_with_dice_chain;
 
 use anyhow::{bail, Context, Result};
 #[cfg(not(feature = "from_file"))]
 use byteorder::{NativeEndian, ReadBytesExt};
+pub use dice_artifacts_with_dice_chain::DiceArtifactsWithDiceChain;
 use diced_open_dice::bcc_handover_parse;
 use libc::{c_void, mmap, munmap, MAP_FAILED, MAP_PRIVATE, PROT_READ};
-pub use sdv_dice_artifacts::SdvDiceArtifacts;
 use std::fs;
 use std::os::unix::io::AsRawFd;
 use std::path::{Path, PathBuf};
@@ -26,12 +40,12 @@ pub struct DiceDriver<'a> {
     /// Size of the mmap.
     mmap_size: usize,
     /// DICE artifacts.
-    dice_artifacts: SdvDiceArtifacts<'a>,
+    dice_artifacts: DiceArtifactsWithDiceChain<'a>,
 }
 
 impl DiceDriver<'_> {
-    /// Expose internal DiceArtifacts
-    pub fn dice_artifacts(&self) -> &SdvDiceArtifacts {
+    /// Expose internal DiceArtifactsWithDiceChain
+    pub fn dice_artifacts(&self) -> &DiceArtifactsWithDiceChain {
         &self.dice_artifacts
     }
 
@@ -55,7 +69,7 @@ impl DiceDriver<'_> {
         // successfully mapped into the process address space so it will be
         // accessible and not referenced from anywhere else.
         unsafe { slice::from_raw_parts((mmap_addr as *const u8).as_ref().unwrap(), mmap_size) };
-        let dice_artifacts = SdvDiceArtifacts::from_diced_handover(
+        let dice_artifacts = DiceArtifactsWithDiceChain::from_diced_handover(
             bcc_handover_parse(mmap_buf).context("Failed to parse DICE Handover")?,
         )?;
         Ok(DiceDriver {

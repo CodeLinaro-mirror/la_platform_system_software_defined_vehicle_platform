@@ -5,44 +5,6 @@ package {
 }
 
 rust_defaults {
-    name: "libopen_dice_driver@rust_defaults",
-    crate_name: "open_dice_driver",
-    srcs: ["src/open_dice_driver.rs"],
-    defaults: [
-        "sdv@rust_defaults",
-    ],
-    prefer_rlib: true,
-    rustlibs: [
-        "libanyhow",
-        "libbyteorder",
-        "liblibc",
-        "liblog_rust",
-        "libnix",
-        "libdiced_open_dice",
-    ],
-    vendor_available: true,
-}
-
-rust_library {
-    name: "libopen_dice_driver",
-    defaults: [
-        "libopen_dice_driver@rust_defaults",
-    ],
-}
-
-rust_library {
-    name: "libopen_dice_driver_from_file",
-    defaults: [
-        "libopen_dice_driver@rust_defaults",
-    ],
-    features: [
-        // The DICE chain is read from a regular file on the filesystem
-        // TODO: b/369046538 - use `cfgs` instead of `features`
-        "from_file",
-    ],
-}
-
-rust_defaults {
     name: "libdice_chain_verifier@rust_defaults",
     srcs: ["src/dice_chain_verifier.rs"],
     defaults: [
