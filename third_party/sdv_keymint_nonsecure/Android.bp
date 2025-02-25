@@ -1,7 +1,20 @@
-// Copyright 2024 Google LLC
-
 package {
-    default_applicable_licenses: ["sdv_license"],
+    default_applicable_licenses: ["hardware_interfaces_license_in_sdv"],
+}
+
+// TODO: b/397959248 - upstream the changes in the default non-secure KeyMint that was required for
+//       SDV to AOSP, and remove this fork.
+
+license {
+    name: "hardware_interfaces_license_in_sdv",
+    visibility: [":__subpackages__"],
+    license_kinds: [
+        "SPDX-license-identifier-Apache-2.0",
+        "SPDX-license-identifier-NCSA",
+    ],
+    license_text: [
+        "NOTICE",
+    ],
 }
 
 vintf_fragment {
