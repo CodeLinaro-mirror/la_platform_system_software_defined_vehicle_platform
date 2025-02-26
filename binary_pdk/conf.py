@@ -175,7 +175,7 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     ],
     "diagnostics/README.md": [],
     "diagnostics/serde/**/*": [
-      r"^libsdv_v1_uds_serde.*$",
+      r"^libsdv_uds_serde_v1.*$",
     ],
     "diagnostics/vsidl/**/*": [
       r"^libcom_sdv_google_diagnostics_authentication_authentication_service_rpc_rs.*$",
