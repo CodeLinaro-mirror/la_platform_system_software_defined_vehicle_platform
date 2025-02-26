@@ -19,6 +19,9 @@ rust_defaults {
         "libdiced_open_dice",
     ],
     vendor_available: true,
+    visibility: [
+        "//system/software_defined_vehicle/platform/init_open_dice",
+    ],
 }
 
 rust_library {

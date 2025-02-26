@@ -1,65 +1,32 @@
-// Copyright 2024 Google LLC
+// Copyright 2021, The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
 
-//! Constructs a sample SDV DICE handover as a file for testing and validation
-//! The code for generating the sample DICE chain in the DICE handover was taken from AVF's
-//! diced_sample_inputs::make_sample_bcc_and_cdis(), and was modified
-//! 1. to include the SDV specific fields in the last,  Android CDI layer, see
-//!    generate_sdv_config_descriptor_cbor() and its usage
-//! 2. to have a Security Version field for all CDI layers, because it's required in the SDV
-//!    Profile for DICE.
+//! This module provides a set of sample input values for a DICE chain, a sample UDS,
+//! as well as tuple of CDIs and BCC derived thereof.
+
+// TODO: b/399341638 - upstream and remove this fork.
 
 use anyhow::{anyhow, Context, Result};
 use ciborium::{de, ser, value::Value};
 use coset::{
     iana, Algorithm, AsCborValue, CborSerializable, CoseKey, KeyOperation, KeyType, Label,
 };
-use dice_chain_verifier::SdvConfigValues;
 use diced_open_dice::{
-    derive_cdi_private_key_seed, keypair_from_seed, retry_bcc_format_config_descriptor,
-    retry_bcc_main_flow, retry_dice_main_flow, Cdi, CdiValues, Config, DiceArtifacts,
-    DiceConfigValues, DiceMode, InputValues, OwnedDiceArtifacts, HASH_SIZE, HIDDEN_SIZE,
+    derive_cdi_private_key_seed, keypair_from_seed, retry_bcc_main_flow, retry_dice_main_flow, Cdi,
+    Config, DiceArtifacts, DiceConfigValues, DiceMode, InputValues, OwnedDiceArtifacts, HASH_SIZE,
+    HIDDEN_SIZE,
 };
-
-/// OwnedSdvDiceArtifacts stores the open profile for DICE artifacts until the Android SDV CDI
-/// layer. It consists of
-/// 1. The Attestation CDI value
-/// 2. The Sealing CDI value
-/// 3. The DICE chain
-#[derive(Debug)]
-pub struct OwnedSdvDiceArtifacts {
-    cdi_values: CdiValues,
-    dice_chain: Vec<u8>,
-}
-
-impl OwnedSdvDiceArtifacts {
-    /// Returns the CDI attest
-    pub fn cdi_attest(&self) -> &Cdi {
-        &self.cdi_values.cdi_attest
-    }
-
-    /// Returns the Sealing CDI value
-    pub fn cdi_seal(&self) -> &Cdi {
-        &self.cdi_values.cdi_seal
-    }
-
-    /// Returns the DICE chain
-    pub fn dice_chain(&self) -> &[u8] {
-        &self.dice_chain
-    }
-
-    fn from_owned_dice_artifacts(owned_dice_artifacts: OwnedDiceArtifacts) -> Result<Self> {
-        Ok(OwnedSdvDiceArtifacts {
-            cdi_values: CdiValues {
-                cdi_attest: *owned_dice_artifacts.cdi_attest(),
-                cdi_seal: *owned_dice_artifacts.cdi_seal(),
-            },
-            dice_chain: owned_dice_artifacts
-                .bcc()
-                .ok_or_else(|| anyhow!("DICE chain must be present in an SDV DICE handover"))?
-                .to_vec(),
-        })
-    }
-}
 
 /// The following values are Input values for the DICE chain for all layers in the sample DICE
 /// chain. See https://pigweed.googlesource.com/open-dice/+/HEAD/docs/specification.md#input-values
@@ -144,30 +111,21 @@ pub fn uds_public_key_from_uds(uds: &Cdi) -> Result<CoseKey> {
 }
 
 /// Builder for DiceArtifacts
-pub struct DiceArtifactsBuilder {
+pub struct TestDiceArtifactsBuilder {
     /// The Unique Device Secret (UDS).
     pub uds: Cdi,
-    /// Configuration values to be used in the Android SDV CDI.
-    pub sdv_config_values: SdvConfigValues,
-    /// The SDV VM Instance Name.
-    /// Will be set as the Component Instance Name of the Android SDV CDI.
-    pub vm_instance_name: String,
+    /// Additional configuration values to be added to the Android CDI.
+    pub additional_leaf_cdi_config_values: Vec<(Value, Value)>,
+    /// The Component Instance Name to be set on the Android CDI.
+    pub component_instance_name: String,
 }
 
-impl DiceArtifactsBuilder {
-    /// Creates a new DiceArtifactsBuilder containing sample values.
-    pub fn new_with_sample_values() -> Self {
-        Self {
-            uds: create_random_uds(),
-            sdv_config_values: SdvConfigValues::new_with_sample_values(),
-            vm_instance_name: "instance1".to_owned(),
-        }
-    }
+impl TestDiceArtifactsBuilder {
     /// Constructs DICE artifacts from the sample input.
     ///
     /// The DICE chain is of the following structure:
     /// public key derived from UDS -> ABL certificate -> AVB certificate -> Android certificate
-    pub fn build(self) -> Result<OwnedSdvDiceArtifacts> {
+    pub fn build(self) -> Result<OwnedDiceArtifacts> {
         // Gets the root public key in DICE chain (BCC).
         let public_key_value = uds_public_key_from_uds(&self.uds)?
             .to_cbor_value()
@@ -178,10 +136,10 @@ impl DiceArtifactsBuilder {
             component_name: Some(c"ABL"),
             component_version: Some(1),
             resettable: true,
-            security_version: Some(2), // Required field in the SDV DICE chain
+            security_version: Some(2),
             ..Default::default()
         };
-        let config_descriptor = retry_bcc_format_config_descriptor(&config_values)?;
+        let config_descriptor = generate_config_descriptor_cbor(config_values, &[], None)?;
         let input_values = InputValues::new(
             CODE_HASH_ABL,
             Config::Descriptor(config_descriptor.as_slice()),
@@ -203,10 +161,10 @@ impl DiceArtifactsBuilder {
             component_name: Some(c"AVB"),
             component_version: Some(1),
             resettable: true,
-            security_version: Some(2), // Required field in the SDV DICE chain
+            security_version: Some(2),
             ..Default::default()
         };
-        let config_descriptor = retry_bcc_format_config_descriptor(&config_values)?;
+        let config_descriptor = generate_config_descriptor_cbor(config_values, &[], None)?;
         let input_values = InputValues::new(
             CODE_HASH_AVB,
             Config::Descriptor(config_descriptor.as_slice()),
@@ -228,10 +186,10 @@ impl DiceArtifactsBuilder {
             security_version: Some(20241105),
             rkp_vm_marker: true,
         };
-        let config_descriptor = generate_sdv_config_descriptor_cbor(
+        let config_descriptor = generate_config_descriptor_cbor(
             config_values,
-            self.sdv_config_values,
-            self.vm_instance_name,
+            &self.additional_leaf_cdi_config_values,
+            Some(self.component_instance_name),
         )?;
         let input_values = InputValues::new(
             [0u8; HASH_SIZE], // code_hash
@@ -240,23 +198,22 @@ impl DiceArtifactsBuilder {
             DiceMode::kDiceModeNormal,
             [0u8; HIDDEN_SIZE], // hidden
         );
-        let owned_dice_artifacts = retry_bcc_main_flow(
+        retry_bcc_main_flow(
             dice_artifacts.cdi_attest(),
             dice_artifacts.cdi_seal(),
             dice_artifacts.bcc().ok_or_else(|| anyhow!("bcc is none"))?,
             &input_values,
         )
-        .context("DiceArtifactsBuilder: Failed to run second bcc main flow")?;
-        OwnedSdvDiceArtifacts::from_owned_dice_artifacts(owned_dice_artifacts)
+        .context("DiceArtifactsBuilder: Failed to run second bcc main flow")
     }
 }
 
 /// Generates Configuration Descriptor that includes the fields from the Android Profile for DICE
-/// and the fields specific to SDV's Android layer, and serializes it into CBOR.
-fn generate_sdv_config_descriptor_cbor(
+/// and any additional config values, and serializes it into CBOR.
+fn generate_config_descriptor_cbor(
     config_values: DiceConfigValues,
-    sdv_config_values: SdvConfigValues,
-    vm_instance_name: String,
+    additional_config_values: &[(Value, Value)],
+    vm_instance_name: Option<String>,
 ) -> Result<Vec<u8>> {
     // From the Android Profile for DICE
     const COMPONENT_NAME: i64 = -70002;
@@ -265,6 +222,9 @@ fn generate_sdv_config_descriptor_cbor(
     const SECURITY_VERSION: i64 = -70005;
     const RKP_VM_MARKER: i64 = -70006;
     const COMPONENT_INSTANCE_NAME: i64 = -70007;
+
+    // Adding the map entries in the order specified by the Deterministically Encoded CBOR, see
+    // https://www.rfc-editor.org/rfc/rfc8949.html#name-core-deterministic-encoding
 
     let mut config = vec![];
     if let Some(component_name) = config_values.component_name {
@@ -292,102 +252,17 @@ fn generate_sdv_config_descriptor_cbor(
         config.push((Value::Integer(RKP_VM_MARKER.into()), Value::Null))
     }
 
-    // TODO: b/368535554 - cover the component_instance_name in
-    //       diced_open_dice::DiceConfigValues.
-    config.push((Value::Integer(COMPONENT_INSTANCE_NAME.into()), Value::Text(vm_instance_name)));
+    // TODO: b/399341638 - cover the component_instance_name in diced_open_dice::DiceConfigValues.
+    if let Some(vm_instance_name) = vm_instance_name {
+        config
+            .push((Value::Integer(COMPONENT_INSTANCE_NAME.into()), Value::Text(vm_instance_name)));
+    }
 
-    config.append(&mut sdv_config_values.to_value_map());
+    // TODO: b/399341638 - add the additional_config_values in the order specified by the
+    //       Deterministically Encoded CBOR
+    // TODO: b/399341638 - make sure that the additional_config_values do not collide with the
+    //       common ones.
+    config.append(&mut additional_config_values.to_owned());
 
     Ok(Value::Map(config).to_vec()?)
-}
-
-/// Returns a random Unique Device Secret (UDS)
-pub fn create_random_uds() -> Cdi {
-    rand::random::<Cdi>()
-}
-
-/// Converts the OwnedDiceArtifacts into the ciborium Value representation
-pub fn dice_artifacts_to_value(dice_artifacts: OwnedSdvDiceArtifacts) -> Result<Value> {
-    const CDI_ATTEST_KEY: i64 = 1;
-    const CDI_SEAL_KEY: i64 = 2;
-    const DICE_CHAIN_KEY: i64 = 3;
-    Ok(Value::Map(vec![
-        (Value::Integer(CDI_ATTEST_KEY.into()), Value::Bytes(dice_artifacts.cdi_attest().to_vec())),
-        (Value::Integer(CDI_SEAL_KEY.into()), Value::Bytes(dice_artifacts.cdi_seal().to_vec())),
-        // The DICE chain is stored as a serialized CBOR in the DICE chain field, it must be
-        // deserialized first so then the complete handover including the CDI values can be
-        // serialized together into CBOR.
-        (Value::Integer(DICE_CHAIN_KEY.into()), Value::from_slice(dice_artifacts.dice_chain())?),
-    ]))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use dice_chain_verifier::VerifiedSdvDiceChain;
-    use diced_open_dice::CDI_SIZE;
-
-    fn serialize_value_to_file(value: Value, path: &str) -> Result<()> {
-        // 1) serialize to ciborium map into CBOR
-        // 2) write CBOR data into file
-        std::fs::write(path, value.to_vec()?.as_slice())?;
-        Ok(())
-    }
-
-    /// Constructs, serializes into CBOR, and saves a sample SDV DICE handover in a
-    /// /data/local/tmp/sample_sdv_dice_handover.raw file.
-    #[test]
-    fn construct_and_save_sample_dice_handover() -> Result<()> {
-        let dice_artifacts = DiceArtifactsBuilder::new_with_sample_values()
-            .build()
-            .context("could not construct the DICE artifacts")?;
-
-        // Verify the DICE artifacts
-        const FULL_ZERO_CDI: Cdi = [0u8; CDI_SIZE];
-        assert!(!dice_artifacts.dice_chain().is_empty());
-        assert_ne!(dice_artifacts.cdi_attest(), &FULL_ZERO_CDI);
-        assert_ne!(dice_artifacts.cdi_seal(), &FULL_ZERO_CDI);
-
-        // Create a ciborium Value::Map from the OwnedDiceArtifacts deserializing the CBOR data in the
-        // bcc field
-        let dice_artifacts_value = dice_artifacts_to_value(dice_artifacts)?;
-        serialize_value_to_file(
-            dice_artifacts_value,
-            "/data/local/tmp/sample_sdv_dice_handover.raw",
-        )
-    }
-
-    /// Constructs a sample SDV DICE chain and verifies that it's a valid SDV DICE chain.
-    #[test]
-    fn constructed_sample_dice_chain_is_a_valid_sdv_dice_chain() -> Result<()> {
-        let dice_artifacts = DiceArtifactsBuilder::new_with_sample_values()
-            .build()
-            .context("could not construct the DICE artifacts")?;
-        VerifiedSdvDiceChain::from_cbor(dice_artifacts.dice_chain())
-            .context("DICE chain verification failed")?;
-        Ok(())
-    }
-
-    #[test]
-    fn constructing_a_sample_dice_chain_twice_from_the_same_input_gives_the_same_result(
-    ) -> Result<()> {
-        let vm_instance_name = "some_vm".to_owned();
-        let uds = create_random_uds();
-        let sdv_config_values = SdvConfigValues::new_with_sample_values();
-        let dice_artifacts1 = DiceArtifactsBuilder {
-            uds,
-            sdv_config_values: sdv_config_values.clone(),
-            vm_instance_name: vm_instance_name.clone(),
-        }
-        .build()
-        .context("could not construct the DICE artifacts")?;
-        let dice_artifacts2 = DiceArtifactsBuilder { uds, sdv_config_values, vm_instance_name }
-            .build()
-            .context("could not construct the DICE artifacts")?;
-
-        assert_eq!(dice_artifacts1.cdi_seal(), dice_artifacts2.cdi_seal());
-        assert_eq!(dice_artifacts1.cdi_attest(), dice_artifacts2.cdi_attest());
-        assert_eq!(dice_artifacts1.dice_chain(), dice_artifacts2.dice_chain());
-        Ok(())
-    }
 }

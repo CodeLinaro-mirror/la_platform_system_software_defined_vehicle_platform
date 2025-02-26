@@ -79,11 +79,11 @@ mod tests {
     use hwtrust::{dice::Chain, publickey::PublicKey};
     use open_dice_driver::DiceArtifactsWithDiceChain;
     use openssl::pkey::{PKey, Private};
-    use sample_dice_handover::{dice_artifacts_to_value, DiceArtifactsBuilder};
+    use sample_dice_handover::{dice_artifacts_to_value, SdvDiceArtifactsBuilder};
     use sdv_dice::hwtrust_session;
 
     fn generate_dice_handover_cbor() -> anyhow::Result<Vec<u8>> {
-        let dice_artifacts = DiceArtifactsBuilder::new_with_sample_values().build()?;
+        let dice_artifacts = SdvDiceArtifactsBuilder::new_with_sample_values().build()?;
         Ok(dice_artifacts_to_value(dice_artifacts)?.to_vec()?)
     }
 

@@ -7,7 +7,7 @@ use anyhow::Context;
 use clap::{Parser, Subcommand};
 use coset::CborSerializable;
 use dice_chain_verifier::SdvConfigValues;
-use sample_dice_handover::{create_random_uds, dice_artifacts_to_value, DiceArtifactsBuilder};
+use sample_dice_handover::{create_random_uds, dice_artifacts_to_value, SdvDiceArtifactsBuilder};
 use std::path::PathBuf;
 
 /// Construct a file containing an example SDV DICE handover CBOR for testing using the provided
@@ -65,7 +65,7 @@ fn construct(
 ) -> anyhow::Result<()> {
     let uds = hex::decode(uds_hex).context("Could not hex decode UDS")?;
 
-    let dice_artifacts = DiceArtifactsBuilder {
+    let dice_artifacts = SdvDiceArtifactsBuilder {
         uds: uds.as_slice().try_into()?,
         sdv_config_values: SdvConfigValues::new_with_sample_values(),
         vm_instance_name,

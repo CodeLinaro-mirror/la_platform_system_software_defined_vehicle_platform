@@ -5,6 +5,53 @@ package {
 }
 
 rust_defaults {
+    name: "libsample_dice_handover@rust_defaults",
+    srcs: ["src/sdv_sample_dice_handover.rs"],
+    defaults: [
+        "sdv@rust_defaults",
+    ],
+    proc_macros: ["libserde_derive"],
+    rustlibs: [
+        "libanyhow",
+        "libbinder_rs",
+        "libciborium",
+        "libcoset",
+        "libdice_chain_verifier",
+        "libdiced_open_dice",
+        "librand",
+        "libtest_dice_artifacts_builder",
+    ],
+}
+
+rust_library {
+    name: "libsample_dice_handover",
+    crate_name: "sample_dice_handover",
+    defaults: [
+        "libsample_dice_handover@rust_defaults",
+    ],
+    host_supported: true,
+}
+
+rust_test {
+    name: "libsample_dice_handover_test",
+    team: "trendy_team_automotive",
+    crate_name: "sample_dice_handover_test",
+    defaults: [
+        "libsample_dice_handover@rust_defaults",
+    ],
+    rustlibs: [
+        "libdice_chain_verifier",
+    ],
+    test_options: {
+        unit_test: false,
+    },
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+}
+
+rust_defaults {
     name: "test_sdv_dice_handover_tool@rust_defaults",
     defaults: ["sdv@rust_defaults"],
     srcs: ["src/main.rs"],
