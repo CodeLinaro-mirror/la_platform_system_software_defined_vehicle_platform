@@ -3,6 +3,7 @@
 #include "sdv/status.h"
 
 #include <ostream>
+#include <sstream>
 #include <unordered_set>
 #include <utility>
 
@@ -94,6 +95,12 @@ bool SdvStatus::isOk() const {
 
 SdvStatusCode SdvStatus::getStatusCode() const {
     return static_cast<SdvStatusCode>(ASDV_Status_getStatus(mStatus));
+}
+
+std::string SdvStatus::toString() const {
+    std::ostringstream os;
+    os << *this;
+    return os.str();
 }
 
 std::ostream& operator<<(std::ostream& os, const SdvStatus& status) {

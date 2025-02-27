@@ -93,4 +93,10 @@ TEST(SdvStatusTest, OStreamOperatorPrintsErrorCodeAndMessage) {
     EXPECT_EQ("10: this is a test", os.str());
 }
 
+TEST(SdvStatusTest, ToStringPrintsErrorCodeAndMessage) {
+    const std::string message("this is a test");
+    SdvStatus status = SdvStatus(SdvStatusCode::kAborted, message);
+    EXPECT_EQ("10: this is a test", status.toString());
+}
+
 }  // namespace sdv

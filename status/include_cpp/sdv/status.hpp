@@ -138,6 +138,13 @@ public:
      */
     SdvStatusCode getStatusCode() const;
 
+    /**
+     * String form of status.
+     * Produces same format as operator<<, but convenient for use with ALOG*
+     * and other non-ostream-based mechanisms.
+     */
+    std::string toString() const;
+
     /*
      * See operator below.
      */
