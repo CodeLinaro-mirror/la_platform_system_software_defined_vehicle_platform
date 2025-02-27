@@ -41,7 +41,7 @@ measurement() {
     echo "apex size on device: $(adb shell du -sh /apex/com.sdv.google.benchmark | awk '{print $1}')"
 
     # start service bundle and read RAM used by that PID
-    adb shell sdv_service_bundle launch local-vm:com.sdv.google.benchmark.Publisher0ServiceBundle/instance1
+    adb shell sdv_service_bundle start local-vm:com.sdv.google.benchmark.Publisher0ServiceBundle/instance1
     PID=$(adb shell ps -A -o PID,NAME | grep Publisher0 | grep -oE "[[:space:]]+[0-9]+[[:space:]]+")
     adb shell ps -p"$PID"
 
