@@ -40,6 +40,11 @@ pub trait Interface: Send + Sync {
     ) -> sdv::status::SdvResult<benchmark_messages_big_catalog::rpc::BenchmarkResponse> {
         Err(sdv::status::SdvStatus::new(sdv::status::SdvStatusCode::Unimplemented))
     }
+
+    /// Implement this method to set server options other than default
+    fn init_server_options(&self) -> sdv::mw::ServerOptions {
+        sdv::mw::ServerOptions::default()
+    }
 }
 
 /// Client for BenchmarkService1 RPC interface
