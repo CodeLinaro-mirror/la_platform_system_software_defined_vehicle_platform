@@ -17,7 +17,7 @@ rust_defaults {
         "libciborium",
         "libcoset",
         "libdice_chain_verifier",
-        "libdiced_open_dice",
+        "libdiced_open_dice_multialg",
         "librand",
         "libtest_dice_artifacts_builder",
     ],

@@ -16,7 +16,7 @@ rust_defaults {
         "liblibc",
         "liblog_rust",
         "libnix",
-        "libdiced_open_dice",
+        "libdiced_open_dice_multialg",
     ],
     vendor_available: true,
     visibility: [
