@@ -7,6 +7,7 @@ use anyhow::Context;
 use clap::{Parser, Subcommand};
 use coset::CborSerializable;
 use dice_chain_verifier::SdvConfigValues;
+use diced_open_dice::KeyAlgorithm;
 use sample_dice_handover::{create_random_uds, dice_artifacts_to_value, SdvDiceArtifactsBuilder};
 use std::path::PathBuf;
 
@@ -69,6 +70,7 @@ fn construct(
         uds: uds.as_slice().try_into()?,
         sdv_config_values: SdvConfigValues::new_with_sample_values(),
         vm_instance_name,
+        key_algorithm: KeyAlgorithm::Ed25519,
     }
     .build()?;
     let value = dice_artifacts_to_value(dice_artifacts)?;
