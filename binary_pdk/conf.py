@@ -91,7 +91,7 @@ class TargetModuleMapping:
 
     mapping = {
       r"^.*$": module_list(CORE_MODULES, suffix=self.suffix),
-      "^sdv_ivi_(arm64|cf)$": module_list(IVI_MODULES, suffix=self.suffix),
+      "^.*_ivi_(arm64|cf)$": module_list(IVI_MODULES, suffix=self.suffix),
     }
 
     return mapping | self.override_targets
