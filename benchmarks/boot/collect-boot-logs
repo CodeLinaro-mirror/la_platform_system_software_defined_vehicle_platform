@@ -71,7 +71,8 @@ _atexit_invoke() {
 # usage: atexit "rm -rf /tmp/foo"
 atexit() {
   logd "atexit:" "$@"
-  _ATEXIT_HANDLERS+=("$@")
+  # Prepend, so that we invoke the handlers in reverse order
+  _ATEXIT_HANDLERS=("$@" "${_ATEXIT_HANDLERS[@]}")
   trap _atexit_invoke EXIT
 }
 
