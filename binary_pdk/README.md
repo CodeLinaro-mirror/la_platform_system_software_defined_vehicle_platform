@@ -71,25 +71,60 @@ repo init $PDK_URL \
 ### Archiving IVI modules from a different target
 
 In case you want to archive more modules, then you can add (or override) those by using the following approach:
-  1. Create a JSON file that contains the following (the name can be arbitrarily chosen). In this case our target is be called `sdv_ivi_fantasy_device`:
+  1. For this case our `lunch` target is called `sdv_ivi_fantasy_device` and we
+  want to the following Soong module building a simple rust binary. The actual
+  Rust code does not matter, as we are only interested in the Soong module name,
+  here `hello_rust_on_android`.
+
+  ```
+  rust_binary {
+      name: "hello_rust_on_android",
+      srcs: [
+          "src/main.rs",
+      ],
+      vendor: true,
+      prefer_rlib: true,
+  }
+  ```
+
+2. First, create a `device_modules.txt` file (also chosen to fit the purpose, it just needs to match the path in the JSON file), for example at `<ANDROID_BUILD_TOP>/sample_device_module.txt`. It needs to contain the Soong module names one per line. The content for our example is therefore:
+
+  ```
+  hello_rust_on_android
+  ```
+
+3. Create a JSON file that contains the following (the name and path can be arbitrarily chosen).
+Remember that the `sdv_ivi_fantasy_device` is our `lunch` target we chose earlier.
+The path to the `sample_device_module.txt` needs to be relative to
+`out/target/product/sdv_core_cf/sdv-binary-pdk/packages`, for our example above
+that would be: `../../../../../../sample_device_module.txt`.
+
   ```json
   {
     "device_modules": {
-      "^sdv_ivi_fantasy_device$": ["important-device-module"]},
+      "^sdv_ivi_fantasy_device$": ["../../../../../../sample_device_module.txt"]},
     "device_samples": {
-      "^sdv_ivi_fantasy_device$": ["other-device-sample-module"]},
+      "^sdv_ivi_fantasy_device$": []},
     "host_modules": {
-      "^sdv_ivi_fantasy_device$": ["host-modules-for-the-pdk"]},
+      "^sdv_ivi_fantasy_device$": []},
     "host_samples": {
       "^sdv_ivi_fantasy_device$": []}
   }
   ```
-  **Note:** Each entry per `.*_(modules|samples)` can either override an entry from the default config or add additional targets with modules to collect.
-    If you want to override the automatically collected modules, use the keys `^.*$` or `^sdv_ivi_(arm64|cf)$`).
-    To add entries, add entries to the JSON file that do not share those key-values.
 
-  2. Adapt your build target definition and set `SDV_BINARY_PDK_OVERRIDE_MODULES_FILE` to the path where you put the JSON file from above.
-  3. Execute the PDK generation as normal. The JSON override file is automatically included from the `SDV_BINARY_PDK_OVERRIDE_MODULES_FILE` if the variable is not empty.
+The JSON file defines a mapping that extends the list of modules we already get
+from the build system in `device/google/sdv/sdv-binary-pdk.mk` for each target.
+Therefore the entries of the list per target are relative to the `packages`
+directory. Keep in mind that this `packages` directory is deleted every time
+before a binary PDK is built.
+
+  **Note:** Each entry per `.*_(modules|samples)` can either override an entry from the default config or add additional targets with modules to collect.
+    If you want to override the automatically collected modules (and reset it to this list of modules), use the keys `^.*$` or `^sdv_ivi_(arm64|cf)$`.
+    To **add** entries, add entries to the JSON file that do not share those key-values.
+
+  3. Adapt your build target definition and set `SDV_BINARY_PDK_OVERRIDE_MODULES_FILE` to the path where you put the JSON file from above.
+
+  4. Execute the PDK generation as normal. The JSON override file is automatically included from the `SDV_BINARY_PDK_OVERRIDE_MODULES_FILE` if the variable is not empty.
 
 
 ## Design decisions
