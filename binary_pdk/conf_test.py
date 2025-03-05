@@ -13,13 +13,15 @@ from conf import (
     ModuleFiles,
 )
 
+IVI_TARGET_REGEX = "^.*_ivi_(arm64|cf)$"
 
 class TestAdditionalModuleConfig(unittest.TestCase):
+
     additional_module_config = {
-        "device_modules": {"^sdv_ivi_(arm64|cf)$": ["module1", "module2", "module3"]},
-        "device_samples": {"^sdv_ivi_(arm64|cf)$": ["module1", "module2", "module3"]},
-        "host_modules": {"^sdv_ivi_(arm64|cf)$": ["module1", "module2", "module3"]},
-        "host_samples": {"^sdv_ivi_(arm64|cf)$": ["module1", "module2", "module3"]},
+        "device_modules": {IVI_TARGET_REGEX: ["module1", "module2", "module3"]},
+        "device_samples": {IVI_TARGET_REGEX: ["module1", "module2", "module3"]},
+        "host_modules": {IVI_TARGET_REGEX: ["module1", "module2", "module3"]},
+        "host_samples": {IVI_TARGET_REGEX: ["module1", "module2", "module3"]},
     }
 
     def test_read_raises_file_not_found_exception_if_file_does_not_exist(self) -> None:
@@ -81,7 +83,7 @@ class TestModuleMappings(unittest.TestCase):
     def test_device_module_files_mapping_contains_the_expected_modules(self) -> None:
         expected_mapping = {
             "^.*$": [f"SDV_{module}_PACKAGES.txt" for module in CORE_MODULES],
-            "^sdv_ivi_(arm64|cf)$": [
+            IVI_TARGET_REGEX: [
                 f"SDV_{module}_PACKAGES.txt" for module in IVI_MODULES
             ],
         }
@@ -93,7 +95,7 @@ class TestModuleMappings(unittest.TestCase):
     ) -> None:
         expected_mapping = {
             "^.*$": [f"SDV_{module}_PACKAGES.txt" for module in CORE_MODULES],
-            "^sdv_ivi_(arm64|cf)$": [
+            IVI_TARGET_REGEX: [
                 f"SDV_{module}_PACKAGES.txt" for module in IVI_MODULES
             ],
             self.override_regex: ["fantasy_module"],
@@ -104,7 +106,7 @@ class TestModuleMappings(unittest.TestCase):
     def test_device_sample_files_mapping_contains_the_expected_modules(self) -> None:
         expected_mapping = {
             "^.*$": [f"SDV_{module}_SAMPLES_PACKAGES.txt" for module in CORE_MODULES],
-            "^sdv_ivi_(arm64|cf)$": [
+            IVI_TARGET_REGEX: [
                 f"SDV_{module}_SAMPLES_PACKAGES.txt" for module in IVI_MODULES
             ],
         }
@@ -116,7 +118,7 @@ class TestModuleMappings(unittest.TestCase):
     ) -> None:
         expected_mapping = {
             "^.*$": [f"SDV_{module}_SAMPLES_PACKAGES.txt" for module in CORE_MODULES],
-            "^sdv_ivi_(arm64|cf)$": [
+            IVI_TARGET_REGEX: [
                 f"SDV_{module}_SAMPLES_PACKAGES.txt" for module in IVI_MODULES
             ],
             self.override_regex: ["fantasy_module"],
@@ -127,7 +129,7 @@ class TestModuleMappings(unittest.TestCase):
     def test_host_module_files_mapping_contains_the_expected_modules(self) -> None:
         expected_mapping = {
             "^.*$": [f"SDV_{module}_HOST_PACKAGES.txt" for module in CORE_MODULES],
-            "^sdv_ivi_(arm64|cf)$": [
+            IVI_TARGET_REGEX: [
                 f"SDV_{module}_HOST_PACKAGES.txt" for module in IVI_MODULES
             ],
         }
@@ -137,7 +139,7 @@ class TestModuleMappings(unittest.TestCase):
     def test_host_module_files_mapping_contains_the_modules_and_overrides(self) -> None:
         expected_mapping = {
             "^.*$": [f"SDV_{module}_HOST_PACKAGES.txt" for module in CORE_MODULES],
-            "^sdv_ivi_(arm64|cf)$": [
+            IVI_TARGET_REGEX: [
                 f"SDV_{module}_HOST_PACKAGES.txt" for module in IVI_MODULES
             ],
             self.override_regex: ["fantasy_module"],
@@ -150,7 +152,7 @@ class TestModuleMappings(unittest.TestCase):
             "^.*$": [
                 f"SDV_{module}_HOST_SAMPLES_PACKAGES.txt" for module in CORE_MODULES
             ],
-            "^sdv_ivi_(arm64|cf)$": [
+            IVI_TARGET_REGEX: [
                 f"SDV_{module}_HOST_SAMPLES_PACKAGES.txt" for module in IVI_MODULES
             ],
         }
@@ -162,7 +164,7 @@ class TestModuleMappings(unittest.TestCase):
             "^.*$": [
                 f"SDV_{module}_HOST_SAMPLES_PACKAGES.txt" for module in CORE_MODULES
             ],
-            "^sdv_ivi_(arm64|cf)$": [
+            IVI_TARGET_REGEX: [
                 f"SDV_{module}_HOST_SAMPLES_PACKAGES.txt" for module in IVI_MODULES
             ],
             self.override_regex: ["fantasy_module"],
@@ -174,7 +176,7 @@ class TestModuleMappings(unittest.TestCase):
         modules_with_override = ModuleFiles(
             override_modules=AdditionalModulesConfig(
                 host_samples={
-                    "^sdv_ivi_(arm64|cf)$": ["fantasy_module"],
+                    IVI_TARGET_REGEX: ["fantasy_module"],
                 },
             )
         )
@@ -182,7 +184,7 @@ class TestModuleMappings(unittest.TestCase):
             "^.*$": [
                 f"SDV_{module}_HOST_SAMPLES_PACKAGES.txt" for module in CORE_MODULES
             ],
-            "^sdv_ivi_(arm64|cf)$": ["fantasy_module"],
+            IVI_TARGET_REGEX: ["fantasy_module"],
         }
         actual_mapping = modules_with_override.host_samples_files
         self.assertDictEqual(expected_mapping, actual_mapping)
