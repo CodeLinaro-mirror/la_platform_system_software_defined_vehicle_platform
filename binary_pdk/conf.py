@@ -216,6 +216,9 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libcom_sdv_google_user_preferences_view_change_notifier_rpc_rs.*$",
       r"^libcom_sdv_google_user_preferences_user_controllable_user_controllable_service_rpc_rs.*$",
     ],
+    "samples/user_preferences/v1/simple_user_controllable_service_lib/**/*": [
+      r"^libuser_controllable_service_impl_stable.*$",
+    ],
     "samples/user_preferences/v1/utils/**/*": [
       r"^libuser_preferences_utils_stable.*$",
     ],
