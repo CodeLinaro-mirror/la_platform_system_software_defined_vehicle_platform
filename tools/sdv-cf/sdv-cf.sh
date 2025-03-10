@@ -9,7 +9,7 @@ SDV_INSTANCE_NAME=""
 FACTORY_TRUST=""
 SDV_BOOT_MODE="unlocked"
 AUTHZ_ENABLE="true"
-PREPROVISIONED=0
+PREPROVISIONED="none"
 DICE_AUTHN="0"
 ENFORCE_SELINUX="true"
 
@@ -67,7 +67,11 @@ for i in "$@"; do
       shift # past argument=value
       ;;
     -p|--preprovisioned)
-      PREPROVISIONED=1
+      PREPROVISIONED="img"
+      shift # past argument
+      ;;
+    -p=*|--preprovisioned=*)
+      PREPROVISIONED="${i#*=}"
       shift # past argument
       ;;
     -a|--dice_authn)
@@ -127,7 +131,8 @@ else
   exit 1
 fi
 
-if [ "${PREPROVISIONED}" -eq 1 ]; then
+if [ "${PREPROVISIONED}" = "img" ] || [ "${PREPROVISIONED}" = "etc" ]; then
+  # Set the factory trust to match the preprovisioned uds_pubs
   if [ -z "${FACTORY_TRUST}" ]; then
     if [ "${DICE_AUTHN}" -eq 1 ]; then
       # SHA256(uds_pubs)
@@ -137,15 +142,33 @@ if [ "${PREPROVISIONED}" -eq 1 ]; then
       FACTORY_TRUST="d2f60db6f242f4f186235de3c0150b33f731c09f711b317a4158ef905a140ff3"
     fi
   fi
-
-  # TODO: b/379662565 - Use a single preprovisioned image for all instances
-  #                     of vvmconfig.example.
-  VVMTRUSTSTORE_IMG_FILENAME="vvmtruststore_preprovisioned_$SDV_INSTANCE_NAME.img"
-else
+elif [ "${PREPROVISIONED}" = "none" ]; then
   if [ -z "${FACTORY_TRUST}" ]; then
     # 00 indicates that the factory trust has not yet been written.
     FACTORY_TRUST="00"
   fi
+else
+  echo "Invalid value for --preprovisioned: ${PREPROVISIONED}"
+  exit 1
+fi
+
+
+if [ "${PREPROVISIONED}" = "etc" ]; then
+  if [ "${SDV_BOOT_MODE}" = "unlocked" ]; then
+    echo "A /vvmtruststore that is bind-mounted from /etc cannot be writable (--boot_mode=unlocked)"
+    exit 1
+  fi
+  if [ "${DICE_AUTHN}" = "0" ]; then
+    # Just because we didn't bother also installing files for the basic
+    # authentication scheme.
+    echo "--preprovisioned=etc needs --dice_authn"
+    exit 1
+  fi
+fi
+
+if [ "${PREPROVISIONED}" = "img" ]; then
+  VVMTRUSTSTORE_IMG_FILENAME="vvmtruststore_preprovisioned_$SDV_INSTANCE_NAME.img"
+else
   VVMTRUSTSTORE_IMG_FILENAME="vvmtruststore.img"
 fi
 
@@ -167,11 +190,11 @@ PARAM_AUTHZ_ENABLE="androidboot.sdv.authz.enable=$AUTHZ_ENABLE"
 PARAMS="${PARAM_INSTANCE_NAME} ${PARAM_BOOT_MODE} ${VIRT_ADDRESS}"
 PARAMS="${PARAMS} ${PARAM_DICE_HANDOVER} ${PARAM_FACTORY_TRUST}"
 PARAMS="${PARAMS} ${PARAM_HBK} ${PARAM_DICE_AUTHN} ${PARAM_AUTHZ_ENABLE}"
-if [ "${PREPROVISIONED}" -eq 1 ]; then
-  # init needs to know that we are using a preprovisioned vvmstruststore image.
+if [ "${PREPROVISIONED}" != "none" ]; then
+  # init needs to know that we are using a preprovisioned vvmstruststore mount.
   # So that it can set the SELinux context and file onwership appropriately. See
   # //device/google/sdv/sdv_cf/vvmtruststore.rc
-  PARAMS="${PARAMS} androidboot.sdv.preprovisioned_vvmtruststore=true"
+  PARAMS="${PARAMS} androidboot.sdv.preprovisioned_vvmtruststore=${PREPROVISIONED}"
 
   # To further simplify the setup of the SDV VM, skip the need of the
   # AVB-locking step when using a preprovisioned vvmtruststore image.
