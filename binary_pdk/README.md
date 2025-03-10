@@ -28,6 +28,22 @@ make droid dist sdv-binary-pdk
 
 ## Building the images from the binary PDK
 
+### Option 1
+
+**WARNING:**
+1. THIS WILL WIPE `system/software_defined_vehicle` and replace it with prebuilts.
+2. Non-committed changes will be irreversibly lost.
+
+```sh
+rm -rf "$SOURCE_REPO/system/software_defined_vehicle"
+./system/software_defined_vehicle/platform/binary_pdk/build_with_binary_pdk.sh \
+    --make-mode TARGET_PRODUCT=sdv_core_cf \
+    TARGET_RELEASE=trunk_staging \
+    TARGET_BUILD_VARIANT=userdebug \
+    droid dist custom_images
+```
+
+### Option 2
 1. Remove the modules in `system/software_defined_vehicle`:
 
     ```sh
