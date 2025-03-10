@@ -14,10 +14,10 @@ Rust and C++.
     adb root
     ```
 
-2.  Launch the Rust SQLite sample Service Bundle
+2.  Start the Rust SQLite sample Service Bundle
 
     ```bash
-    adb shell sdv_service_bundle launch local-vm:com.sdv.google.sample.sqlite.SQliteRustSampleServiceBundle/instance-1
+    adb shell sdv_service_bundle start local-vm:com.sdv.google.sample.sqlite.SQliteRustSampleServiceBundle/instance-1
     ```
 
 3.  Observe the logs in logcat:
@@ -33,10 +33,10 @@ Rust and C++.
     I sqlite_rust_sample_se..: Users stored in the database: [User { id: 1, name: "Monsieur Durand" }, User { id: 2, name: "Erika Mustermann" }, User { id: 3, name: "John Doe" }]
     ```
 
-4.  Launch the C++ SQLite sample Service Bundle
+4.  Start the C++ SQLite sample Service Bundle
 
     ```bash
-    adb shell sdv_service_bundle launch local-vm:com.sdv.google.sample.sqlite.SQliteCppSampleServiceBundle/instance-1
+    adb shell sdv_service_bundle start local-vm:com.sdv.google.sample.sqlite.SQliteCppSampleServiceBundle/instance-1
     ```
 
 5.  Observe the logs in logcat:
