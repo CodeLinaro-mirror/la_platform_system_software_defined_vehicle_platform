@@ -298,6 +298,15 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     "samples/apex/apex_update_with_service_bundles/**/*": [
       r"^com\.sdv\.google\.sample\.apex.*$"
     ],
+    "samples/apex/com.sdv.google.sample.test1/**/*": [
+      r"^com\.sdv\.google\.sample\.test1.*$",
+      r"^com\.sdv\.google\.sample\.test1\.linker-config.*$",
+      r"^com\.sdv\.google\.sample\.test1\.manifest.*$",
+      r"^com\.sdv\.google\.sample\.test1\.manifest\.v2.*$",
+      r"^com\.sdv\.google\.sample\.test1\.v2.*$",
+      r"^libsdv_apex_discovery_hello_world.*$",
+      r"^libsdv_apex_discovery_hello_world_v2.*$",
+    ],
 
     # NativeSdvGatewayTestApp
     "samples/sdv_gateway/NativeSdvGatewayTestApp/*": [
