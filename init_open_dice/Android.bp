@@ -28,6 +28,7 @@ rust_library {
     ],
     vendor_available: true,
     host_supported: true,
+    min_sdk_version: "35",
 }
 
 rust_defaults {
@@ -60,6 +61,7 @@ rust_defaults {
     rustlibs: [
         "libopen_dice_driver",
     ],
+    min_sdk_version: "35",
 }
 
 rust_binary {
@@ -93,6 +95,7 @@ rust_defaults {
     rustlibs: [
         "libopen_dice_driver_from_file",
     ],
+    min_sdk_version: "35",
 }
 
 rust_binary {
@@ -163,6 +166,7 @@ rust_defaults {
         "libhwtrust",
     ],
     vendor_available: true,
+    min_sdk_version: "35",
 }
 
 rust_library {

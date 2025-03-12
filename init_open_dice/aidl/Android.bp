@@ -25,4 +25,5 @@ aidl_interface {
     },
     unstable: true,
     vendor_available: true,
+    min_sdk_version: "35",
 }
