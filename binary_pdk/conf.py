@@ -474,6 +474,7 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     # This is the Android.bp for the vsidl/protos which is archived in a later key
     "vsidl/Android.bp": [
       r"^libvsidl_v1_proto_rs.*$",
+      r"^libvsidl_v1_stdlib_proto_rs.*$",
     ],
     "vsidl/common/**/*": [
       r"^libsdv_vsidl_common.*$",
