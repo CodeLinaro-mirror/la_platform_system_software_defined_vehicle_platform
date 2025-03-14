@@ -19,7 +19,6 @@ rust_library {
         "libsdv_rs",
         "libfutures",
         "libbenchmark_messages_big_catalog",
-        "libvsidl_v1_proto_rs",
         "libsdv_proto_reflection_rs",
     ],
     apex_available: [

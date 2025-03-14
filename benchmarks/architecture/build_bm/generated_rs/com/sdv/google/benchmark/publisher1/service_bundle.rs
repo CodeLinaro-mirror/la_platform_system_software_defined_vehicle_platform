@@ -45,23 +45,15 @@ pub mod publisher {
         const MESSAGE_SIZE: u32;
         const MESSAGE_COUNT: u32;
         const IS_MULTIPUB: bool;
-        fn get_message_metadata() -> sdv_proto_reflection_rs::message_metadata::MessageMetadata;
+        fn get_message_metadata() -> sdv_proto_reflection_rs::message_metadata::MessageMetadata {
+            sdv_proto_reflection_rs::message_metadata::MessageMetadata::default()
+        }
     }
 
     impl Metadata for benchmark_messages_big_catalog::pubsub::BenchmarkInfo128B1 {
         const MESSAGE_SIZE: u32 = 131;
         const MESSAGE_COUNT: u32 = 8;
         const IS_MULTIPUB: bool = false;
-        fn get_message_metadata() -> sdv_proto_reflection_rs::message_metadata::MessageMetadata {
-            sdv_proto_reflection_rs::message_metadata::MessageMetadata {
-                file_descriptors: vec![
-                    benchmark_messages_big_catalog::pubsub::file_descriptor().proto().clone(),
-                    vsidl_v1::annotations::file_descriptor().proto().clone(),
-                ],
-                message_full_name: String::from(".com.sdv.google.benchmark.BenchmarkInfo128B1"),
-                ..Default::default()
-            }
-        }
     }
 
     impl Variant<benchmark_messages_big_catalog::pubsub::BenchmarkInfo128B1> {
@@ -316,6 +308,7 @@ impl Publisher1 {
                                 .message_count(M::MESSAGE_COUNT)
                                 .is_multipub(M::IS_MULTIPUB)
                                 .message_metadata(M::get_message_metadata())
+                                .message_metadata_required(false)
                                 .build()?,
                         )
                         .build()?,
