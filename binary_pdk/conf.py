@@ -332,6 +332,11 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^TpmsStub_h.*$",
     ],
 
+    # Dependencies for NativeSdvGatewayTestApp
+    "samples/sdv_gateway/grpc_tls_credentials/*": [
+      r"^libgrpc_tls_credentials_manager.*$",
+    ],
+
     "samples/sdv_gateway/rpc/cluster/catalog/*": [
       r"^libstable_sample_cluster_proto.*$",
       r"^stable_sample_cluster_proto_files.*$",
