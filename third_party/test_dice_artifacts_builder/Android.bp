@@ -28,7 +28,7 @@ rust_library {
         "libanyhow",
         "libciborium",
         "libcoset",
-        "libdiced_open_dice",
+        "libdiced_open_dice_multialg",
     ],
 
     host_supported: true,

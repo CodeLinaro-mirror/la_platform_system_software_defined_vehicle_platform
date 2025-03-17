@@ -13,7 +13,7 @@ rust_defaults {
     rustlibs: [
         "libanyhow",
         "libciborium",
-        "libdiced_open_dice",
+        "libdiced_open_dice_multialg",
         "libhex",
         "libhwtrust",
         "liblog_rust",
@@ -41,7 +41,7 @@ rust_defaults {
         "google.sdv.init_open_dice-rust",
         "libanyhow",
         "libcoset",
-        "libdiced_open_dice",
+        "libdiced_open_dice_multialg",
         "libhwtrust",
         "libsdv_dice",
         "liblog_rust",
@@ -156,7 +156,7 @@ rust_defaults {
     ],
     rustlibs: [
         "libanyhow",
-        "libdiced_open_dice",
+        "libdiced_open_dice_multialg",
         "libciborium",
         "libcoset",
         "libopenssl",
