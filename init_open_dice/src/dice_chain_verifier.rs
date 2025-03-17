@@ -306,8 +306,8 @@ impl VerifiedSdvDiceChain {
         let mut found_rkp_vm_marker = false;
         let mut vm_instance_name: Option<String> = None;
         for payload in android_sdv_dice_chain.payloads().iter() {
-            validate_subject_or_issuer(payload.issuer())?;
-            validate_subject_or_issuer(payload.subject())?;
+            validate_id_hex(payload.issuer()).context("Invalid issuer")?;
+            validate_id_hex(payload.subject()).context("Invalid subject")?;
 
             let config_desc = payload.config_desc();
             // Verifying that the security version field of the configuration descriptor is present
@@ -447,17 +447,14 @@ fn validate_build_fingerprint_format(val: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn validate_subject_or_issuer(subject_or_issuer: &str) -> Result<()> {
-    // The subject and issuer fields are the UDS or CDI IDs in hex encoded lower case.
-    let id = hex::decode(subject_or_issuer)
-        .context("Subject or issuer {subject_or_issuer} is not a hex encoded value")?;
+/// Validates that the given string is a lower-case hex encoding of
+/// a value mathing the size of a UDS_ID or a CDI_ID.
+pub fn validate_id_hex(id_hex: &str) -> Result<()> {
+    let id = hex::decode(id_hex).context("{id_hex} is not a hex encoded value")?;
+    ensure!(id.len() == ID_SIZE, "hex encoded value {id_hex} has an invalid size");
     ensure!(
-        id.len() == ID_SIZE,
-        "hex encoded value in subject or issuer {subject_or_issuer} has an invalid size"
-    );
-    ensure!(
-        subject_or_issuer.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()),
-        "Subject or issuer {subject_or_issuer} is not a lower case hex encoded value"
+        id_hex.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()),
+        "{id_hex} is not a lower case hex encoded value"
     );
     Ok(())
 }
@@ -544,15 +541,15 @@ fn android_verified_boot_state_from_str_ok() -> anyhow::Result<()> {
 
 #[test]
 fn subject_or_issuer_ok() -> anyhow::Result<()> {
-    validate_subject_or_issuer(&String::from_utf8(vec![b'a'; ID_SIZE * 2])?)?;
-    validate_subject_or_issuer(&String::from_utf8(vec![b'0'; ID_SIZE * 2])?)?;
+    validate_id_hex(&String::from_utf8(vec![b'a'; ID_SIZE * 2])?)?;
+    validate_id_hex(&String::from_utf8(vec![b'0'; ID_SIZE * 2])?)?;
     Ok(())
 }
 
 #[test]
 fn subject_or_issuer_err() -> anyhow::Result<()> {
     let validate = |v| -> anyhow::Result<anyhow::Error> {
-        validate_subject_or_issuer(&String::from_utf8(v)?).err().ok_or(anyhow!("Error expected"))
+        validate_id_hex(&String::from_utf8(v)?).err().ok_or(anyhow!("Error expected"))
     };
 
     assert!(validate(vec![b'a'; ID_SIZE * 2 - 2])?.to_string().contains("invalid size"));
