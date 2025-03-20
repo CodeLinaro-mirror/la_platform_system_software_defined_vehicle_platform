@@ -16,7 +16,7 @@ ENFORCE_SELINUX="true"
 print_help() {
   echo "Helps putting toguether the very long list of parameters needed to properly create or"
   echo "start a sample SDV VM with Cuttlefish."
-  echo "It expects either an sdv_core_cf or an sdv_ivi_cf lunch target that was built with: m && m custom_images"
+  echo "It expects either an sdv_core_cf or an sdv_ivi_cf lunch target that was already built with m
   echo ""
   echo "Usage:"
   echo "$TOOL_NAME COMMAND OPTIONS"
@@ -209,9 +209,8 @@ fi
 set -e
 
 if [ ! -f "$ANDROID_PRODUCT_OUT/$VVMTRUSTSTORE_IMG_FILENAME" ]; then
-    echo "Building $VVMTRUSTSTORE_IMG_FILENAME"
-    echo ""
-    m custom_images
+    echo "Missing $VVMTRUSTSTORE_IMG_FILENAME"
+    exit 1
 fi
 
 # Print issued commands
