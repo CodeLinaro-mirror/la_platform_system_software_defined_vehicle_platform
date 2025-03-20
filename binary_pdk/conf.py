@@ -251,7 +251,10 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libcrypto_rpc_unit_tests.*$",
     ],
 
-    # Data tunnel core C++ library
+    # Data tunnel AIDL and core C++ library.
+    "data_tunnel/aidl/**/*": [
+      r"^google\.sdv\.data_tunnel-aidl.*$",
+    ],
     "data_tunnel/libsdv_dt_core/include/*": [],
 
     # Health Monitor
