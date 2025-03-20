@@ -6,7 +6,7 @@ use anyhow::{anyhow, Result};
 use ciborium::value::Value;
 use coset::CborSerializable;
 use dice_chain_verifier::SdvConfigValues;
-use diced_open_dice::{Cdi, CdiValues, DiceArtifacts, OwnedDiceArtifacts};
+use diced_open_dice::{Cdi, CdiValues, DiceArtifacts, KeyAlgorithm};
 use test_dice_artifacts_builder::TestDiceArtifactsBuilder;
 
 /// OwnedSdvDiceArtifacts stores the open profile for DICE artifacts until the Android SDV CDI
@@ -36,7 +36,7 @@ impl OwnedSdvDiceArtifacts {
         &self.dice_chain
     }
 
-    fn from_owned_dice_artifacts(owned_dice_artifacts: OwnedDiceArtifacts) -> Result<Self> {
+    fn from_owned_dice_artifacts(owned_dice_artifacts: impl DiceArtifacts) -> Result<Self> {
         Ok(OwnedSdvDiceArtifacts {
             cdi_values: CdiValues {
                 cdi_attest: *owned_dice_artifacts.cdi_attest(),
@@ -59,6 +59,8 @@ pub struct SdvDiceArtifactsBuilder {
     /// The SDV VM Instance Name.
     /// Will be set as the Component Instance Name of the Android SDV CDI.
     pub vm_instance_name: String,
+    /// Key algorithm used for DICE.
+    pub key_algorithm: KeyAlgorithm,
 }
 
 impl SdvDiceArtifactsBuilder {
@@ -68,14 +70,23 @@ impl SdvDiceArtifactsBuilder {
             uds: create_random_uds(),
             sdv_config_values: SdvConfigValues::new_with_sample_values(),
             vm_instance_name: "instance1".to_owned(),
+            key_algorithm: KeyAlgorithm::Ed25519,
         }
     }
+
+    /// Set `key_algorithm`.
+    pub fn with_key_algorithm(mut self, key_algorithm: KeyAlgorithm) -> Self {
+        self.key_algorithm = key_algorithm;
+        self
+    }
+
     /// Constructs DICE artifacts from the sample input.
     pub fn build(self) -> Result<OwnedSdvDiceArtifacts> {
         let test_dice_artifacts_builder = TestDiceArtifactsBuilder {
             uds: self.uds,
             additional_leaf_cdi_config_values: self.sdv_config_values.to_value_map(),
             component_instance_name: self.vm_instance_name,
+            key_algorithm: self.key_algorithm,
         };
         OwnedSdvDiceArtifacts::from_owned_dice_artifacts(test_dice_artifacts_builder.build()?)
     }
@@ -155,16 +166,19 @@ mod tests {
         let vm_instance_name = "some_vm".to_owned();
         let uds = create_random_uds();
         let sdv_config_values = SdvConfigValues::new_with_sample_values();
+        let key_algorithm = KeyAlgorithm::Ed25519;
         let dice_artifacts1 = SdvDiceArtifactsBuilder {
             uds,
             sdv_config_values: sdv_config_values.clone(),
             vm_instance_name: vm_instance_name.clone(),
+            key_algorithm,
         }
         .build()
         .context("could not construct the DICE artifacts")?;
-        let dice_artifacts2 = SdvDiceArtifactsBuilder { uds, sdv_config_values, vm_instance_name }
-            .build()
-            .context("could not construct the DICE artifacts")?;
+        let dice_artifacts2 =
+            SdvDiceArtifactsBuilder { uds, sdv_config_values, vm_instance_name, key_algorithm }
+                .build()
+                .context("could not construct the DICE artifacts")?;
 
         assert_eq!(dice_artifacts1.cdi_seal(), dice_artifacts2.cdi_seal());
         assert_eq!(dice_artifacts1.cdi_attest(), dice_artifacts2.cdi_attest());

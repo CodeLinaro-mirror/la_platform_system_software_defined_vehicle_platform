@@ -1,10 +1,26 @@
 // Copyright 2025 Google LLC
 
 use crate::hwtrust_session::hwtrust_session;
-use anyhow::{anyhow, bail};
-use diced_open_dice::{derive_cdi_private_key_seed, Cdi};
-use hwtrust::{dice::Chain, publickey::SignatureKind};
-use openssl::pkey::{Id, PKey, Private};
+use anyhow::anyhow;
+use diced_open_dice::{
+    derive_cdi_private_key_seed, keypair_from_seed_multialg, Cdi, KeyAlgorithm, PrivateKeySeed,
+};
+use hwtrust::{
+    dice::Chain,
+    publickey::{EcKind, SignatureKind},
+};
+use openssl::{
+    bn::{BigNum, BigNumContext},
+    ec::{EcGroup, EcKey, EcPoint},
+    nid::Nid,
+    pkey::{Id, PKey, Private},
+};
+use std::ops::DerefMut;
+
+const EC_P256_PRIVATE_KEY_SIZE: usize = 32;
+const EC_P256_COORD_SIZE: usize = 32;
+const EC_P384_PRIVATE_KEY_SIZE: usize = 48;
+const EC_P384_COORD_SIZE: usize = 48;
 
 /// Information on CDI Leaf useful for creating a Signer Certificate.
 pub struct CertificateIssuer {
@@ -26,25 +42,53 @@ impl CertificateIssuer {
         let cdi_leaf_claims =
             android_dice_chain.payloads().last().ok_or(anyhow!("Android DICE chain is empty"))?;
 
-        // TODO: b/391534773 - If we decide on supporting other types, derive accordingly.
-        // libdiced_open_dice, which we use, assumes Ed25519.
-
-        if cdi_leaf_claims.subject_public_key().kind() != SignatureKind::Ed25519 {
-            bail!(
-                "Unsupported key type for the Android SDV CDI: {:?}",
-                cdi_leaf_claims.subject_public_key().kind()
-            );
-        }
-
-        let private_key_seed = derive_cdi_private_key_seed(cdi_attest)?;
-
-        // This ends up calling ed25519_set_priv_raw, which expects to receive an Ed25519 "seed",
-        // which is 32 bytes, instead of the actual Ed25519 private key, which is 64 bytes.  It
-        // will then do the key derivation itself by calling ED25519_keypair_from_seed and dropping
-        // the public key.
-        let private_key =
-            PKey::private_key_from_raw_bytes(private_key_seed.as_array(), Id::ED25519)?;
+        let cdi_priv_key_seed = derive_cdi_private_key_seed(cdi_attest)?;
+        let private_key = match cdi_leaf_claims.subject_public_key().kind() {
+            SignatureKind::Ed25519 => {
+                // This ends up calling ed25519_set_priv_raw, which expects to receive an Ed25519
+                // "seed", which is 32 bytes, instead of the actual Ed25519 private key, which is
+                // 64 bytes. It will then do the key derivation itself by calling
+                // ED25519_keypair_from_seed and dropping the public key.
+                PKey::private_key_from_raw_bytes(cdi_priv_key_seed.as_array(), Id::ED25519)?
+            }
+            SignatureKind::Ec(EcKind::P256) => ec_private_key_from_seed(
+                &cdi_priv_key_seed,
+                KeyAlgorithm::EcdsaP256,
+                Nid::X9_62_PRIME256V1,
+                EC_P256_PRIVATE_KEY_SIZE,
+                EC_P256_COORD_SIZE,
+            )?,
+            SignatureKind::Ec(EcKind::P384) => ec_private_key_from_seed(
+                &cdi_priv_key_seed,
+                KeyAlgorithm::EcdsaP384,
+                Nid::SECP384R1,
+                EC_P384_PRIVATE_KEY_SIZE,
+                EC_P384_COORD_SIZE,
+            )?,
+        };
 
         Ok(Self { name: cdi_leaf_claims.subject().to_owned(), private_key })
     }
+}
+
+fn ec_private_key_from_seed(
+    seed: &PrivateKeySeed,
+    key_algorithm: KeyAlgorithm,
+    curve_id: Nid,
+    private_key_size: usize,
+    coord_size: usize,
+) -> anyhow::Result<PKey<Private>> {
+    let (pub_key, pkey) = keypair_from_seed_multialg(seed.as_array(), key_algorithm)?;
+    let private_number = BigNum::from_slice(&pkey.as_array()[0..private_key_size])?;
+    let ec_group = EcGroup::from_curve_name(curve_id)?;
+    let mut ctx = BigNumContext::new()?;
+    let mut public_key = EcPoint::new(&ec_group)?;
+    public_key.set_affine_coordinates_gfp(
+        &ec_group,
+        BigNum::from_slice(&pub_key[0..coord_size])?.as_ref(),
+        BigNum::from_slice(&pub_key[coord_size..])?.as_ref(),
+        ctx.deref_mut(),
+    )?;
+    let ec_key = EcKey::from_private_components(&ec_group, &private_number, &public_key)?;
+    Ok(PKey::from_ec_key(ec_key)?)
 }

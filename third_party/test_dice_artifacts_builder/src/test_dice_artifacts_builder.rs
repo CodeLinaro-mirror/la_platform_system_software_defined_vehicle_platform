@@ -23,9 +23,9 @@ use coset::{
     iana, Algorithm, AsCborValue, CborSerializable, CoseKey, KeyOperation, KeyType, Label,
 };
 use diced_open_dice::{
-    derive_cdi_private_key_seed, keypair_from_seed, retry_bcc_main_flow, retry_dice_main_flow, Cdi,
-    Config, DiceArtifacts, DiceConfigValues, DiceMode, InputValues, OwnedDiceArtifacts, HASH_SIZE,
-    HIDDEN_SIZE,
+    bcc_handover_main_flow, bcc_handover_parse, derive_cdi_private_key_seed, keypair_from_seed,
+    retry_dice_main_flow, Cdi, Config, DiceArtifacts, DiceConfigValues, DiceContext, DiceMode,
+    InputValues, KeyAlgorithm, OwnedDiceArtifacts, HASH_SIZE, HIDDEN_SIZE,
 };
 
 /// The following values are Input values for the DICE chain for all layers in the sample DICE
@@ -118,6 +118,8 @@ pub struct TestDiceArtifactsBuilder {
     pub additional_leaf_cdi_config_values: Vec<(Value, Value)>,
     /// The Component Instance Name to be set on the Android CDI.
     pub component_instance_name: String,
+    /// Key algorithm used for Dice.
+    pub key_algorithm: KeyAlgorithm,
 }
 
 impl TestDiceArtifactsBuilder {
@@ -172,9 +174,15 @@ impl TestDiceArtifactsBuilder {
             DiceMode::kDiceModeNormal,
             HIDDEN_AVB,
         );
-        let dice_artifacts =
-            retry_bcc_main_flow(&cdi_values.cdi_attest, &cdi_values.cdi_seal, &bcc, &input_values)
-                .context("DiceArtifactsBuilder: Failed to run first bcc main flow")?;
+        let dice_artifacts = extend_dice_chain(
+            &cdi_values.cdi_attest,
+            &cdi_values.cdi_seal,
+            &bcc,
+            &input_values,
+            KeyAlgorithm::Ed25519,
+            self.key_algorithm,
+        )
+        .context("DiceArtifactsBuilder: Failed to run first bcc main flow")?;
 
         // Appends Android certificate to DICE chain.
         let config_values = DiceConfigValues {
@@ -198,14 +206,40 @@ impl TestDiceArtifactsBuilder {
             DiceMode::kDiceModeNormal,
             [0u8; HIDDEN_SIZE], // hidden
         );
-        retry_bcc_main_flow(
+        extend_dice_chain(
             dice_artifacts.cdi_attest(),
             dice_artifacts.cdi_seal(),
             dice_artifacts.bcc().ok_or_else(|| anyhow!("bcc is none"))?,
             &input_values,
+            self.key_algorithm,
+            self.key_algorithm,
         )
         .context("DiceArtifactsBuilder: Failed to run second bcc main flow")
     }
+}
+
+fn extend_dice_chain(
+    cdi_attest: &Cdi,
+    cdi_seal: &Cdi,
+    bcc: &[u8],
+    input_values: &InputValues,
+    authority_algorithm: KeyAlgorithm,
+    subject_algorithm: KeyAlgorithm,
+) -> anyhow::Result<OwnedDiceArtifacts> {
+    let current_handover = Value::Map(vec![
+        (Value::Integer(1.into()), Value::Bytes(cdi_attest.to_vec())),
+        (Value::Integer(2.into()), Value::Bytes(cdi_seal.to_vec())),
+        (Value::Integer(3.into()), Value::from_slice(bcc)?),
+    ])
+    .to_vec()?;
+    let mut buffer = [0; 4096];
+    let next_handover_size = bcc_handover_main_flow(
+        &current_handover,
+        input_values,
+        &mut buffer,
+        DiceContext { authority_algorithm, subject_algorithm },
+    )?;
+    Ok(bcc_handover_parse(&buffer[0..next_handover_size])?.try_into()?)
 }
 
 /// Generates Configuration Descriptor that includes the fields from the Android Profile for DICE

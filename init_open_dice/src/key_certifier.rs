@@ -75,21 +75,22 @@ mod tests {
     use super::*;
     use coset::CoseSign1;
     use crypto_rpc::cert::{build_ec_private_key, public_from_private};
-    use diced_open_dice::bcc_handover_parse;
+    use diced_open_dice::{bcc_handover_parse, KeyAlgorithm};
     use hwtrust::{dice::Chain, publickey::PublicKey};
     use open_dice_driver::DiceArtifactsWithDiceChain;
     use openssl::pkey::{PKey, Private};
     use sample_dice_handover::{dice_artifacts_to_value, SdvDiceArtifactsBuilder};
     use sdv_dice::hwtrust_session;
 
-    fn generate_dice_handover_cbor() -> anyhow::Result<Vec<u8>> {
-        let dice_artifacts = SdvDiceArtifactsBuilder::new_with_sample_values().build()?;
+    fn generate_dice_handover_cbor(key_algorithm: KeyAlgorithm) -> anyhow::Result<Vec<u8>> {
+        let dice_artifacts = SdvDiceArtifactsBuilder::new_with_sample_values()
+            .with_key_algorithm(key_algorithm)
+            .build()?;
         Ok(dice_artifacts_to_value(dice_artifacts)?.to_vec()?)
     }
 
-    #[test]
-    fn certify_signing_key_ok() -> anyhow::Result<()> {
-        let dice_handover_cbor = generate_dice_handover_cbor()?;
+    fn certify_signing_key_ok(key_algorithm: KeyAlgorithm) -> anyhow::Result<()> {
+        let dice_handover_cbor = generate_dice_handover_cbor(key_algorithm)?;
         let bcc_handover = bcc_handover_parse(&dice_handover_cbor)?;
         let dice_artifacts = DiceArtifactsWithDiceChain::from_diced_handover(bcc_handover)?;
 
@@ -121,5 +122,20 @@ mod tests {
         assert_eq!(verified_claims.subject_public_key, subject_public_key);
 
         Ok(())
+    }
+
+    #[test]
+    fn certify_signing_key_ok_ed25519() -> anyhow::Result<()> {
+        certify_signing_key_ok(KeyAlgorithm::Ed25519)
+    }
+
+    #[test]
+    fn certify_signing_key_ok_ecdsa_p256() -> anyhow::Result<()> {
+        certify_signing_key_ok(KeyAlgorithm::EcdsaP256)
+    }
+
+    #[test]
+    fn certify_signing_key_ok_ecdsa_p384() -> anyhow::Result<()> {
+        certify_signing_key_ok(KeyAlgorithm::EcdsaP384)
     }
 }

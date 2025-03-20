@@ -61,6 +61,7 @@ rust_defaults {
         "libclap",
         "libcoset",
         "libdice_chain_verifier",
+        "libdiced_open_dice_multialg",
         "libhex",
         "libsample_dice_handover",
     ],
