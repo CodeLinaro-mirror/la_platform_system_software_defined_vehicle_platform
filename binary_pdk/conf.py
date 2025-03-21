@@ -270,6 +270,13 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     ],
 
     # Lifecycle Manager
+    "lifecycle_management/aidl/**/*": [
+      "^google\.sdv\.lifecycle.*$",
+    ],
+    "lifecycle_management/clientlib/scheduling/Android.bp": [
+      r"^libsdv_service_bundles_scheduling.*$",
+    ],
+    "lifecycle_management/clientlib/scheduling/src/lib.rs": [],
     "lifecycle_management/clientlib/srcs/cpp/*": [
       r"^libsdv_lifecycle_client_cpp.*$"
     ],
@@ -277,7 +284,22 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     "lifecycle_management/clientlib/srcs/rust/src/*": [
       r"^libsdv_lifecycle_client_rust.*$",
     ],
-
+    "lifecycle_management/defaults/Android.bp": [
+      # Not doing anything here, rather documenting that we wanted to export this module
+      r"^lifecycle@rust_defaults.*$",
+    ],
+    # Lifecycle Management tests
+    "lifecycle_management/proto/**/*": [
+      r"^libsdv_service_bundles_scheduling_proto.*$",
+    ],
+    "lifecycle_management/tests/**/*": [
+      r"^google\.sdv\.lifecycle\.test.*$",
+      r"^google\.sdv\.lifecycle\.test-service\.xml.*$",
+      r"^liblifecycle_cpp_service_bundle_test.*$",
+      r"^liblifecycle_rust_service_bundle_test.*$",
+      r"^sdv_core_core_services_integration_lifecycle_agent_device_cpp_test.*$",
+      r"^sdv_core_core_services_integration_lifecycle_agent_device_rust_test.*$",
+    ],
     "orchestration/engine/stable/generated_rs/**/*": [
       r"^libcom_sdv_google_orchestrator_custom_state_service_rpc_rs.*$",
       r"^libsdv_mw_rs_com_sdv_google_orchestrator_orchestrator_service_bundle.*$",
@@ -340,6 +362,23 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_apex_discovery_hello_world.*$",
       r"^libsdv_apex_discovery_hello_world_v2.*$",
     ],
+    "samples/lifecycle/apex/**/*": [
+      r"^com\.sdv\.google\.sample\.lifecycle\.apex.*$",
+      r"^com\.sdv\.google\.sample\.lifecycle\.apex_key.*$",
+      r"^com\.sdv\.google\.sample\.lifecycle\.apex\.manifest.*$",
+      r"^com\.sdv\.google\.sample\.lifecycle\.linker-config.*$",
+    ],
+    "samples/lifecycle/cpp/**/*": [
+      r"^liboem_service_bundle_cpp_sample.*$",
+    ],
+    "samples/lifecycle/deadline_scheduling/**/*": [
+      r"^com\.sdv\.google\.sample\.lifecycle\.scheduling_affinity_config.*$",
+      r"^com\.sdv\.google\.sample\.lifecycle\.scheduling_deadline_config.*$",
+      r"^liboem_deadline_sched_service_bundle_rust_sample.*$",
+    ],
+    "samples/lifecycle/rust": [
+      r"^liboem_service_bundle_rust_sample.*$",
+    ],
 
     # NativeSdvGatewayTestApp
     "samples/sdv_gateway/NativeSdvGatewayTestApp/*": [
@@ -384,7 +423,17 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libstable_sample_tpms_proto.*$",
       r"^stable_sample_tpms_proto_files.*$",
     ],
-
+    "samples/some_ip/catalog":[
+      r"^libsomeip_messages_catalog.*$",
+      r"^someip_catalog_protos.*$",
+      r"^someip_catalog_protos_with_bp_file.*$",
+    ],
+    "samples/some_ip/middleware/**/*": [
+      r"^middleware_someip_sample.*$",
+    ],
+    "samples/some_ip/generated_rs/com/sdv/google/sample/someip/rear_tire_service/**/*": [
+      r"^libsdv_mw_rs_com_sdv_google_sample_someip_rear_tire_service.*$",
+    ],
     # Common SDV libraries
     "sdv/Android.bp": [],
     "sdv/src/*": [
@@ -433,7 +482,14 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     "service_bundles_registry/aidl/**/*": [
       r"^google\.sdv\.service_bundles_registry.*$"
     ],
-
+    "service_bundles_registry/clientlib/Android.bp": [
+      r"^libsdv_service_bundle_metadata.*$",
+    ],
+    "service_bundles_registry/clientlib/src/lib.rs": [],
+    "service_bundles_registry/proto/Android.bp": [
+      r"^libsdv_service_bundles_manifest_proto.*$",
+    ],
+    "service_bundles_registry/proto/*.proto": [],
     # SD public interfaces
     "service_discovery/aidl/Android.bp": [],
     "service_discovery/aidl/public/**/*": [
