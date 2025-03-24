@@ -410,14 +410,29 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^google\.sdv\.service_discovery\.discovery-aidl.*$",
     ],
 
-    # SOME/IP protos are available
-    "some_ip/proto/**/*": [
-      r"^someip_stack_protos.*$",
-    ],
     # SOME/IP AIDLs are available
     "some_ip/aidl/**/*": [
       r"^google\.sdv\.someip.*$",
     ],
+    "some_ip/deployment_config/**/*": [
+      r"^libsomeip_config.*$",
+      r"^libsomeip_config_cxx_cpp.*$",
+      r"^libsomeip_config_cxx_header.*$",
+      r"^libsomeip_config_header.*$",
+      r"^sdv_core_core_services_unit_someip_deployment_config_test.*$",
+      r"^someip_config_defaults.*$",
+    ],
+    "some_ip/dll_api/**/*": [
+      r"^libsomeip_dll_api.*$",
+      r"^libsomeip_dll_api@rust_defaults.*$",
+      r"^sdv_core_core_services_unit_someip_dll_api_test.*$",
+    ],
+
+    # SOME/IP protos are available
+    "some_ip/proto/**/*": [
+      r"^someip_stack_protos.*$",
+    ],
+
     "some_ip/vsomeip_stack/**/*": [
       r"^sdv_someip_stack_agent.*$",
       r"^vsomeip_config\.json.*$",
