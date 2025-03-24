@@ -113,6 +113,7 @@ rust_binary {
     ],
     stem: "init_open_dice_from_file",
     vendor: true,
+    cfgs: ["init_open_dice_vendor"],
 }
 
 rust_test {
