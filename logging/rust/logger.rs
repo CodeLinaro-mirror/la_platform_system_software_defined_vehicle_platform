@@ -4,25 +4,9 @@
 
 mod utils;
 
-use log::{error, trace, Level};
+use log::{error, trace, LevelFilter};
 use sdv_status_rs::{SdvResult, SdvStatus, SdvStatusCode};
 use std::result::Result::{Err, Ok};
-
-/// Convert a log level into matching C++ android_LogPriority.
-fn android_log_priority_from_level(level: Level) -> i32 {
-    match level {
-        Level::Trace => 2,
-        Level::Debug => 3,
-        Level::Info => 4,
-        Level::Warn => 5,
-        Level::Error => 6,
-    }
-}
-
-// TODO(b/274754131): this should be defined in android_log-sys crate instead.
-extern "C" {
-    fn __android_log_set_minimum_priority(priority: i32) -> i32;
-}
 
 /// Initialize default logger with the provided name of the component.
 ///
@@ -45,12 +29,12 @@ pub fn init_logger(component_name: &str) -> SdvResult<()> {
         return Err(status);
     }
 
-    // TODO(b/274755565): add command line argument for the log level configuration
-    let min_level = Level::Trace;
     let is_logger_initialized = logger::init(
         logger::Config::default()
             .with_tag_on_device(component_name)
-            .with_max_level(min_level.to_level_filter()),
+            // Pass all logs down to Android's liblog.
+            // It will consider the log level applied via system properties.
+            .with_max_level(LevelFilter::Trace),
     );
     if !is_logger_initialized {
         let status =
@@ -58,12 +42,7 @@ pub fn init_logger(component_name: &str) -> SdvResult<()> {
         eprintln!("ERROR: {status:?}");
         return Err(status);
     }
-    // TODO(b/274755164): this would fit better in android_logger crate, so that
-    // setting log level through Config also applies to C++ logs
-    // SAFETY: This call is safe for all argument values.
-    unsafe {
-        __android_log_set_minimum_priority(android_log_priority_from_level(min_level));
-    }
+
     redirect_panics_to_logcat();
     trace!("Default logger is initialized.");
     Ok(())
