@@ -353,6 +353,7 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^cluster_protos.*$",
       r"^ClusterStub_cc.*$",
       r"^ClusterStub_h.*$",
+      r"^libsdv_gateway_dt_samples_proto.*$",
       r"^mirror_protos.*$",
       r"^MirrorProto.*$",
       r"^sunroof_protos.*$",
