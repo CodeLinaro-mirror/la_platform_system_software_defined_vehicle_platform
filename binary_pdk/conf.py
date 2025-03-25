@@ -665,6 +665,12 @@ SDV_MODULES_TEMPLATES = {
     "presigned": True,
     "preprocessed": True,
   },
+  # SDV Gateway networking service on the vendor partition
+  "sdv_gatewaynetworking_service": {
+    "privileged": True,
+    "presigned": True,
+    "preprocessed": True,
+  },
   # for the telemetry sample app on the product partition
   "telemetry_java_sample_ivi_publisher_prod": {
     "privileged": True,
