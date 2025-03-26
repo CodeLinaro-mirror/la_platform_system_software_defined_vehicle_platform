@@ -205,6 +205,21 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_mw_rs_com_sdv_oem_sample_concal_sample_oem_con_cal_client_service_bundle.*$",
       r"^libsdv_mw_rs_com_sdv_oem_sample_concal_sample_oem_con_cal_service_bundle.*$",
     ],
+    "samples/diagnostics/cuj-apex-020/**/*": [
+      r"^com\.sdv\.google\.sample\.diagnostics_update\.UpdatableDiagnosticsBundle-diag-config\.binpb.*$",
+      r"^com\.sdv\.google\.sample\.diagnostics_update\.UpdatableDiagnosticsBundle-diag-config\.binpb-V2.*$",
+      r"^com\.sdv\.google\.sample\.diagnostics_update\.UpdatableDiagnosticsBundle-vsidl-config\.binpb.*$",
+      r"^com\.sdv\.google\.sample\.diagnostics_update\.UpdatableDiagnosticsBundle-vsidl-config\.binpb-V2.*$",
+      r"^generate_vsidl_files_libdiagnostics_update_sample_catalog_files.*$",
+      r"^generate_vsidl_files_libdiagnostics_update_sample_catalog_files_V2.*$",
+      r"^generate_vsidl_files_single_bundle_com\.sdv\.google\.sample\.diagnostics_update\.UpdatableDiagnosticsBundle.*$",
+      r"^generate_vsidl_files_single_bundle_com\.sdv\.google\.sample\.diagnostics_update\.UpdatableDiagnosticsBundle_V2.*$",
+      r"^libdiagnostics_update_sample_catalog.*$",
+      r"^libdiagnostics_update_sample_catalog_files-vsidl-config\.binpb.*$",
+      r"^libdiagnostics_update_sample_catalog_files-vsidl-config\.binpb-V2.*$",
+      r"^libupdatable_diagnostics_bundle.*$",
+      r"^libupdatable_diagnostics_bundle_v2.*$"
+    ],
     "samples/user_preferences/v1/generated_rs/**/*": [
       r"^libsdv_mw_rs_com_sdv_oem_user_preferences_hmi_service.*$",
       r"^libsdv_mw_rs_com_sdv_oem_user_preferences_hvac_service.*$",
