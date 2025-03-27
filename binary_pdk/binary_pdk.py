@@ -13,6 +13,7 @@ from conf import (
   DEVICE_PREBUILT_DIR,
   HOST_PREBUILT_DIR,
   LLVM_STRIP_COMMAND,
+  SAMPLE_MODULES,
   SDV_BIN_DIR,
   SDV_BINARY_PDK_DIR,
   SDV_SRC_DIR,
@@ -44,6 +45,11 @@ def all_ignored_modules():
   """
   output = []
   for globs in ARCHIVED_MODULES.values():
+    for ignored_modules in globs.values():
+      output.extend(ignored_modules)
+
+  # Also add the sample modules
+  for globs in SAMPLE_MODULES.values():
     for ignored_modules in globs.values():
       output.extend(ignored_modules)
 
@@ -108,6 +114,15 @@ def load_modules_of_interest(packages_dir: Path, target_name: str, target_overri
 
   return device_modules + device_samples + host_modules + host_samples
 
+def archive_modules(source_dir: Path, binary_dir: Path, file_reporter: BinaryPDKFileReporter) -> None:
+  for module in (ARCHIVED_MODULES, SAMPLE_MODULES):
+    for base_dir, globs in module.items():
+      src_dir = source_dir / SDV_SRC_DIR / base_dir
+      dest_dir = binary_dir / SDV_BIN_DIR / base_dir
+      for glob in globs.keys():
+        log.debug("   %s/%s", base_dir, glob)
+        recursive_copy(src_dir, glob, dest_dir, file_reporter)
+
 def main(args):
   product_out_dir: Path = args.out_dir / "target/product" / args.target_name
   host_files = args.out_dir / "host"
@@ -120,12 +135,7 @@ def main(args):
   file_reporter = BinaryPDKFileReporter(report=txt_file_report)
 
   log.info("Archiving modules for %s on %s", args.target_name, args.target_architecture)
-  for base_dir, globs in ARCHIVED_MODULES.items():
-    src_dir = args.src_dir / SDV_SRC_DIR / base_dir
-    dest_dir = args.binary_dir / SDV_BIN_DIR / base_dir
-    for glob in globs.keys():
-      log.debug("   %s/%s", base_dir, glob)
-      recursive_copy(src_dir, glob, dest_dir, file_reporter)
+  archive_modules(args.src_dir, args.binary_dir, file_reporter)
 
   packages_dir = product_out_dir / SDV_BINARY_PDK_DIR / "packages"
   modules_of_interest = load_modules_of_interest(packages_dir, args.target_name, args.target_overrides)
