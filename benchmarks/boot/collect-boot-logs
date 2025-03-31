@@ -404,10 +404,20 @@ benchmark-once() {
   local I="$1"
   local WARMUP="$2"
 
-  # shut down all VMs that may already be running
+  # Shut down all VMs that may already be running, and stop whatever may be
+  # restarting them.
+  # * Ospreys use /scripts/android-auto.sh script to auto-restart VMs
   qnx-ssh "pidin -f aA -p sh | grep android-auto | awk '{print \$1}' | xargs kill || true"
+  # * on Raspberry Pis, the SLM service manager uses /scripts/start-sdv.sh
+  qnx-ssh "slmctl 'stop start-sdv-1' || true"
+  qnx-ssh "slmctl 'stop start-sdv-2' || true"
+  qnx-ssh 'slay -f -v /scripts/start-sdv.sh || true'
+  # Now that all auto-restart logic is stopped, shut down remaining VMs
   qnx-ssh 'slay -f -v qvm || true'
-  is-qvm-running && die "Failed to shut down existing QVM processes"
+  while is-qvm-running; do
+    logi "Waiting for all qvm processes to shut down"
+    sleep 1
+  done
 
   # Ensure the target log file exists, qvm doesn't like it if it doesn't and
   # just refuses to start. Also truncate it just in case it contains something,
