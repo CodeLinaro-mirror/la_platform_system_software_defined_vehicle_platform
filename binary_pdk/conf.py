@@ -442,6 +442,13 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libstable_sample_tpms_proto.*$",
       r"^stable_sample_tpms_proto_files.*$",
     ],
+
+    # SdvCarMonitorTestApp
+    "samples/sdv_gateway/SdvCarMonitorTestApp/*": [
+      r"^SdvCarMonitorTestApp_product.*$",
+      r"^sdv_car_monitor_test_app_acl_policy_product.*$",
+    ],
+
     "samples/some_ip/catalog":[
       r"^libsomeip_messages_catalog.*$",
       r"^someip_catalog_protos.*$",
@@ -495,6 +502,8 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     ],
 
     "sdv_gateway/libsdvgatewayclient/include/*": [],
+
+    "sdv_gateway/libsdvgatewayclient_java/**/*": [],
 
     "service_authz/enforcement_flag/test_configs/*": [],
 
