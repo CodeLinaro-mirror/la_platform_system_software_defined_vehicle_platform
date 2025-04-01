@@ -266,6 +266,15 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libcrypto_rpc_unit_tests.*$",
     ],
 
+    # SDV common Dumpsys Manager
+    "common/lib_dump/**/*": [
+        r"^libsdv_dump.*$",
+    ],
+    # Dumpsys Manager interfaces
+    "common/lib_dump/aidl/**/*": [
+      r"^google\.sdv\.agent.*$",
+    ],
+
     # Data tunnel AIDL and core C++ library.
     "data_tunnel/aidl/**/*": [
       r"^google\.sdv\.data_tunnel-aidl.*$",
