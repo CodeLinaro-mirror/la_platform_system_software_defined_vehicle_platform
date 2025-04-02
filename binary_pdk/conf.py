@@ -252,7 +252,7 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
 
     # Lifecycle Manager
     "lifecycle_management/aidl/**/*": [
-      "^google\.sdv\.lifecycle.*$",
+      r"^google\.sdv\.lifecycle.*$",
     ],
     "lifecycle_management/clientlib/scheduling/Android.bp": [
       r"^libsdv_service_bundles_scheduling.*$",
