@@ -33,17 +33,24 @@ const VERT_SHADER: &CStr = c"
     }
 ";
 
-// This a simplified fragment shader that uses source texels unmodified
-// onscreen, however note that it could be modified for GPU
-// accelerated format translations as well (for example converting
-// RGB to BGR, etc.)
+// This a simplified fragment shader that converts input pixels in V4L2_PIX_FMT_BGRX32 format
+// into V4L2_PIX_FMT_ABGR32, which is equivalent to the format that is specified by the
+// combination of GL_RGBA and GL_UNSIGNED_BYTE (see glTexImage2D below).
+//
+// Please note that, because this assumes the input format, it may reproduce colors incorrectly if
+// the input format is other than V4L2_PIX_FMT_BGRX32.
 const FRAG_SHADER: &CStr = c"
     precision mediump float;
     varying vec2 v_texCoord;
     uniform sampler2D s_texture;
     void main()
     {
-        gl_FragColor = texture2D(s_texture, v_texCoord);
+        // (byte0)               (byte3)     (byte0)               (byte3)
+        // +------+------+------+------+     +------+------+------+------+
+        // | X/A  | B    | G    | R    |  => | B    | G    | R    | A    |
+        // +------+------+------+------+     +------+------+------+------+
+        vec4 pixel = texture2D(s_texture, v_texCoord);
+        gl_FragColor = vec4(pixel.g, pixel.b, pixel.a, pixel.r);
     }
 ";
 
