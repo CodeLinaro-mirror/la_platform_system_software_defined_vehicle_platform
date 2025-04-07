@@ -171,6 +171,8 @@ WARMUP_RUNS=
 RUN_COMPLETE_LOG='Finished processing mode update Power with value "POWER_OFF_EXIT"'
 # Capture simpleperf profile of each boot.
 USE_SIMPLEPERF=
+# Setup up the image and skips running the benchmark.
+ONLY_SETUP=
 
 while [[ "$#" -gt 0 ]]; do
   ARG="$1"
@@ -187,6 +189,7 @@ while [[ "$#" -gt 0 ]]; do
     "-w"|"--warmup-runs") WARMUP_RUNS="$1"; shift ;;
     "-l"|"--last-log") RUN_COMPLETE_LOG="$1"; shift ;;
     "-s"|"--simpleperf") USE_SIMPLEPERF=1 ;;
+    "-x"|"--only-setup") ONLY_SETUP=1 ;;
     "--dry-run") DRY_RUN=1 ;;
     "-h"|"--help")
       cat <<EOF >&2
@@ -245,6 +248,9 @@ OPTIONS
         When not set explicitly, defaults to 1 if --flash option is set or 0
         otherwise.
 
+    -x, --only-setup
+        Skip the benchmark run, just flashes or sets up the configuration files.
+
 EOF
       exit 1
       ;;
@@ -266,6 +272,7 @@ logi "  --proxy-host = $PROXY_HOST"
 logi "  --qnx-docker-dir = $LOCAL_QNX_DOCKER_DIR"
 logi "  --simpleperf = $USE_SIMPLEPERF"
 logi "  --warmup-runs = $WARMUP_RUNS"
+logi "  --only-setup = $ONLY_SETUP"
 
 # Verify required parameters
 [[ "$BOARD_IP" ]] || die "-i/--board-ip argument is required"
@@ -285,7 +292,10 @@ if [[ ! "$LOGCAT_OUTPUT_DIR" ]]; then
   logd "--output-dir not set, saving logcat output to $LOGCAT_OUTPUT_DIR"
 fi
 
-if [[ ! "$WARMUP_RUNS" ]]; then
+if [[ "$ONLY_SETUP" ]]; then
+  WARMUP_RUNS=0
+  NUM_REPEATS=0
+elif [[ ! "$WARMUP_RUNS" ]]; then
   if [[ "$FLASH" ]]; then
     WARMUP_RUNS=1
   else
@@ -405,7 +415,7 @@ fi
 
 # Checks if any VM is running on the QNX host.
 is-qvm-running() {
-  qnx-ssh "pidin -f aA | grep qvm | grep -v grep"
+  qnx-ssh "pidin -f aA | grep qvm | grep $QNX_QVM_CONF_FILE | grep -v grep"
 }
 
 # Check if any NAT port forwarding rules are set up. If not, adb connect
@@ -415,21 +425,23 @@ does-qnx-forward-port() {
   qnx-ssh 'pfctl -s nat' | grep -q -E "rdr pass.*port = $PORT ->"
 }
 
-# Collect logcat from a single VM run.
-benchmark-once() {
-  local I="$1"
-  local WARMUP="$2"
 
+# Prepares the host for a new run.
+prepare-host() {
   # Shut down all VMs that may already be running, and stop whatever may be
   # restarting them.
   # * Ospreys use /scripts/android-auto.sh script to auto-restart VMs
   qnx-ssh "pidin -f aA -p sh | grep android-auto | awk '{print \$1}' | xargs kill || true"
+  # In Osprey, Android14-auto guest image is auto-started after reset, so we will slay it.
+  qnx-ssh "pidin -f aA | grep a14-aarch64-auto.conf | awk '{print \$1}' | xargs slay -f || true"
   # * on Raspberry Pis, the SLM service manager uses /scripts/start-sdv.sh
   qnx-ssh "slmctl 'stop start-sdv-1' || true"
   qnx-ssh "slmctl 'stop start-sdv-2' || true"
   qnx-ssh 'slay -f -v /scripts/start-sdv.sh || true'
-  # Now that all auto-restart logic is stopped, shut down remaining VMs
-  qnx-ssh 'slay -f -v qvm || true'
+
+  # Now that all auto-restart logic is stopped, stop current VM.
+  qnx-ssh "pidin -f aA | grep $QNX_QVM_CONF_FILE | awk '{print \$1}' | xargs slay -f || true"
+
   while is-qvm-running; do
     logi "Waiting for all qvm processes to shut down"
     sleep 1
@@ -446,33 +458,10 @@ benchmark-once() {
     logw "Failed to detect VM logfile path. Skipping truncating the log file."
     logw "If it doesn't exist, qvm may refuse to start (just because it can)."
   fi
+}
 
-  # Run in background, because qvm terminates after ssh disconnects. We can't
-  # rely on nohup being available, and the "on -d" command doesn't work either.
-  qnx-ssh "qvm @$QNX_QVM_CONF_FILE" &
-  # We want to expand $! now as it's the PID of ssh process.
-  # shellcheck disable=SC2064
-  trap "kill-process 'ssh(qvm)' $!" RETURN
-  sleep 1
-  is-qvm-running || {
-    loge "qvm failed to start on the remote host. If there's a cryptic message saying"
-    loge "  '-' is not a character device"
-    loge "...that means the VM's console was not redirected to a file, and qvm can't"
-    loge "handle that. Locate the 'vdev pl011' section of the $QNX_QVM_CONF_FILE"
-    loge "and make sure its 'hostdev' line is not commented out."
-
-    die "VM failed to start"
-  }
-
-  if [[ "$WARMUP" ]]; then
-    OUTPUT_FILE=/dev/null
-    SIMPLEPERF_OUTPUT_FILE=
-  else
-    mkdir -p "$LOGCAT_OUTPUT_DIR"
-    OUTPUT_FILE="$LOGCAT_OUTPUT_DIR/logcat.$I.out"
-    SIMPLEPERF_OUTPUT_FILE="$LOGCAT_OUTPUT_DIR/boot_perf.$I.data"
-  fi
-
+# Prepares the guest for a new run.
+prepare-guest() {
   # adb disconnect prints an error when we ask it to disconnect from something
   # it's not connected to. Just ignore it.
   verbose adb disconnect "127.0.0.1:$LOCAL_ADB_PORT" >/dev/null 2>&1 || true
@@ -486,6 +475,58 @@ benchmark-once() {
   }
   verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" wait-for-device
   verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" shell "setenforce 0"
+
+  LOC="$(qnx-ssh "awk '/vdev pl011/ {s=1} /^$/ {s=0} s==1 && \$1 == \"loc\" {print \$2}' '$QNX_QVM_CONF_FILE'")"
+  logd "virtual Device pl011 loc=$LOC"
+  logd "prepare VM if suspend is needed"
+  verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" shell "echo enabled > /sys/devices/platform/vdevs/${LOC:2}.uart/tty/ttyAMA0/power/wakeup"
+}
+
+# Startes the guest image.
+start-guest() {
+  # Run in background, because qvm terminates after ssh disconnects. We can't
+  # rely on nohup being available, and the "on -d" command doesn't work either.
+
+  # We need to keep the pseudo terminals slaves busy otherwise the connection to master is closed.
+  # If we don't have *some* process keep the /dev/tty* open, the VMs that reads from
+  # matching /dev/pty* fails to receive the wakeup signal when we write to /dev/tty*
+  # while the VM is suspended.
+  qnx-ssh "(while true; do sleep 99999; done) > /dev/ttyp6 &
+          (while true; do sleep 99999; done) > /dev/ttyp7 &
+        qvm @$QNX_QVM_CONF_FILE" &
+  # We want to expand $! now as it's the PID of ssh process.
+  # shellcheck disable=SC2064
+  sleep 1
+  is-qvm-running || {
+    loge "qvm failed to start on the remote host. If there's a cryptic message saying"
+    loge "  '-' is not a character device"
+    loge "...that means the VM's console was not redirected to a file, and qvm can't"
+    loge "handle that. Locate the 'vdev pl011' section of the $QNX_QVM_CONF_FILE"
+    loge "and make sure its 'hostdev' line is not commented out."
+
+    die "VM failed to start"
+  }
+}
+
+# Collect logcat from a single VM run.
+benchmark-once() {
+  local I="$1"
+  local WARMUP="$2"
+
+  prepare-host
+  start-guest
+
+  if [[ "$WARMUP" ]]; then
+    OUTPUT_FILE=/dev/null
+    SIMPLEPERF_OUTPUT_FILE=
+  else
+    mkdir -p "$LOGCAT_OUTPUT_DIR"
+    OUTPUT_FILE="$LOGCAT_OUTPUT_DIR/logcat.$I.out"
+    SIMPLEPERF_OUTPUT_FILE="$LOGCAT_OUTPUT_DIR/boot_perf.$I.data"
+  fi
+
+  prepare-guest
+
   logi "Please wait, capturing logcat to $OUTPUT_FILE"
   logi "Last iteration took $LAST_ITERATION_TIME_S s; $AVG_ITERATION_TIME_S s on average, ETA $ETA"
   # Collect up to 60s worth of logs. Use monotonic timestamps to get time since
@@ -548,7 +589,13 @@ done
 
 logi "Collecting data done! Logcat output saved to $LOGCAT_OUTPUT_DIR"
 logi "$ELAPSED_TIME_S s total, $AVG_ITERATION_TIME_S s/iteration"
-logi "Calculating stats, this may take a minute"
-"${SCRIPT_DIR}/get-boot-log-stats.py" "$LOGCAT_OUTPUT_DIR/"logcat.*.out
 
+if [[ ! "$ONLY_SETUP" ]]; then
+  logi "Calculating stats, this may take a minute"
+  "${SCRIPT_DIR}/get-boot-log-stats.py" "$LOGCAT_OUTPUT_DIR/"logcat.*.out
+else
+  prepare-host
+  start-guest
+  prepare-guest
+fi
 logi "🎉 All done!"
