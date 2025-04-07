@@ -559,11 +559,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^sdv_core_core_services_unit_someip_dll_api_test.*$",
     ],
 
-    # SOME/IP protos are available
-    "some_ip/proto/**/*": [
-      r"^someip_stack_protos.*$",
-    ],
-
     "some_ip/vsomeip_stack/**/*": [
       r"^sdv_someip_stack_agent.*$",
       r"^vsomeip_config\.json.*$",
