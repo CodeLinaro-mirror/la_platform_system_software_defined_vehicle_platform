@@ -208,11 +208,6 @@ fi
 # Exit if a command fails
 set -e
 
-if [ ! -f "$ANDROID_PRODUCT_OUT/$VVMTRUSTSTORE_IMG_FILENAME" ]; then
-    echo "Missing $VVMTRUSTSTORE_IMG_FILENAME"
-    exit 1
-fi
-
 # Print issued commands
 set -o xtrace
 
@@ -222,4 +217,4 @@ cvd \
  -guest_enforce_security="$ENFORCE_SELINUX" \
  -report_anonymous_usage_stats=y \
  -extra_bootconfig_args="$PARAMS" \
- -vvmtruststore_path="$ANDROID_PRODUCT_OUT/$VVMTRUSTSTORE_IMG_FILENAME"
+ -default_vvmtruststore_file_name="$VVMTRUSTSTORE_IMG_FILENAME"
