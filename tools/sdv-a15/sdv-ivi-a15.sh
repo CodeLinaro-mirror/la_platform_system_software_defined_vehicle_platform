@@ -185,7 +185,8 @@ createCommand() {
   adb -s 0.0.0.0:6520 root
 
   # A15 run steps
-  runA15IviCmd 'cvd create -vsock_guest_cid=4 -base_instance_num=2 -memory_mb=2048 --extra_bootconfig_args="androidboot.sdv.instance_name=instance2 androidboot.virt.address=4"'
+  # TODO: b/409265231 - Remove --enable_sandbox=false option
+  runA15IviCmd 'cvd create -vsock_guest_cid=4 -base_instance_num=2 -memory_mb=2048 --extra_bootconfig_args="androidboot.sdv.instance_name=instance2 androidboot.virt.address=4" --enable_sandbox=false'
   adb -s 0.0.0.0:6521 wait-for-device
   adb -s 0.0.0.0:6521 root
 }
