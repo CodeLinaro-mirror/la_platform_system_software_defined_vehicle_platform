@@ -381,6 +381,8 @@ fn iremotely_provisioned_key_is_only_an_attest_key_test() -> anyhow::Result<()> 
     Ok(())
 }
 
+// deleteKey() is not used by SDV authentication.
+#[ignore]
 #[test]
 fn sdv_keymint_delete_key_test() -> anyhow::Result<()> {
     init_logger("sdv_keymint_test").context("init_logger() failed")?;
@@ -420,6 +422,8 @@ fn sdv_keymint_delete_key_test() -> anyhow::Result<()> {
     Ok(())
 }
 
+// deleteKey() is not used by SDV authentication.
+#[ignore]
 #[test]
 fn iremotely_provisioned_key_cannot_be_deleted_test() -> anyhow::Result<()> {
     let remotely_provisioned_component = get_default_remotely_provisioned_component_service()?;
