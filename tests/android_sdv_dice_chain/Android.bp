@@ -4,8 +4,8 @@ package {
     default_applicable_licenses: ["sdv_license"],
 }
 
-rust_test {
-    name: "android_sdv_dice_chain_test",
+rust_defaults {
+    name: "android_sdv_dice_chain_test@rust_defaults",
     team: "trendy_team_automotive",
     srcs: ["android_sdv_dice_chain_test.rs"],
     defaults: [
@@ -23,4 +23,21 @@ rust_test {
     ],
 
     require_root: true,
+}
+
+rust_test {
+    name: "android_sdv_dice_chain_test",
+    defaults: [
+        "android_sdv_dice_chain_test@rust_defaults",
+    ],
+}
+
+// Test to be run against the A15 IVI target where the DICE chain is served from /vendor.
+rust_test {
+    name: "android_sdv_dice_chain_test_vendor",
+    defaults: [
+        "android_sdv_dice_chain_test@rust_defaults",
+    ],
+
+    vendor: true,
 }
