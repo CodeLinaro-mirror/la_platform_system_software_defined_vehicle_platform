@@ -195,6 +195,28 @@ fn default_remotely_provisioned_component_get_hardware_info_test() -> anyhow::Re
     Ok(())
 }
 
+fn android14_hwtrust_session() -> hwtrust::session::Session {
+    use hwtrust::dice::ProfileVersion;
+    use hwtrust::session::DiceProfileRange;
+    use hwtrust::session::Options;
+    use hwtrust::session::Session;
+
+    // Session contains the options for the DICE verification.
+    let mut session = Session {
+        options: Options {
+            // Accepting the profile versions from android.14 until the latest, WIP, android.16.
+            dice_profile_range: DiceProfileRange::new(
+                ProfileVersion::Android14,
+                ProfileVersion::Android16,
+            ),
+            ..Default::default()
+        },
+    };
+    // SDV profile for DICE allows any Open Profile for DICE Mode Value, not just Normal.
+    session.set_allow_any_mode(true);
+    session
+}
+
 fn android15_hwtrust_session() -> hwtrust::session::Session {
     use hwtrust::dice::ProfileVersion;
     use hwtrust::session::DiceProfileRange;
@@ -215,6 +237,17 @@ fn android15_hwtrust_session() -> hwtrust::session::Session {
     // SDV profile for DICE allows any Open Profile for DICE Mode Value, not just Normal.
     session.set_allow_any_mode(true);
     session
+}
+
+#[test]
+fn generate_certificate_request_v2_returns_android14_dice_chain() -> anyhow::Result<()> {
+    let (certificate_request, _) = generate_certificate_request_v2()?;
+
+    // from_cbor parses and verifies the DICE chain according to the options specified in the
+    // Session object
+    hwtrust::rkp::Csr::from_cbor(&android14_hwtrust_session(), certificate_request.as_slice())
+        .context("Failed to parse the CSR from KeyMint")?;
+    Ok(())
 }
 
 #[test]
@@ -241,7 +274,7 @@ fn save_keymint_uds_pub_to_file() -> anyhow::Result<()> {
 
     // from_cbor parses and verifies the DICE chain according to the options specified in the
     // Session object
-    let csr = Csr::from_cbor(&android15_hwtrust_session(), certificate_request.as_slice())
+    let csr = Csr::from_cbor(&android14_hwtrust_session(), certificate_request.as_slice())
         .context("Failed to parse the CSR from KeyMint")?;
     let pem = match csr {
         Csr::V3 { dice_chain, .. } => match dice_chain {
