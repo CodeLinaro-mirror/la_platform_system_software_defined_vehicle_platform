@@ -153,12 +153,21 @@ buildCommand() {
   sed -i 's/^$(call soong_config_set,sdv_authz,acl_provider_type,ivi_acl_provider)/$(call soong_config_set,sdv_authz,acl_provider_type,sdv_acl_provider)/g' "${ROOT_DIR_A16}/device/google/sdv/sdv_core_base/BoardConfig.mk"
   cat "${ROOT_DIR_A16}/device/google/sdv/sdv_core_base/BoardConfig.mk" | grep acl_provider
 
-  # A15 IVI build step - add the sdv_ivi_prebuilt_cf target to A15
-  (cd "${ROOT_DIR_A15}/device/google" &&
-    rm -rf sdv &&
-    git clone sso://user/rafaelpt/device/google/sdv -b 24Q4-swcar-dev)
-    mkdir -p "${ROOT_DIR_A15}/device/google/sdv/sdv_ivi_prebuilt_cf/sdv_comms"
-    unzip "${ROOT_DIR_A16}/${OUT_DIR_A16_SDV}/dist/sdv-comms-for-ivi/sdv-comms-for-ivi.zip" -d "${ROOT_DIR_A15}/device/google/sdv/sdv_ivi_prebuilt_cf/sdv_comms"
+  # A15 IVI build step - Add the sdv_ivi_prebuilt_cf target to A15
+  rm -rf "${ROOT_DIR_A15}/device/google/sdv"
+  cp -r "${ROOT_DIR_A16}/system/software_defined_vehicle/core_services/sdv_comms_for_ivi/device" "${ROOT_DIR_A15}/device/google/sdv"
+  for ANDROID_BP_IN in $(find "${ROOT_DIR_A15}/device/google/sdv/" -type f -name "Android.bp.in"); do
+    ANDROID_BP=${ANDROID_BP_IN%.in}
+    echo "Rename: ${ANDROID_BP_IN}"
+    echo "    to: ${ANDROID_BP}"
+    mv "${ANDROID_BP_IN}" "${ANDROID_BP}"
+  done
+  # A15 IVI build step - Create the product_comp_matrix.xml symlink
+  (cd "${ROOT_DIR_A15}/device/google/sdv/sdv_ivi_prebuilt_cf" &&
+   ln -s sdv_comms/product_comp_matrix.xml product_comp_matrix.xml)
+  # A15 IVI build step - Extract the APEX from the A16 SDV image to the A15 IVI repo
+  mkdir -p "${ROOT_DIR_A15}/device/google/sdv/sdv_ivi_prebuilt_cf/sdv_comms"
+  unzip "${ROOT_DIR_A16}/${OUT_DIR_A16_SDV}/dist/sdv-comms-for-ivi/sdv-comms-for-ivi.zip" -d "${ROOT_DIR_A15}/device/google/sdv/sdv_ivi_prebuilt_cf/sdv_comms"
 
   # Cherry-pick the CL to “Add support for vvmtruststore partition to Cuttlefish”
   (cd "${ROOT_DIR_A15}/device/google/cuttlefish";
