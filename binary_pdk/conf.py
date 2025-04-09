@@ -152,6 +152,17 @@ class ModuleFiles:
 # A helpful command to update the list is (assuming __properly__ formatted
 # Android.bp files):
 # egrep -oh '^\s*name: "(.*)"' **/Android.bp | cut -f 6 -d " " | sed 's/\./\\\./g' | sed 's/"\(.*\)"/r"\^\1\.\*\$",/' | sort
+#
+# For more complex directory layouts, run the following command in a bash shell
+# (no need to source build/envsetup etc., just plain bash is enough)
+#
+# extract_module_names() { egrep -oh '^\s*name: "(.*)"' $1 | cut -f 6 -d " " | sed 's/\./\\\./g' | sed 's/"\(.*\)"/r"\^\1\.\*\$",/' | sort; }; export -f extract_module_names; find . -iname '*.bp' -exec bash -c 'extract_module_names $0' {} \;
+#
+# at the path
+# that you use to construct the glob for the list, e.g.:
+# You added the glob 'diagnostics/middleware_extension/**/*' for automotive_services,
+# then you would run the command at
+# system/software_defined_vehicle/automotive_services/diagnostics/middleware_extension
 
 ####
 #
@@ -188,54 +199,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libcom_sdv_google_diagnostics_security_access_security_access_service_rpc_rs.*$",
       r"^libdiagnostics_v1_api.*$",
       r"^libsdv_mw_rs_com_sdv_google_diagnostics_diagnostics_manager.*$",
-    ],
-    "samples/concal/proto/**/*.proto": [],
-    "samples/concal/proto/**/Android.bp": [
-      r"^libsdvtestconcal_proto_files.*$",
-      r"^libsdvtestconcal_proto_rust.*$",
-      r"^rear_view_camera\.proto.*$",
-    ],
-    "samples/concal/src/generated_rs/**/*": [
-      r"^libcom_sdv_google_concal_calib_client_calibratable_service_rpc_rs.*$",
-      r"^libcom_sdv_google_concal_calib_con_cal_calibration_notification_service_rpc_rs.*$",
-      r"^libcom_sdv_google_concal_calib_server_con_cal_calibration_service_rpc_rs.*$",
-      r"^libcom_sdv_google_concal_con_cal_registration_service_rpc_rs.*$",
-      r"^libcom_sdv_google_concal_con_cal_update_service_rpc_rs.*$",
-      r"^libsdv_mw_rs_com_sdv_google_concal_con_cal_service_bundle.*$",
-      r"^libsdv_mw_rs_com_sdv_oem_sample_concal_sample_oem_con_cal_client_service_bundle.*$",
-      r"^libsdv_mw_rs_com_sdv_oem_sample_concal_sample_oem_con_cal_service_bundle.*$",
-    ],
-    "samples/diagnostics/cuj-apex-020/**/*": [
-      r"^com\.sdv\.google\.sample\.diagnostics_update\.UpdatableDiagnosticsBundle-diag-config\.binpb.*$",
-      r"^com\.sdv\.google\.sample\.diagnostics_update\.UpdatableDiagnosticsBundle-diag-config\.binpb-V2.*$",
-      r"^com\.sdv\.google\.sample\.diagnostics_update\.UpdatableDiagnosticsBundle-vsidl-config\.binpb.*$",
-      r"^com\.sdv\.google\.sample\.diagnostics_update\.UpdatableDiagnosticsBundle-vsidl-config\.binpb-V2.*$",
-      r"^generate_vsidl_files_libdiagnostics_update_sample_catalog_files.*$",
-      r"^generate_vsidl_files_libdiagnostics_update_sample_catalog_files_V2.*$",
-      r"^generate_vsidl_files_single_bundle_com\.sdv\.google\.sample\.diagnostics_update\.UpdatableDiagnosticsBundle.*$",
-      r"^generate_vsidl_files_single_bundle_com\.sdv\.google\.sample\.diagnostics_update\.UpdatableDiagnosticsBundle_V2.*$",
-      r"^libdiagnostics_update_sample_catalog.*$",
-      r"^libdiagnostics_update_sample_catalog_files-vsidl-config\.binpb.*$",
-      r"^libdiagnostics_update_sample_catalog_files-vsidl-config\.binpb-V2.*$",
-      r"^libupdatable_diagnostics_bundle.*$",
-      r"^libupdatable_diagnostics_bundle_v2.*$"
-    ],
-    "samples/user_preferences/v1/generated_rs/**/*": [
-      r"^libsdv_mw_rs_com_sdv_oem_user_preferences_hmi_service.*$",
-      r"^libsdv_mw_rs_com_sdv_oem_user_preferences_hvac_service.*$",
-      r"^libsdv_mw_rs_com_sdv_oem_user_preferences_user_preferences_service_bundle.*$",
-      r"^libsdv_mw_rs_com_sdv_oem_user_preferences_car_seats_service.*$",
-      r"^libcom_sdv_google_user_preferences_user_preferences_admin_service_rpc_rs.*$",
-      r"^libcom_sdv_google_user_preferences_user_preferences_management_service_rpc_rs.*$",
-      r"^libcom_sdv_google_user_preferences_user_preferences_registry_service_rpc_rs.*$",
-      r"^libcom_sdv_google_user_preferences_view_change_notifier_rpc_rs.*$",
-      r"^libcom_sdv_google_user_preferences_user_controllable_user_controllable_service_rpc_rs.*$",
-    ],
-    "samples/user_preferences/v1/simple_user_controllable_service_lib/**/*": [
-      r"^libuser_controllable_service_impl_stable.*$",
-    ],
-    "samples/user_preferences/v1/utils/**/*": [
-      r"^libuser_preferences_utils_stable.*$",
     ],
     "user_preferences/vsidl/**/*": [
       r"^libuser_preferences_api_stable.*$",
@@ -298,7 +261,7 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
 
     # Lifecycle Manager
     "lifecycle_management/aidl/**/*": [
-      "^google\.sdv\.lifecycle.*$",
+      r"^google\.sdv\.lifecycle.*$",
     ],
     "lifecycle_management/clientlib/scheduling/Android.bp": [
       r"^libsdv_service_bundles_scheduling.*$",
@@ -341,134 +304,7 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     "rpc_agent/aidl/**/*": [
       r"^google\.sdv\.rpc-aidl.*$",
     ],
-    "samples/apexkey/**/*": [
-      r"^com\.android\.sdv\.samples\.key.*$",
-    ],
-    "samples/apex/apex_update_with_service_bundles/**/*": [
-      r"^com\.sdv\.google\.sample\.apex\.consumer.*$",
-      r"^com\.sdv\.google\.sample\.apex\.consumer\.Consumer-vsidl-config\.binpb.*$",
-      r"^com\.sdv\.google\.sample\.apex\.consumer\.linker-config.*$",
-      r"^com\.sdv\.google\.sample\.apex\.consumer\.manifest.*$",
-      r"^com\.sdv\.google\.sample\.apex\.consumer\.manifest\.v2.*$",
-      r"^com\.sdv\.google\.sample\.apex\.consumer\.orch\.config.*$",
-      r"^com\.sdv\.google\.sample\.apex\.consumer\.orch\.config\.v2.*$",
-      r"^com\.sdv\.google\.sample\.apex\.consumer\.v2.*$",
-      r"^com\.sdv\.google\.sample\.apex\.provider.*$",
-      r"^com\.sdv\.google\.sample\.apex\.provider\.acl_policy.*$",
-      r"^com\.sdv\.google\.sample\.apex\.provider\.linker-config.*$",
-      r"^com\.sdv\.google\.sample\.apex\.provider\.manifest.*$",
-      r"^com\.sdv\.google\.sample\.apex\.provider\.manifest\.v2.*$",
-      r"^com\.sdv\.google\.sample\.apex\.provider\.orch\.config.*$",
-      r"^com\.sdv\.google\.sample\.apex\.provider\.orch\.config\.v2.*$",
-      r"^com\.sdv\.google\.sample\.apex\.provider\.Provider-vsidl-config\.binpb.*$",
-      r"^com\.sdv\.google\.sample\.apex\.provider\.v2.*$",
-      r"^generate_vsidl_files_sdv_apex_update_sample_catalog_files.*$",
-      r"^generate_vsidl_files_single_bundle_com\.sdv\.google\.sample\.apex\.consumer\.Consumer.*$",
-      r"^generate_vsidl_files_single_bundle_com\.sdv\.google\.sample\.apex\.provider\.Provider.*$",
-      r"^libapex_sample_tire_proto.*$",
-      r"^libcom_sdv_google_sample_apex_provider_tire_status_rpc_rs.*$",
-      r"^libcom_sdv_google_sample_apex_provider_tire_status_rpc_rs_v2.*$",
-      r"^libsdv_apex_update_consumer_service_bundle.*$",
-      r"^libsdv_apex_update_consumer_service_bundle_v2.*$",
-      r"^libsdv_apex_update_provider_service_bundle.*$",
-      r"^libsdv_apex_update_provider_service_bundle_v2.*$",
-      r"^libsdv_mw_rs_com_sdv_google_sample_apex_consumer_consumer.*$",
-      r"^libsdv_mw_rs_com_sdv_google_sample_apex_consumer_consumer_v2.*$",
-      r"^libsdv_mw_rs_com_sdv_google_sample_apex_provider_provider.*$",
-      r"^libsdv_mw_rs_com_sdv_google_sample_apex_provider_provider_v2.*$",
-      r"^sdv_apex_update_sample_catalog_files.*$",
-      r"^sdv_apex_update_sample_catalog_files-vsidl-config\.binpb.*$",
-      r"^sdv_apex_update_sample_defaults.*$",
-    ],
-    "samples/apex/com.sdv.google.sample.test1/**/*": [
-      r"^com\.sdv\.google\.sample\.test1.*$",
-      r"^com\.sdv\.google\.sample\.test1\.linker-config.*$",
-      r"^com\.sdv\.google\.sample\.test1\.manifest.*$",
-      r"^com\.sdv\.google\.sample\.test1\.manifest\.v2.*$",
-      r"^com\.sdv\.google\.sample\.test1\.v2.*$",
-      r"^libsdv_apex_discovery_hello_world.*$",
-      r"^libsdv_apex_discovery_hello_world_v2.*$",
-    ],
-    "samples/lifecycle/apex/**/*": [
-      r"^com\.sdv\.google\.sample\.lifecycle\.apex.*$",
-      r"^com\.sdv\.google\.sample\.lifecycle\.apex_key.*$",
-      r"^com\.sdv\.google\.sample\.lifecycle\.apex\.manifest.*$",
-      r"^com\.sdv\.google\.sample\.lifecycle\.linker-config.*$",
-    ],
-    "samples/lifecycle/cpp/**/*": [
-      r"^liboem_service_bundle_cpp_sample.*$",
-    ],
-    "samples/lifecycle/deadline_scheduling/**/*": [
-      r"^com\.sdv\.google\.sample\.lifecycle\.scheduling_affinity_config.*$",
-      r"^com\.sdv\.google\.sample\.lifecycle\.scheduling_deadline_config.*$",
-      r"^liboem_deadline_sched_service_bundle_rust_sample.*$",
-    ],
-    "samples/lifecycle/rust": [
-      r"^liboem_service_bundle_rust_sample.*$",
-    ],
 
-    # NativeSdvGatewayTestApp
-    "samples/sdv_gateway/NativeSdvGatewayTestApp/*": [
-      r"^native_sdv_gateway_test_app.*$",
-      r"^native_test_app_acl_policy.*$",
-      r"^sunroof_server_acl_policy.*$",
-    ],
-
-    # Dependencies for NativeSdvGatewayTestApp
-    "samples/sdv_gateway/proto/*": [
-      r"^cluster_protos.*$",
-      r"^ClusterStub_cc.*$",
-      r"^ClusterStub_h.*$",
-      r"^libsdv_gateway_dt_samples_proto.*$",
-      r"^mirror_protos.*$",
-      r"^MirrorProto.*$",
-      r"^sunroof_protos.*$",
-      r"^SunroofStub_cc.*$",
-      r"^SunroofStub_h.*$",
-      r"^tire_protos.*$",
-      r"^TireProto.*$",
-      r"^tpms_protos.*$",
-      r"^TpmsStub_cc.*$",
-      r"^TpmsStub_h.*$",
-    ],
-
-    # Dependencies for NativeSdvGatewayTestApp
-    "samples/sdv_gateway/grpc_tls_credentials/*": [
-      r"^libgrpc_tls_credentials_manager.*$",
-    ],
-
-    "samples/sdv_gateway/rpc/cluster/catalog/*": [
-      r"^libstable_sample_cluster_proto.*$",
-      r"^stable_sample_cluster_proto_files.*$",
-    ],
-
-    "samples/sdv_gateway/rpc/sunroof/catalog/*": [
-      r"^libstable_sample_sunroof_proto.*$",
-      r"^stable_sample_sunroof_proto_files.*$",
-    ],
-
-    "samples/sdv_gateway/rpc/tpms/catalog/*": [
-      r"^libstable_sample_tpms_proto.*$",
-      r"^stable_sample_tpms_proto_files.*$",
-    ],
-
-    # SdvCarMonitorTestApp
-    "samples/sdv_gateway/SdvCarMonitorTestApp/*": [
-      r"^SdvCarMonitorTestApp_product.*$",
-      r"^sdv_car_monitor_test_app_acl_policy_product.*$",
-    ],
-
-    "samples/some_ip/catalog":[
-      r"^libsomeip_messages_catalog.*$",
-      r"^someip_catalog_protos.*$",
-      r"^someip_catalog_protos_with_bp_file.*$",
-    ],
-    "samples/some_ip/middleware/**/*": [
-      r"^middleware_someip_sample.*$",
-    ],
-    "samples/some_ip/generated_rs/com/sdv/google/sample/someip/rear_tire_service/**/*": [
-      r"^libsdv_mw_rs_com_sdv_google_sample_someip_rear_tire_service.*$",
-    ],
     # Common SDV libraries
     "sdv/Android.bp": [],
     "sdv/src/*": [
@@ -651,6 +487,295 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_telemetry_proto_simulation_publisher.*$",
     ],
   }
+}
+
+######
+#
+# Here we collect all samples that are buildable with the binary PDK and currently
+# exported.
+#
+######
+SAMPLE_MODULES: dict[str, dict[str, list[str]]] = {
+  "automotive_services": {
+    "samples/concal/proto/*.proto": [],
+    "samples/concal/proto/Android.bp": [
+      r"^libsdvtestconcal_proto_files.*$",
+      r"^libsdvtestconcal_proto_rust.*$",
+      r"^rear_view_camera\.proto.*$",
+    ],
+    "samples/concal/src/concal_client/**/*":[
+      r"^sdv_concal_sample_client.*$",
+    ],
+    "samples/concal/src/generated_rs/**/*": [
+      r"^libcom_sdv_google_concal_calib_client_calibratable_service_rpc_rs.*$",
+      r"^libcom_sdv_google_concal_calib_con_cal_calibration_notification_service_rpc_rs.*$",
+      r"^libcom_sdv_google_concal_calib_server_con_cal_calibration_service_rpc_rs.*$",
+      r"^libcom_sdv_google_concal_con_cal_registration_service_rpc_rs.*$",
+      r"^libcom_sdv_google_concal_con_cal_update_service_rpc_rs.*$",
+      r"^libsdv_mw_rs_com_sdv_google_concal_con_cal_service_bundle.*$",
+      r"^libsdv_mw_rs_com_sdv_oem_sample_concal_sample_oem_con_cal_client_service_bundle.*$",
+      r"^libsdv_mw_rs_com_sdv_oem_sample_concal_sample_oem_con_cal_service_bundle.*$",
+    ],
+    "samples/diagnostics/**/*": [
+      r"^libdiagnostics_v1_sample_catalog.*$",
+      r"^libdiagnostics_v1_sample_catalog_files.*$",
+      r"^diag_v1_provider1_sample.*$",
+      r"^diag_v1_provider2_sample.*$",
+      r"^diag_v1_samples@rust_defaults.*$",
+      r"^diag_sample@defaults.*$",
+      r"^liboem_diagnostics_sample_with_data_item.*$",
+      r"^liboem_diagnostics_sample_with_event.*$",
+      r"^com\.sdv\.oem\.sample\.diagnostics.*$",
+      r"^com\.sdv\.oem\.sample\.diagnostics\.certificate.*$",
+      r"^com\.sdv\.oem\.sample\.diagnostics\.data_item\.acl_policy.*$",
+      r"^com\.sdv\.oem\.sample\.diagnostics\.data_item\.orchestration.*$",
+      r"^com\.sdv\.oem\.sample\.diagnostics\.event\.acl_policy.*$",
+      r"^com\.sdv\.oem\.sample\.diagnostics\.event\.orchestration.*$",
+      r"^com\.sdv\.oem\.sample\.diagnostics\.key.*$",
+      r"^com\.sdv\.oem\.sample\.diagnostics\.linker_config.*$",
+      r"^com\.sdv\.oem\.sample\.diagnostics\.manifest.*$",
+      r"^com\.sdv\.oem\.sample\.diagnostics\.provider1\.acl_policy.*$",
+      r"^com\.sdv\.oem\.sample\.diagnostics\.sample_bundle\.acl_policy.*$",
+      r"^com\.sdv\.oem\.diagnostics\.DiagnosticsAgent-vsidl-config\.binpb.*$",
+      r"^com\.sdv\.oem\.sample\.diagnostics\.DiagnosticsGenerationTestForEventNameSupport-diag-config\.binpb.*$",
+      r"^com\.sdv\.oem\.sample\.diagnostics\.DiagnosticsGenerationTestForEventNameSupport-vsidl-config\.binpb.*$",
+      r"^com\.sdv\.oem\.sample\.diagnostics\.DiagnosticsGenerationTestWithManyServersAndHandlers-diag-config\.binpb.*$",
+      r"^com\.sdv\.oem\.sample\.diagnostics\.DiagnosticsGenerationTestWithManyServersAndHandlers-vsidl-config\.binpb.*$",
+      r"^com\.sdv\.oem\.sample\.diagnostics\.DiagnosticsProvider1-diag-config\.binpb.*$",
+      r"^com\.sdv\.oem\.sample\.diagnostics\.DiagnosticsProvider1-vsidl-config\.binpb.*$",
+      r"^com\.sdv\.oem\.sample\.diagnostics\.DiagnosticsProvider2-diag-config\.binpb.*$",
+      r"^com\.sdv\.oem\.sample\.diagnostics\.DiagnosticsProvider2-vsidl-config\.binpb.*$",
+      r"^com\.sdv\.oem\.sample\.diagnostics\.DiagnosticsSampleWithAuthentication-vsidl-config\.binpb.*$",
+      r"^com\.sdv\.oem\.sample\.diagnostics\.DiagnosticsSampleWithDataItem-diag-config\.binpb.*$",
+      r"^com\.sdv\.oem\.sample\.diagnostics\.DiagnosticsSampleWithDataItem-vsidl-config\.binpb.*$",
+      r"^com\.sdv\.oem\.sample\.diagnostics\.DiagnosticsSampleWithEcuReset-vsidl-config\.binpb.*$",
+      r"^com\.sdv\.oem\.sample\.diagnostics\.DiagnosticsSampleWithEvent-diag-config\.binpb.*$",
+      r"^com\.sdv\.oem\.sample\.diagnostics\.DiagnosticsSampleWithEvent-vsidl-config\.binpb.*$",
+      r"^com\.sdv\.oem\.sample\.diagnostics\.DiagnosticsSampleWithFileTransfer-vsidl-config\.binpb.*$",
+      r"^com\.sdv\.oem\.sample\.diagnostics\.DiagnosticsSampleWithSecurityAccess-vsidl-config\.binpb.*$",
+      r"^generate_vsidl_files_libdiagnostics_v1_sample_catalog_files.*$",
+      r"^generate_vsidl_files_single_bundle_com\.sdv\.oem\.diagnostics\.DiagnosticsAgent.*$",
+      r"^generate_vsidl_files_single_bundle_com\.sdv\.oem\.sample\.diagnostics\.DiagnosticsGenerationTestForEventNameSupport.*$",
+      r"^generate_vsidl_files_single_bundle_com\.sdv\.oem\.sample\.diagnostics\.DiagnosticsGenerationTestWithManyServersAndHandlers.*$",
+      r"^generate_vsidl_files_single_bundle_com\.sdv\.oem\.sample\.diagnostics\.DiagnosticsProvider1.*$",
+      r"^generate_vsidl_files_single_bundle_com\.sdv\.oem\.sample\.diagnostics\.DiagnosticsProvider2.*$",
+      r"^generate_vsidl_files_single_bundle_com\.sdv\.oem\.sample\.diagnostics\.DiagnosticsSampleWithAuthentication.*$",
+      r"^generate_vsidl_files_single_bundle_com\.sdv\.oem\.sample\.diagnostics\.DiagnosticsSampleWithDataItem.*$",
+      r"^generate_vsidl_files_single_bundle_com\.sdv\.oem\.sample\.diagnostics\.DiagnosticsSampleWithEcuReset.*$",
+      r"^generate_vsidl_files_single_bundle_com\.sdv\.oem\.sample\.diagnostics\.DiagnosticsSampleWithEvent.*$",
+      r"^generate_vsidl_files_single_bundle_com\.sdv\.oem\.sample\.diagnostics\.DiagnosticsSampleWithFileTransfer.*$",
+      r"^generate_vsidl_files_single_bundle_com\.sdv\.oem\.sample\.diagnostics\.DiagnosticsSampleWithSecurityAccess.*$",
+      r"^libdiagnostics_v1_sample_catalog_files-vsidl-config\.binpb.*$",
+      r"^libsdv_mw_rs_com_sdv_oem_sample_diagnostics_diagnostics_generation_test_with_many_servers_and_handlers.*$",
+      r"^libsdv_mw_rs_com_sdv_oem_sample_diagnostics_diagnostics_sample_with_authentication.*$",
+      r"^libsdv_mw_rs_com_sdv_oem_sample_diagnostics_diagnostics_sample_with_ecu_reset.*$",
+      r"^libsdv_mw_rs_com_sdv_oem_sample_diagnostics_diagnostics_provider2.*$",
+      r"^libsdv_mw_rs_com_sdv_oem_sample_diagnostics_diagnostics_sample_with_file_transfer.*$",
+      r"^libsdv_mw_rs_com_sdv_oem_sample_diagnostics_diagnostics_sample_with_data_item.*$",
+      r"^libsdv_mw_rs_com_sdv_oem_sample_diagnostics_diagnostics_provider1.*$",
+      r"^libsdv_mw_rs_com_sdv_oem_sample_diagnostics_diagnostics_sample_with_event.*$",
+      r"^libsdv_mw_rs_com_sdv_oem_sample_diagnostics_diagnostics_generation_test_for_event_name_support.*$",
+      r"^libsdv_mw_rs_com_sdv_oem_sample_diagnostics_diagnostics_sample_with_security_access.*$",
+      r"^libsdv_mw_rs_com_sdv_oem_diagnostics_diagnostics_agent.*$",
+      r"^libdiagnostics_update_sample_catalog_files.*$",
+      r"^libupdatable_diagnostics_bundle_v2.*$",
+      r"^com\.sdv\.google\.sample\.diagnostics_update\.acl\.textproto\.v2.*$",
+      r"^com\.sdv\.google\.sample\.diagnostics_update\.updatable_bundle_manifest\.v2.*$",
+      r"^com\.sdv\.google\.sample\.diagnostics_update\.v2.*$",
+      r"^com\.sdv\.google\.sample\.diagnostics_update\.UpdatableDiagnosticsBundle-diag-config\.binpb-V2.*$",
+      r"^com\.sdv\.google\.sample\.diagnostics_update\.UpdatableDiagnosticsBundle-vsidl-config\.binpb-V2.*$",
+      r"^generate_vsidl_files_libdiagnostics_update_sample_catalog_files_V2.*$",
+      r"^generate_vsidl_files_single_bundle_com\.sdv\.google\.sample\.diagnostics_update\.UpdatableDiagnosticsBundle_V2.*$",
+      r"^libdiagnostics_update_sample_catalog_files-vsidl-config\.binpb-V2.*$",
+      r"^libsdv_mw_rs_com_sdv_google_sample_diagnostics_update_updatable_diagnostics_bundle_v2.*$",
+      r"^libupdatable_diagnostics_bundle.*$",
+      r"^com\.sdv\.google\.sample\.diagnostics_update.*$",
+      r"^com\.sdv\.google\.sample\.diagnostics_update\.acl\.textproto.*$",
+      r"^com\.sdv\.google\.sample\.diagnostics_update\.updatable_bundle_manifest.*$",
+      r"^com\.sdv\.google\.sample\.diagnostics_update\.UpdatableDiagnosticsBundle-diag-config\.binpb.*$",
+      r"^com\.sdv\.google\.sample\.diagnostics_update\.UpdatableDiagnosticsBundle-vsidl-config\.binpb.*$",
+      r"^generate_vsidl_files_libdiagnostics_update_sample_catalog_files.*$",
+      r"^generate_vsidl_files_single_bundle_com\.sdv\.google\.sample\.diagnostics_update\.UpdatableDiagnosticsBundle.*$",
+      r"^libdiagnostics_update_sample_catalog_files-vsidl-config\.binpb.*$",
+      r"^libsdv_mw_rs_com_sdv_google_sample_diagnostics_update_updatable_diagnostics_bundle.*$",
+      r"^com\.sdv\.google\.sample\.diagnostics_update\.certificate.*$",
+      r"^com\.sdv\.google\.sample\.diagnostics_update\.key.*$",
+      r"^com\.sdv\.google\.sample\.diagnostics_update\.linker_config_file.*$",
+      r"^libdiagnostics_update_sample_catalog.*$",
+    ],
+    "samples/user_preferences/**/*": [
+      r"^libuser_controllable_service_impl_stable.*$",
+      r"^libuser_preferences_service_stable.*$",
+      r"^libuser_preferences_stable@rust_defaults.*$",
+      r"^sdv_core_automotive_services_unit_user_pref_test.*$",
+      r"^com\.sdv\.oem\.user_preferences.*$",
+      r"^com\.sdv\.oem\.user_preferences\.car_seats_service\.acl_policy.*$",
+      r"^com\.sdv\.oem\.user_preferences\.certificate.*$",
+      r"^com\.sdv\.oem\.user_preferences\.hmi_service\.acl_policy.*$",
+      r"^com\.sdv\.oem\.user_preferences\.hvac_service\.acl_policy.*$",
+      r"^com\.sdv\.oem\.user_preferences\.key.*$",
+      r"^com\.sdv\.oem\.user_preferences\.linker_config.*$",
+      r"^com\.sdv\.oem\.user_preferences\.manifest.*$",
+      r"^com\.sdv\.oem\.user_preferences\.orchestration.*$",
+      r"^com\.sdv\.oem\.user_preferences\.user_preferences_service_bundle\.acl_policy.*$",
+      r"^libuser_preferences_utils_stable.*$",
+      r"^sdv_car_seats_service_stable.*$",
+      r"^sdv_hmi_service_stable.*$",
+      r"^sdv_hvac_service_stable.*$",
+      r"^libcom_sdv_google_user_preferences_user_controllable_user_controllable_service_rpc_rs.*$",
+      r"^libcom_sdv_google_user_preferences_user_preferences_admin_service_rpc_rs.*$",
+      r"^libcom_sdv_google_user_preferences_user_preferences_management_service_rpc_rs.*$",
+      r"^libcom_sdv_google_user_preferences_user_preferences_registry_service_rpc_rs.*$",
+      r"^libcom_sdv_google_user_preferences_view_change_notifier_rpc_rs.*$",
+      r"^libsdv_mw_rs_com_sdv_google_user_preferences_user_preferences_service_bundle.*$",
+      r"^libsdv_mw_rs_com_sdv_oem_user_preferences_car_seats_service.*$",
+      r"^libsdv_mw_rs_com_sdv_oem_user_preferences_user_preferences_service_bundle.*$",
+      r"^libsdv_mw_rs_com_sdv_oem_user_preferences_hmi_service.*$",
+      r"^libsdv_mw_rs_com_sdv_oem_user_preferences_hvac_service.*$",
+    ],
+    "samples/vpm/**/*": [
+      r"^vepsm.*$",
+      r"^vpm_vehicle_state_client.*$",
+      r"^vpm_power_state_client.*$",
+      r"^com\.sdv\.google\.vpm\.client.*$",
+      r"^com\.sdv\.google\.vpm\.client\.acl_policy.*$",
+      r"^com\.sdv\.google\.vpm\.client\.certificate.*$",
+      r"^com\.sdv\.google\.vpm\.client\.key.*$",
+      r"^com\.sdv\.google\.vpm\.client\.manifest.*$",
+    ],
+  },
+  "core_services": {
+    "samples/apexkey/**/*": [
+      r"^com\.android\.sdv\.samples\.key.*$",
+    ],
+    "samples/apex/apex_update_with_service_bundles/**/*": [
+      r"^com\.sdv\.google\.sample\.apex\.consumer.*$",
+      r"^com\.sdv\.google\.sample\.apex\.consumer\.Consumer-vsidl-config\.binpb.*$",
+      r"^com\.sdv\.google\.sample\.apex\.consumer\.linker-config.*$",
+      r"^com\.sdv\.google\.sample\.apex\.consumer\.manifest.*$",
+      r"^com\.sdv\.google\.sample\.apex\.consumer\.manifest\.v2.*$",
+      r"^com\.sdv\.google\.sample\.apex\.consumer\.orch\.config.*$",
+      r"^com\.sdv\.google\.sample\.apex\.consumer\.orch\.config\.v2.*$",
+      r"^com\.sdv\.google\.sample\.apex\.consumer\.v2.*$",
+      r"^com\.sdv\.google\.sample\.apex\.provider.*$",
+      r"^com\.sdv\.google\.sample\.apex\.provider\.acl_policy.*$",
+      r"^com\.sdv\.google\.sample\.apex\.provider\.linker-config.*$",
+      r"^com\.sdv\.google\.sample\.apex\.provider\.manifest.*$",
+      r"^com\.sdv\.google\.sample\.apex\.provider\.manifest\.v2.*$",
+      r"^com\.sdv\.google\.sample\.apex\.provider\.orch\.config.*$",
+      r"^com\.sdv\.google\.sample\.apex\.provider\.orch\.config\.v2.*$",
+      r"^com\.sdv\.google\.sample\.apex\.provider\.Provider-vsidl-config\.binpb.*$",
+      r"^com\.sdv\.google\.sample\.apex\.provider\.v2.*$",
+      r"^generate_vsidl_files_sdv_apex_update_sample_catalog_files.*$",
+      r"^generate_vsidl_files_single_bundle_com\.sdv\.google\.sample\.apex\.consumer\.Consumer.*$",
+      r"^generate_vsidl_files_single_bundle_com\.sdv\.google\.sample\.apex\.provider\.Provider.*$",
+      r"^libapex_sample_tire_proto.*$",
+      r"^libcom_sdv_google_sample_apex_provider_tire_status_rpc_rs.*$",
+      r"^libcom_sdv_google_sample_apex_provider_tire_status_rpc_rs_v2.*$",
+      r"^libsdv_apex_update_consumer_service_bundle.*$",
+      r"^libsdv_apex_update_consumer_service_bundle_v2.*$",
+      r"^libsdv_apex_update_provider_service_bundle.*$",
+      r"^libsdv_apex_update_provider_service_bundle_v2.*$",
+      r"^libsdv_mw_rs_com_sdv_google_sample_apex_consumer_consumer.*$",
+      r"^libsdv_mw_rs_com_sdv_google_sample_apex_consumer_consumer_v2.*$",
+      r"^libsdv_mw_rs_com_sdv_google_sample_apex_provider_provider.*$",
+      r"^libsdv_mw_rs_com_sdv_google_sample_apex_provider_provider_v2.*$",
+      r"^sdv_apex_update_sample_catalog_files.*$",
+      r"^sdv_apex_update_sample_catalog_files-vsidl-config\.binpb.*$",
+      r"^sdv_apex_update_sample_defaults.*$",
+    ],
+    "samples/apex/com.sdv.google.sample.test1/**/*": [
+      r"^com\.sdv\.google\.sample\.test1.*$",
+      r"^com\.sdv\.google\.sample\.test1\.linker-config.*$",
+      r"^com\.sdv\.google\.sample\.test1\.manifest.*$",
+      r"^com\.sdv\.google\.sample\.test1\.manifest\.v2.*$",
+      r"^com\.sdv\.google\.sample\.test1\.v2.*$",
+      r"^libsdv_apex_discovery_hello_world.*$",
+      r"^libsdv_apex_discovery_hello_world_v2.*$",
+    ],
+    "samples/lifecycle/apex/**/*": [
+      r"^com\.sdv\.google\.sample\.lifecycle\.apex.*$",
+      r"^com\.sdv\.google\.sample\.lifecycle\.apex_key.*$",
+      r"^com\.sdv\.google\.sample\.lifecycle\.apex\.manifest.*$",
+      r"^com\.sdv\.google\.sample\.lifecycle\.linker-config.*$",
+    ],
+    "samples/lifecycle/cpp/**/*": [
+      r"^liboem_service_bundle_cpp_sample.*$",
+    ],
+    "samples/lifecycle/deadline_scheduling/**/*": [
+      r"^com\.sdv\.google\.sample\.lifecycle\.scheduling_affinity_config.*$",
+      r"^com\.sdv\.google\.sample\.lifecycle\.scheduling_deadline_config.*$",
+      r"^liboem_deadline_sched_service_bundle_rust_sample.*$",
+    ],
+    "samples/lifecycle/rust": [
+      r"^liboem_service_bundle_rust_sample.*$",
+    ],
+
+    # NativeSdvGatewayTestApp
+    "samples/sdv_gateway/NativeSdvGatewayTestApp/*": [
+      r"^native_sdv_gateway_test_app.*$",
+      r"^native_test_app_acl_policy.*$",
+      r"^sunroof_server_acl_policy.*$",
+    ],
+
+    # Dependencies for NativeSdvGatewayTestApp
+    "samples/sdv_gateway/proto/*": [
+      r"^cluster_protos.*$",
+      r"^ClusterStub_cc.*$",
+      r"^ClusterStub_h.*$",
+      r"^libsdv_gateway_dt_samples_proto.*$",
+      r"^mirror_protos.*$",
+      r"^MirrorProto.*$",
+      r"^sunroof_protos.*$",
+      r"^SunroofStub_cc.*$",
+      r"^SunroofStub_h.*$",
+      r"^tire_protos.*$",
+      r"^TireProto.*$",
+      r"^tpms_protos.*$",
+      r"^TpmsStub_cc.*$",
+      r"^TpmsStub_h.*$",
+    ],
+
+    # Dependencies for NativeSdvGatewayTestApp
+    "samples/sdv_gateway/grpc_tls_credentials/*": [
+      r"^libgrpc_tls_credentials_manager.*$",
+    ],
+
+    "samples/sdv_gateway/rpc/cluster/catalog/*": [
+      r"^libstable_sample_cluster_proto.*$",
+      r"^stable_sample_cluster_proto_files.*$",
+    ],
+
+    "samples/sdv_gateway/rpc/sunroof/catalog/*": [
+      r"^libstable_sample_sunroof_proto.*$",
+      r"^stable_sample_sunroof_proto_files.*$",
+    ],
+
+    "samples/sdv_gateway/rpc/tpms/catalog/*": [
+      r"^libstable_sample_tpms_proto.*$",
+      r"^stable_sample_tpms_proto_files.*$",
+    ],
+
+    # SdvCarMonitorTestApp
+    "samples/sdv_gateway/SdvCarMonitorTestApp/*": [
+      r"^SdvCarMonitorTestApp_product.*$",
+      r"^sdv_car_monitor_test_app_acl_policy_product.*$",
+    ],
+
+    "samples/some_ip/catalog":[
+      r"^libsomeip_messages_catalog.*$",
+      r"^someip_catalog_protos.*$",
+      r"^someip_catalog_protos_with_bp_file.*$",
+    ],
+    "samples/some_ip/middleware/**/*": [
+      r"^middleware_someip_sample.*$",
+    ],
+    "samples/some_ip/generated_rs/com/sdv/google/sample/someip/rear_tire_service/**/*": [
+      r"^libsdv_mw_rs_com_sdv_google_sample_someip_rear_tire_service.*$",
+    ],
+  },
+  "platform": {},
+  "telemetry": {},
 }
 
 # Cloned modules are modules that usually don't show up in the module-info.json

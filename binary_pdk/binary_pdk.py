@@ -5,6 +5,7 @@ import re
 import shutil
 from pathlib import Path
 from os import PathLike
+from android_blueprint import module_names_from_android_bp
 import log
 from binary_pdk_file_report import BinaryPDKTextFileReport
 from binary_pdk_file_reporter import BinaryPDKFileReporter
@@ -13,6 +14,7 @@ from conf import (
   DEVICE_PREBUILT_DIR,
   HOST_PREBUILT_DIR,
   LLVM_STRIP_COMMAND,
+  SAMPLE_MODULES,
   SDV_BIN_DIR,
   SDV_BINARY_PDK_DIR,
   SDV_SRC_DIR,
@@ -47,6 +49,11 @@ def all_ignored_modules():
     for ignored_modules in globs.values():
       output.extend(ignored_modules)
 
+  # Also add the sample modules
+  for globs in SAMPLE_MODULES.values():
+    for ignored_modules in globs.values():
+      output.extend(ignored_modules)
+
   return output
 
 @functools.cache
@@ -63,11 +70,11 @@ def glob_once(path, glob):
 
   return output.pop()
 
-def recursive_copy(base_dir: Path, glob: str, destination_dir: Path, file_reporter: BinaryPDKFileReporter):
+def recursive_copy(base_dir: Path, glob: str, destination_dir: Path, file_reporter: BinaryPDKFileReporter) -> list[str]:
   def wrapped_copy(source:str | PathLike, destination: str | PathLike) -> str:
     file_reporter.add_copied_file(glob, source_file=Path(source), destination_file=Path(destination))
     return shutil.copy2(source, destination)
-
+  copied_soong_modules = []
   destination_dir = Path(destination_dir)
   destination_dir.mkdir(parents=True, exist_ok=True)
 
@@ -85,6 +92,12 @@ def recursive_copy(base_dir: Path, glob: str, destination_dir: Path, file_report
       wrapped_copy(source, destination_path)
     elif source.is_dir():
       shutil.copytree(source, destination_path, dirs_exist_ok=True, copy_function=wrapped_copy)
+
+    # Parse the modules names from the Soong blueprint
+    if source.name == "Android.bp":
+      copied_soong_modules.extend(module_names_from_android_bp(source))
+
+  return copied_soong_modules
 
 def load_modules_of_interest(packages_dir: Path, target_name: str, target_override_path: Path | None = None) -> list[str]:
   override_modules = None
@@ -108,6 +121,18 @@ def load_modules_of_interest(packages_dir: Path, target_name: str, target_overri
 
   return device_modules + device_samples + host_modules + host_samples
 
+def archive_modules(source_dir: Path, binary_dir: Path, file_reporter: BinaryPDKFileReporter) -> None:
+  for module in (ARCHIVED_MODULES, SAMPLE_MODULES):
+    for base_dir, globs in module.items():
+      src_dir = source_dir / SDV_SRC_DIR / base_dir
+      dest_dir = binary_dir / SDV_BIN_DIR / base_dir
+      for glob, targets in globs.items():
+        log.debug("   %s/%s", base_dir, glob)
+        copied_modules = recursive_copy(src_dir, glob, dest_dir, file_reporter)
+        for copied_module in copied_modules:
+          if not any([re.search(target_regex, copied_module) for target_regex in targets]):
+            log.debug("    Copied more Soong modules than captured by regexes: '%s'", copied_module)
+
 def main(args):
   product_out_dir: Path = args.out_dir / "target/product" / args.target_name
   host_files = args.out_dir / "host"
@@ -120,12 +145,7 @@ def main(args):
   file_reporter = BinaryPDKFileReporter(report=txt_file_report)
 
   log.info("Archiving modules for %s on %s", args.target_name, args.target_architecture)
-  for base_dir, globs in ARCHIVED_MODULES.items():
-    src_dir = args.src_dir / SDV_SRC_DIR / base_dir
-    dest_dir = args.binary_dir / SDV_BIN_DIR / base_dir
-    for glob in globs.keys():
-      log.debug("   %s/%s", base_dir, glob)
-      recursive_copy(src_dir, glob, dest_dir, file_reporter)
+  archive_modules(args.src_dir, args.binary_dir, file_reporter)
 
   packages_dir = product_out_dir / SDV_BINARY_PDK_DIR / "packages"
   modules_of_interest = load_modules_of_interest(packages_dir, args.target_name, args.target_overrides)
@@ -177,11 +197,11 @@ def main(args):
     # Drop the mutated modules in case their base modules are required too
     if module.is_mutation:
       if module.base_module in required_modules:
-        log.debug("NOT Updating module: %s: mutation", module.name)
+        log.debug("NOT Updating module %s: mutation", module.name)
         continue
 
     if module.within_apex:
-      log.debug("NOT Updating module: %s: within APEX", module.name)
+      log.debug("NOT Updating module %s: within APEX", module.name)
       continue
 
     log.debug("Updating module %s (%s)", module.name, module.variants)
