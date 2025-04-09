@@ -58,9 +58,45 @@ rust_defaults {
     defaults: [
         "init_open_dice@rust_defaults",
     ],
-    rustlibs: [
-        "libopen_dice_driver",
-    ],
+
+    arch: {
+        arm: {
+            rustlibs: [
+                "libopen_dice_driver",
+            ],
+        },
+        arm64: {
+            rustlibs: [
+                "libopen_dice_driver",
+            ],
+        },
+        riscv64: {
+            rustlibs: [
+                "libopen_dice_driver",
+            ],
+        },
+        // on x86 architectures, a the /dev/open-dice0 device is mocked, and the DICE chain is read
+        // from a regular file on the filesystem.
+        // TODO: b/409316775 - create an /dev/open-dice0 device on x86, and remove the mock variant.
+        x86: {
+            // TODO: b/369046538 - use `cfgs` instead of `features`
+            features: [
+                "from_file",
+            ],
+            rustlibs: [
+                "libopen_dice_driver_from_file",
+            ],
+        },
+        x86_64: {
+            // TODO: b/369046538 - use `cfgs` instead of `features`
+            features: [
+                "from_file",
+            ],
+            rustlibs: [
+                "libopen_dice_driver_from_file",
+            ],
+        },
+    },
     min_sdk_version: "35",
 }
 
@@ -78,40 +114,6 @@ rust_binary {
         "init_open_dice@binary_defaults",
     ],
     stem: "init_open_dice",
-    vendor: true,
-    cfgs: ["init_open_dice_vendor"],
-}
-
-rust_defaults {
-    name: "init_open_dice_from_file@binary_defaults",
-    defaults: [
-        "init_open_dice@rust_defaults",
-    ],
-    features: [
-        // The DICE chain is read from a regular file on the filesystem
-        // TODO: b/369046538 - use `cfgs` instead of `features`
-        "from_file",
-    ],
-    rustlibs: [
-        "libopen_dice_driver_from_file",
-    ],
-    min_sdk_version: "35",
-}
-
-rust_binary {
-    name: "init_open_dice_from_file",
-    defaults: [
-        "init_open_dice_from_file@binary_defaults",
-    ],
-    system_ext_specific: true,
-}
-
-rust_binary {
-    name: "init_open_dice_from_file_vendor",
-    defaults: [
-        "init_open_dice_from_file@binary_defaults",
-    ],
-    stem: "init_open_dice_from_file",
     vendor: true,
     cfgs: ["init_open_dice_vendor"],
 }
