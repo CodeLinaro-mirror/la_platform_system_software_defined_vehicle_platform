@@ -71,7 +71,7 @@ rust_ffi {
 }
 
 cc_test {
-    name: "libsdv_log_test",
+    name: "sdv_core_platform_unit_lib_log_test",
     team: "trendy_team_automotive",
     srcs: [
         "src/logging_test.cpp",
@@ -90,7 +90,7 @@ cc_test {
 }
 
 cc_test {
-    name: "libsdv_log_init_tag_argv_test",
+    name: "sdv_core_platform_unit_lib_log_init_tag_argv_test",
     team: "trendy_team_automotive",
     srcs: [
         "src/logging_init_tag_argv_test.cpp",
@@ -109,7 +109,7 @@ cc_test {
 }
 
 cc_test {
-    name: "libsdv_log_init_tag_twice_test",
+    name: "sdv_core_platform_unit_lib_log_init_tag_twice_test",
     team: "trendy_team_automotive",
     srcs: [
         "src/logging_init_tag_twice_test.cpp",
@@ -161,7 +161,7 @@ rust_library {
 }
 
 rust_test {
-    name: "sdv_log_rust_tests",
+    name: "sdv_core_platform_unit_log_rust_test",
     defaults: ["sdv_log_rust_defaults"],
     team: "trendy_team_automotive",
     auto_gen_config: true,
