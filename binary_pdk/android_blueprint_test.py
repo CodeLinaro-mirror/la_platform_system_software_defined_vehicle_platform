@@ -51,5 +51,23 @@ class TestAndroidBPParsing(unittest.TestCase):
         tmp_file_path.unlink()
 
         self.assertListEqual(actual_names, module_names)
+
+    def test_module_names_from_android_bp_returns_does_no_catch_crate_name_android_bp_file(self) -> None:
+        expected_names = ["get_clang_version_test"]
+        CRATE_NAME_EXAMPLE = """
+rust_library {
+    name: "get_clang_version_test",
+    srcs: ["a.txt"],
+    crate_name: "super-library",
+}
+"""
+        tmpfile = tempfile.NamedTemporaryFile(delete_on_close=False)
+        tmpfile.write(CRATE_NAME_EXAMPLE.encode("utf8"))
+        tmpfile.close()
+        tmp_file_path = Path(tmpfile.name)
+        actual_names = module_names_from_android_bp(tmp_file_path)
+        tmp_file_path.unlink()
+
+        self.assertListEqual(actual_names, expected_names)
 if __name__ == "__main__":
     unittest.main()

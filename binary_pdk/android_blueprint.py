@@ -9,7 +9,7 @@ def module_names_from_android_bp(android_bp: Path) -> list[str]:
     names = []
     android_bp_content_lines = android_bp.read_text(encoding="utf8").splitlines()
     for line in android_bp_content_lines:
-        if (match := re.search(r'\s*name:\s*"(?P<name>.*)",\s*', line)) != None:
+        if (match := re.search(r'^\s+name:\s+"(?P<name>.*)",{0,1}\s*$', line)) != None:
             name = match.groupdict().get("name")
             if name:
                 names.append(name)
