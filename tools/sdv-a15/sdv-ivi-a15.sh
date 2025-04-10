@@ -24,6 +24,10 @@ print_help() {
   echo "                     Equivalent to running the tool with 'build' and 'create'."
   echo "  print_a15_ivi_env  Prints the commands for opening an Android 15 IVI shell."
   echo "  print_a16_ivi_env  Prints the commands for opening an Android 16 IVI shell."
+  echo "  a15-sdv-cf         Invoke 'sdv-cf \$@' with remaining arguments in the"
+  echo "                     Android 15 IVI shell. Consumes all remaining arguments."
+  echo "  a16-sdv-cf         Invoke 'sdv-cf \$@' with remaining arguments in the"
+  echo "                     Android 16 SDV shell. Consumes all remaining arguments."
   echo ""
   echo "Options:"
   echo "  --a15_root_repo_dir=..."
@@ -74,6 +78,11 @@ for i in "$@"; do
     build|create|build_and_create|print_a15_ivi_env|print_a16_ivi_env)
       COMMAND=$i
       shift # past command
+      ;;
+    a15-sdv-cf|a16-sdv-cf)
+      COMMAND=$i
+      shift # past command
+      break
       ;;
     -*)
       echo "Unknown option: $i"
@@ -168,14 +177,17 @@ buildCommand() {
   # A15 IVI build step - Extract the APEX from the A16 SDV image to the A15 IVI repo
   mkdir -p "${ROOT_DIR_A15}/device/google/sdv/sdv_ivi_prebuilt_cf/sdv_comms"
   unzip "${ROOT_DIR_A16}/${OUT_DIR_A16_SDV}/dist/sdv-comms-for-ivi/sdv-comms-for-ivi.zip" -d "${ROOT_DIR_A15}/device/google/sdv/sdv_ivi_prebuilt_cf/sdv_comms"
-
-  # Cherry-pick the CL to “Add support for vvmtruststore partition to Cuttlefish”
+  # A15 IVI build step - Cherry-pick the CLs:
+  #    “Add support for vvmtruststore partition to Cuttlefish”
+  #    "Add default_vvmtruststore_file_name parameter"
   (cd "${ROOT_DIR_A15}/device/google/cuttlefish";
-    if [ "$(git rev-parse --abbrev-ref HEAD)" = "b_vvmtruststore_cf" ]; then
-        echo "Already on b_vvmtruststore_cf, nothing to do..."
+    if [ "$(git rev-parse --abbrev-ref HEAD)" = "b2_vvmtruststore_cf" ]; then
+        echo "Already on b2_vvmtruststore_cf, nothing to do..."
     else
-        repo start b_vvmtruststore_cf
+        repo start b2_vvmtruststore_cf
         git fetch https://android.googlesource.com/device/google/cuttlefish refs/changes/61/3290461/5
+        git cherry-pick FETCH_HEAD
+        git fetch https://android.googlesource.com/device/google/cuttlefish refs/changes/99/3551899/4
         git cherry-pick FETCH_HEAD
     fi
   )
@@ -183,6 +195,15 @@ buildCommand() {
   # Build the A16 SDV and A15 IVI images
   runA15IviCmd "m installclean && m"
   runA16SdvCmd "m installclean && m"
+  # A15 IVI post-build step - Copy the vvmtruststore images from the A16 to the A15 IVI output directory.
+  cp "${ROOT_DIR_A16}/${OUT_DIR_A16_SDV}/target/product/sdv_core_cf/vvmtruststore.img" \
+     "${ROOT_DIR_A15}/${OUT_DIR_A15_IVI}/target/product/sdv_ivi_prebuilt_cf/vvmtruststore.img"
+  cp "${ROOT_DIR_A16}/${OUT_DIR_A16_SDV}/target/product/sdv_core_cf/vvmtruststore_preprovisioned_instance1.img" \
+     "${ROOT_DIR_A15}/${OUT_DIR_A15_IVI}/target/product/sdv_ivi_prebuilt_cf/vvmtruststore_preprovisioned_instance1.img"
+  cp "${ROOT_DIR_A16}/${OUT_DIR_A16_SDV}/target/product/sdv_core_cf/vvmtruststore_preprovisioned_instance2.img" \
+     "${ROOT_DIR_A15}/${OUT_DIR_A15_IVI}/target/product/sdv_ivi_prebuilt_cf/vvmtruststore_preprovisioned_instance2.img"
+  cp "${ROOT_DIR_A16}/${OUT_DIR_A16_SDV}/target/product/sdv_core_cf/vvmtruststore_preprovisioned_instance3.img" \
+     "${ROOT_DIR_A15}/${OUT_DIR_A15_IVI}/target/product/sdv_ivi_prebuilt_cf/vvmtruststore_preprovisioned_instance3.img"
 }
 
 createCommand() {
@@ -213,6 +234,10 @@ elif [ "${COMMAND}" = "create" ]; then
 elif [ "${COMMAND}" = "build_and_create" ]; then
   buildCommand
   createCommand
+elif [ "${COMMAND}" = "a15-sdv-cf" ]; then
+  bash -c "${START_A15_IVI_ENV}; sdv-cf \"\$@\"" bash "$@"
+elif [ "${COMMAND}" = "a16-sdv-cf" ]; then
+  bash -c "${START_A16_SDV_ENV}; sdv-cf \"\$@\"" bash "$@"
 else
   echo "Unknown command: ${COMMAND}"
   exit 1

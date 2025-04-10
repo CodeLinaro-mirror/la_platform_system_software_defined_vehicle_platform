@@ -12,6 +12,7 @@ AUTHZ_ENABLE="true"
 PREPROVISIONED="none"
 DICE_AUTHN="0"
 ENFORCE_SELINUX="true"
+ENABLE_SANDBOX="true"
 
 print_help() {
   echo "Helps putting toguether the very long list of parameters needed to properly create or"
@@ -35,6 +36,8 @@ print_help() {
   echo "                           Automatically sets the matching VVMFactoryTrust that can be"
   echo "                           overridden using -f."
   echo "  -s|--enforce_selinux=... [OPTIONAL] Enable/disable SELinux. Default: $ENFORCE_SELINUX"
+  echo "  --enable_sandbox=...     [OPTIONAL] Enable/disable sandbox. Default: $ENABLE_SANDBOX"
+  echo "                           b/409265231 - TODO: Remove sandbox option once undelying kernel bug is fixed."
   echo "  -a|--dice_authn          Use DICE-based VM authentication"
   echo "  -h|--help                Prints what you're seeing here an exits."
 }
@@ -80,6 +83,10 @@ for i in "$@"; do
       ;;
     -s=*|--enforce_selinux=*)
       ENFORCE_SELINUX="${i#*=}"
+      shift # past argument
+      ;;
+    --enable_sandbox=*)
+      ENABLE_SANDBOX="${i#*=}"
       shift # past argument
       ;;
     -h|--help)
@@ -217,4 +224,5 @@ cvd \
  -guest_enforce_security="$ENFORCE_SELINUX" \
  -report_anonymous_usage_stats=y \
  -extra_bootconfig_args="$PARAMS" \
- -default_vvmtruststore_file_name="$VVMTRUSTSTORE_IMG_FILENAME"
+ -default_vvmtruststore_file_name="$VVMTRUSTSTORE_IMG_FILENAME" \
+ --enable_sandbox="$ENABLE_SANDBOX"
