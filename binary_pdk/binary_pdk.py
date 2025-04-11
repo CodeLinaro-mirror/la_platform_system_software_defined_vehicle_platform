@@ -5,6 +5,7 @@ import re
 import shutil
 from pathlib import Path
 from os import PathLike
+from typing import Callable
 from android_blueprint import module_names_from_android_bp
 import log
 from binary_pdk_file_report import BinaryPDKTextFileReport
@@ -13,6 +14,7 @@ from conf import (
   ARCHIVED_MODULES,
   DEVICE_PREBUILT_DIR,
   HOST_PREBUILT_DIR,
+  IGNORED_SAMPLES,
   LLVM_STRIP_COMMAND,
   SAMPLE_MODULES,
   SDV_BIN_DIR,
@@ -70,9 +72,33 @@ def glob_once(path, glob):
 
   return output.pop()
 
+@functools.cache
+def ignored_prefix_path(base_dir: Path, relative_path: Path) -> bool:
+  ignored_sample_prefixes = IGNORED_SAMPLES.get(base_dir.name)
+  if ignored_sample_prefixes:
+    for path_prefix in ignored_sample_prefixes:
+      if str(relative_path).startswith(path_prefix):
+        return True
+
+
+def ignored_names_lambda(base_directory: Path) -> Callable[[str, list[str]], list[str]]:
+  def ignored_names(source: str|PathLike, names: list[str]) -> list[str]:
+    source = Path(source)
+    relative_path = source.relative_to(base_directory)
+    filtered_names = []
+    for name in names:
+      if ignored_prefix_path(base_directory, relative_path.joinpath(name)):
+        filtered_names.append(name)
+    return filtered_names
+  return ignored_names
+
 def recursive_copy(base_dir: Path, glob: str, destination_dir: Path, file_reporter: BinaryPDKFileReporter) -> list[str]:
   def wrapped_copy(source:str | PathLike, destination: str | PathLike) -> str:
-    file_reporter.add_copied_file(glob, source_file=Path(source), destination_file=Path(destination))
+    source_path = Path(source)
+    relative_path = source_path.relative_to(base_dir)
+    if ignored_prefix_path(base_dir, relative_path):
+      return
+    file_reporter.add_copied_file(glob, source_file=source_path, destination_file=Path(destination))
     return shutil.copy2(source, destination)
   copied_soong_modules = []
   destination_dir = Path(destination_dir)
@@ -87,11 +113,12 @@ def recursive_copy(base_dir: Path, glob: str, destination_dir: Path, file_report
     destination_path = destination_dir / relative_path
 
     # Use copy2 to preserve metadata
-    if source.is_file():
-      destination_path.parent.mkdir(parents=True, exist_ok=True)
-      wrapped_copy(source, destination_path)
+    if source.is_file() and not ignored_prefix_path(base_dir, relative_path):
+        destination_path.parent.mkdir(parents=True, exist_ok=True)
+        wrapped_copy(source, destination_path)
     elif source.is_dir():
-      shutil.copytree(source, destination_path, dirs_exist_ok=True, copy_function=wrapped_copy)
+      ignored_names = ignored_names_lambda(base_dir)
+      shutil.copytree(source, destination_path, dirs_exist_ok=True, copy_function=wrapped_copy, ignore=ignored_names)
 
     # Parse the modules names from the Soong blueprint
     if source.name == "Android.bp":
@@ -132,6 +159,10 @@ def archive_modules(source_dir: Path, binary_dir: Path, file_reporter: BinaryPDK
         for copied_module in copied_modules:
           if not any([re.search(target_regex, copied_module) for target_regex in targets]):
             log.debug("    Copied more Soong modules than captured by regexes: '%s'", copied_module)
+  for base_dir, ignored_prefixes in IGNORED_SAMPLES.items():
+    for ignored_prefix in ignored_prefixes:
+      full_path = binary_dir / SDV_BIN_DIR / base_dir / ignored_prefix
+      shutil.rmtree(full_path)
 
 def main(args):
   product_out_dir: Path = args.out_dir / "target/product" / args.target_name
@@ -236,6 +267,6 @@ def main(args):
     log.info("  Appending %s", android_bp)
 
     android_bp.add_module(module)
-
+  # remove the full tree instead of filtering
   file_reporter.generate_report()
   log.info("Wrote file report to %s", report_destination)
