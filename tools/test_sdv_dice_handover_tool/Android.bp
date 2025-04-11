@@ -122,6 +122,13 @@ prebuilt_etc {
     product_specific: true,
 }
 
+// Vendor variant for DICE handover of the "instance1" VM for use in legacy IVI.
+prebuilt_etc {
+    name: "dice_handover_instance1_vendor",
+    src: ":gen_test_dice_handover_instance1",
+    vendor: true,
+}
+
 genrule {
     name: "gen_test_dice_handover_instance2",
     tools: ["test_sdv_dice_handover_tool"],
@@ -142,6 +149,13 @@ prebuilt_etc {
     product_specific: true,
 }
 
+// Vendor variant for DICE handover of the "instance2" VM for use in legacy IVI.
+prebuilt_etc {
+    name: "dice_handover_instance2_vendor",
+    src: ":gen_test_dice_handover_instance2",
+    vendor: true,
+}
+
 genrule {
     name: "gen_test_dice_handover_instance3",
     tools: ["test_sdv_dice_handover_tool"],
@@ -160,4 +174,11 @@ prebuilt_etc {
     name: "dice_handover_instance3",
     src: ":gen_test_dice_handover_instance3",
     product_specific: true,
+}
+
+// Vendor variant for DICE handover of the "instance3" VM for use in legacy IVI.
+prebuilt_etc {
+    name: "dice_handover_instance3_vendor",
+    src: ":gen_test_dice_handover_instance3",
+    vendor: true,
 }
