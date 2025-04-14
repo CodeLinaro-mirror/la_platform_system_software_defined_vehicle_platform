@@ -2,6 +2,7 @@
 
 package {
     default_applicable_licenses: ["sdv_license"],
+    default_team: "trendy_team_automotive",
 }
 
 cc_binary {
@@ -32,7 +33,7 @@ rust_binary {
 }
 
 rust_test {
-    name: "sdv_tracing_integration_tests",
+    name: "sdv_media_platform_integration_tracing_test",
     srcs: [
         "tracing_integration_test.rs",
     ],

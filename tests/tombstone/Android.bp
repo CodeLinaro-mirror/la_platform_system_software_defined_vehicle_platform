@@ -2,6 +2,7 @@
 
 package {
     default_applicable_licenses: ["sdv_license"],
+    default_team: "trendy_team_automotive",
 }
 
 cc_binary {
@@ -13,7 +14,7 @@ cc_binary {
 }
 
 rust_test {
-    name: "sdv_tombstone_collection_tests",
+    name: "sdv_media_platform_integration_tombstone_collection_test",
     srcs: [
         "tombstone_collection_test.rs",
     ],

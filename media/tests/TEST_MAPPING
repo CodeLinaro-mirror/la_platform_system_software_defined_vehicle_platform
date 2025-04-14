@@ -2,16 +2,16 @@
 {
   "sdv_media_tests_presubmit": [
     {
-      "name": "sdv_media_device_nodes_test"
+      "name": "sdv_media_media_integration_device_node_test"
     },
     {
-      "name": "sdv_media_audio_test"
+      "name": "sdv_media_media_integration_audio_test"
     },
     {
-      "name": "sdv_tombstone_collection_tests"
+      "name": "sdv_media_platform_integration_tombstone_collection_test"
     },
     {
-      "name": "libsdv_audio_mixer_client_test"
+      "name": "sdv_media_media_unit_libsdv_audio_mixer_client_test"
     }
   ],
   "sdv_media_tests_postsubmit": [
@@ -21,7 +21,7 @@
   ],
   "sdv_media_integration_tests_presubmit": [
     {
-      "name": "sdv_tracing_integration_tests"
+      "name": "sdv_media_platform_integration_tracing_test"
     }
   ]
 }

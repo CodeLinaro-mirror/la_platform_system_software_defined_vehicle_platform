@@ -8,7 +8,7 @@ package {
 // tinyplay2/tinycap2.
 // Needs tinyplay2 and tinycap2 to be installed in the system.
 rust_test {
-    name: "sdv_media_audio_test",
+    name: "sdv_media_media_integration_audio_test",
     team: "trendy_team_automotive",
     srcs: ["src/sdv_media_audio_test.rs"],
     test_suites: [

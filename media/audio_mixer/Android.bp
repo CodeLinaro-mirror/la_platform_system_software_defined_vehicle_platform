@@ -70,7 +70,7 @@ rust_library {
 }
 
 rust_test {
-    name: "libsdv_audio_mixer_client_test",
+    name: "sdv_media_media_unit_libsdv_audio_mixer_client_test",
     team: "trendy_team_automotive",
     defaults: ["libsdv_audio_mixer_client@rust_defaults"],
     test_options: {
@@ -115,7 +115,7 @@ prebuilt_etc {
 }
 
 rust_test {
-    name: "sdv_audio_mixer_test",
+    name: "sdv_media_media_unit_audio_mixer_test",
     team: "trendy_team_automotive",
     defaults: ["sdv_audio_mixer@rust_defaults"],
     test_options: {
