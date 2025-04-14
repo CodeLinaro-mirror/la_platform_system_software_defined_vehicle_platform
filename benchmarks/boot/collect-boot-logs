@@ -293,21 +293,37 @@ if [[ ! "$WARMUP_RUNS" ]]; then
   fi
 fi
 
+is-primary-vm() {
+  local FLASH_CONF="$1"
+
+  # autodetection logic always picks the primary VM.
+  [[ "$FLASH_CONF" ]] || return 0
+
+  # absolute path to the flash.py .json config file
+  local LOCAL_FLASH_CONF="$LOCAL_QNX_DOCKER_DIR/flash/res/$FLASH_CONF"
+  # absolute path of the QVM config file on the QNX host after flashing
+  local LOCAL_QVM_CONF_FILE="$LOCAL_QNX_DOCKER_DIR/$(jq -r '.qvm.config' "$LOCAL_FLASH_CONF")"
+
+  # HACK to figure out if we're flashing the primary VM.
+  grep 'androidboot.sdv.instance_name=instance1' "$LOCAL_QVM_CONF_FILE" >/dev/null 2>&1
+}
+
 # Setup SSH tunnel on any available local ports to allow the script to run
 # concurrently for different devices.
 mapfile -t FORWARD_PORTS < <(find-free-tcp-ports 2)
 LOCAL_SSH_PORT="${FORWARD_PORTS[0]}"
 LOCAL_ADB_PORT="${FORWARD_PORTS[1]}"
+TARGET_ADB_PORT="$(is-primary-vm "$FLASH_CONF" && echo 5555 || echo 5556)"
 
 # in case there's an old adb connection, drop it so it doesn't spam the terminal
 verbose adb disconnect "127.0.0.1:$LOCAL_ADB_PORT" >/dev/null 2>&1 || true
 
 logi "Setting up ssh tunnels:"
 logi "  ssh: 127.0.0.1:$LOCAL_SSH_PORT -> $PROXY_HOST -> $BOARD_IP:22"
-logi "  adb: 127.0.0.1:$LOCAL_ADB_PORT -> $PROXY_HOST -> $BOARD_IP:5555"
+logi "  adb: 127.0.0.1:$LOCAL_ADB_PORT -> $PROXY_HOST -> $BOARD_IP:$TARGET_ADB_PORT"
 logi "This may need gnubby touch."
 
-ssh "$PROXY_HOST" -L "$LOCAL_SSH_PORT:$BOARD_IP:22" -L "$LOCAL_ADB_PORT:$BOARD_IP:5555" -N &
+ssh "$PROXY_HOST" -L "$LOCAL_SSH_PORT:$BOARD_IP:22" -L "$LOCAL_ADB_PORT:$BOARD_IP:$TARGET_ADB_PORT" -N &
 atexit "kill-process 'ssh(tunnel)' $!"
 # wait for the security key touch if needed
 while ! ss -tlnp | grep ":$LOCAL_SSH_PORT" ; do sleep 1; done
@@ -498,7 +514,7 @@ benchmark-once() {
   fi
 }
 
-if does-qnx-forward-port 5555; then
+if does-qnx-forward-port $TARGET_ADB_PORT; then
   logd "ADB port forwarding seems to be set up on QNX host"
 else
   logw "QNX host does not seem to forward the ADB port. This is not expected,"
