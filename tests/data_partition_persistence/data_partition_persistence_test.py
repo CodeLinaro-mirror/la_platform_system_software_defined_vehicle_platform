@@ -6,6 +6,7 @@ A simple integration test that tests that the data partition is persistent acros
 """
 
 import random
+import sys
 from mobly import asserts
 from mobly import base_test, test_runner
 from mobly.controllers import android_device
