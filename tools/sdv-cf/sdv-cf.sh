@@ -10,7 +10,6 @@ FACTORY_TRUST=""
 SDV_BOOT_MODE="unlocked"
 AUTHZ_ENABLE="true"
 PREPROVISIONED="none"
-DICE_AUTHN="0"
 ENFORCE_SELINUX="true"
 ENABLE_SANDBOX="true"
 
@@ -38,7 +37,6 @@ print_help() {
   echo "  -s|--enforce_selinux=... [OPTIONAL] Enable/disable SELinux. Default: $ENFORCE_SELINUX"
   echo "  --enable_sandbox=...     [OPTIONAL] Enable/disable sandbox. Default: $ENABLE_SANDBOX"
   echo "                           b/409265231 - TODO: Remove sandbox option once undelying kernel bug is fixed."
-  echo "  -a|--dice_authn          Use DICE-based VM authentication"
   echo "  -h|--help                Prints what you're seeing here an exits."
 }
 
@@ -78,7 +76,8 @@ for i in "$@"; do
       shift # past argument
       ;;
     -a|--dice_authn)
-      DICE_AUTHN="1"
+      echo "WARNING: --dice_authn is obsolete, because DICE-based authentication is always enabled"
+      echo ""
       shift # past argument
       ;;
     -s=*|--enforce_selinux=*)
@@ -141,13 +140,8 @@ fi
 if [ "${PREPROVISIONED}" = "img" ] || [ "${PREPROVISIONED}" = "etc" ]; then
   # Set the factory trust to match the preprovisioned uds_pubs
   if [ -z "${FACTORY_TRUST}" ]; then
-    if [ "${DICE_AUTHN}" -eq 1 ]; then
-      # SHA256(uds_pubs)
-      FACTORY_TRUST="c779a73d0595a6814ba0414a419e99ad4026ad0feb603f2ad80ee6a9e4d1adb7"
-    else
-      # SHA256(vm_certs)
-      FACTORY_TRUST="d2f60db6f242f4f186235de3c0150b33f731c09f711b317a4158ef905a140ff3"
-    fi
+    # SHA256(uds_pubs)
+    FACTORY_TRUST="c779a73d0595a6814ba0414a419e99ad4026ad0feb603f2ad80ee6a9e4d1adb7"
   fi
 elif [ "${PREPROVISIONED}" = "none" ]; then
   if [ -z "${FACTORY_TRUST}" ]; then
@@ -163,12 +157,6 @@ fi
 if [ "${PREPROVISIONED}" = "etc" ]; then
   if [ "${SDV_BOOT_MODE}" = "unlocked" ]; then
     echo "A /vvmtruststore that is bind-mounted from /etc cannot be writable (--boot_mode=unlocked)"
-    exit 1
-  fi
-  if [ "${DICE_AUTHN}" = "0" ]; then
-    # Just because we didn't bother also installing files for the basic
-    # authentication scheme.
-    echo "--preprovisioned=etc needs --dice_authn"
     exit 1
   fi
 fi
@@ -190,13 +178,12 @@ fi
 
 PARAM_FACTORY_TRUST="androidboot.sdv.vvmfactorytrust=$FACTORY_TRUST"
 PARAM_HBK="androidboot.sdv.keymint.rpc.hbk=${HBK}"
-PARAM_DICE_AUTHN="androidboot.sdv.dice_authn=${DICE_AUTHN}"
 PARAM_AUTHZ_ENABLE="androidboot.sdv.authz.enable=$AUTHZ_ENABLE"
 
 # Build our long list of kernel parameters
 PARAMS="${PARAM_INSTANCE_NAME} ${PARAM_BOOT_MODE} ${VIRT_ADDRESS}"
 PARAMS="${PARAMS} ${PARAM_DICE_HANDOVER} ${PARAM_FACTORY_TRUST}"
-PARAMS="${PARAMS} ${PARAM_HBK} ${PARAM_DICE_AUTHN} ${PARAM_AUTHZ_ENABLE}"
+PARAMS="${PARAMS} ${PARAM_HBK} ${PARAM_AUTHZ_ENABLE}"
 if [ "${PREPROVISIONED}" != "none" ]; then
   # init needs to know that we are using a preprovisioned vvmstruststore mount.
   # So that it can set the SELinux context and file onwership appropriately. See
