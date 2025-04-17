@@ -2,6 +2,7 @@
 
 package {
     default_applicable_licenses: ["sdv_license"],
+    default_team: "trendy_team_automotive",
 }
 
 rust_defaults {
@@ -26,7 +27,7 @@ rust_library {
 }
 
 rust_test {
-    name: "libsdv_pm_tests",
+    name: "sdv_core_platform_unit_lib_pm_test",
     defaults: ["sdv_pm_defaults"],
     srcs: [
         "pm_test.rs",

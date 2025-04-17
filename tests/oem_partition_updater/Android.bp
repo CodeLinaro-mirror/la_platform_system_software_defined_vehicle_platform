@@ -6,7 +6,7 @@ package {
 }
 
 rust_test {
-    name: "oem_partition_updater_test",
+    name: "sdv_core_platform_unit_oem_partition_updater_test",
     srcs: ["oem_partition_updater_test.rs"],
     defaults: [
         "sdv@rust_defaults",
@@ -23,7 +23,7 @@ rust_test {
 }
 
 rust_test {
-    name: "oem_update_state_test",
+    name: "sdv_core_platform_unit_oem_update_state_test",
     srcs: ["oem_update_state_test.rs"],
     defaults: [
         "sdv@rust_defaults",

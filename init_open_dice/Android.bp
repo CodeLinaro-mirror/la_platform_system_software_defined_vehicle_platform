@@ -119,7 +119,7 @@ rust_binary {
 }
 
 rust_test {
-    name: "init_open_dice_tests",
+    name: "sdv_core_platform_unit_init_open_dice_test",
     crate_name: "init_open_dice_tests",
     defaults: [
         "init_open_dice@binary_defaults",
@@ -139,7 +139,7 @@ rust_test {
 }
 
 rust_test {
-    name: "libdice_chain_verifier_tests",
+    name: "sdv_core_platform_unit_libdice_chain_verifier_test",
     crate_name: "libdice_chain_verifier_tests",
     defaults: [
         "libdice_chain_verifier@rust_defaults",

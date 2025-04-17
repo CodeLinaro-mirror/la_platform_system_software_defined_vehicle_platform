@@ -110,7 +110,7 @@ cc_library {
 }
 
 cc_test {
-    name: "libsdv_status_cpp_unit_tests",
+    name: "sdv_core_platform_unit_lib_status_cpp_test",
     defaults: ["sdv@cc_defaults"],
     srcs: ["libsdv_status_cpp/tests/*.cpp"],
     shared_libs: [
@@ -131,7 +131,7 @@ cc_test {
 }
 
 rust_test {
-    name: "libsdv_status_rs_unit_tests",
+    name: "sdv_core_platform_unit_lib_status_rs_test",
     crate_name: "sdv_status_rs",
     defaults: ["sdv@rust_defaults"],
     srcs: ["libsdv_status_rs/lib.rs"],
