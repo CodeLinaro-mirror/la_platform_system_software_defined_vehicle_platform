@@ -6,6 +6,7 @@ SDV Oem Updater Reboot Test
 Check that Oem Updater state is maintained after reboots.
 
 """
+import sys
 from mobly import asserts
 from mobly import base_test, test_runner
 from mobly.controllers import android_device

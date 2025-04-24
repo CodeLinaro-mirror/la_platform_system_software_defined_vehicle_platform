@@ -8,6 +8,7 @@ Verify core Oem Updater flows.
 Ensure that a sdv_core_cf VM is running before the test is started.
 """
 import logging
+import sys
 from mobly import asserts
 from mobly import base_test, test_runner
 from mobly.controllers import android_device
