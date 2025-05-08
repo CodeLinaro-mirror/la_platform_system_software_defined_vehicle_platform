@@ -202,8 +202,16 @@ def add_derived_timings(
     timings: typing.Dict[str, typing.Optional[float]],
 ) -> typing.Dict[str, typing.Optional[float]]:
   """Add timings derived from multiple logs that may not happen in sequence."""
+
+  def max_or_none(timings):
+    """Get max of all non-None values in timings, or None if it only contains None."""
+    non_none_timings = [t for t in timings if t]
+    if non_none_timings:
+      return max(non_none_timings)
+    return None
+
   return timings | {
-      'network-configured': max([
+      'network-configured': max_or_none([
           timings['sdv-ethernet-setup'],
           timings['sdv-ethernet-namespace-setup'],
           timings['sdv-ethernet-sd-mesh-setup'],
