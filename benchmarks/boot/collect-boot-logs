@@ -82,6 +82,10 @@ QNX_EXTRA_PATH=/bin:/usr/bin:/ifs/bin:/ifs/usr/bin:/ifs/usr/sbin:/ifs/sbin:/mnt/
 QNX_EXTRA_LD_LIBRARY_PATH=/lib:/lib/dll:/ifs/lib64/:/ifs/usr/lib64:/ifs/lib64/dll:/ifs/lib/:/ifs/usr/lib:/ifs/lib64/dll/pci:/mnt/lib64/:/mnt/usr/lib64:/mnt/lib64/dll:/mnt/lib/:/mnt/usr/lib:/mnt/lib64/dll/pci
 
 # Call a command on the remote QNX host.
+#
+# Avoid running this function in the background (qnx-ssh ... &). This tends to
+# cause ssh processes to stay alive, which contributes to exceeding the limit of
+# concurrent multiplexed ssh connections.
 qnx-ssh() {
   # ADP8255 has some issues with $PATH. Set it explicitly.
   #
@@ -484,16 +488,19 @@ prepare-guest() {
 
 # Startes the guest image.
 start-guest() {
-  # Run in background, because qvm terminates after ssh disconnects. We can't
-  # rely on nohup being available, and the "on -d" command doesn't work either.
-
   # We need to keep the pseudo terminals slaves busy otherwise the connection to master is closed.
   # If we don't have *some* process keep the /dev/tty* open, the VMs that reads from
   # matching /dev/pty* fails to receive the wakeup signal when we write to /dev/tty*
   # while the VM is suspended.
-  qnx-ssh "(while true; do sleep 99999; done) > /dev/ttyp6 &
-          (while true; do sleep 99999; done) > /dev/ttyp7 &
-        qvm @$QNX_QVM_CONF_FILE" &
+  #
+  # Detach all processes from both its parent process ("on -d") and the terminal
+  # ("on -t /dev/null"). Having the parent attached makes the process shut down
+  # when ssh disconnects, and having a terminal attached prevents ssh from
+  # exiting.
+  qnx-ssh "on -d -t /dev/null sh -c '(while true; do sleep 99999; done) > /dev/ttyp6';
+           on -d -t /dev/null sh -c '(while true; do sleep 99999; done) > /dev/ttyp7';
+           on -d -t /dev/null qvm @$QNX_QVM_CONF_FILE"
+
   # We want to expand $! now as it's the PID of ssh process.
   # shellcheck disable=SC2064
   sleep 1
