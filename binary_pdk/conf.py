@@ -350,6 +350,10 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
 
     "sdv_gateway/libsdvgatewayclient_java/**/*": [],
 
+    "sdv_gateway/networking/loader_java/**/*": [
+        r"^sdv_gatewaynetworking_service_loader_service.*$"
+    ],
+
     "service_authz/enforcement_flag/test_configs/*": [],
 
     "service_bundles_registry/aidl/**/*": [
