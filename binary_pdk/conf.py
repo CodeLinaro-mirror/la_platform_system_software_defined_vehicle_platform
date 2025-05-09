@@ -334,10 +334,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_comms_id_hdrs.*$",
     ],
 
-    "sdv_comms/rpc/include_c_abi": [
-      r"^libsdv_comms_rpc_hdrs.*$",
-    ],
-
     "sdv_comms/sd/libsdv_comms_sd/include_c_abi": [
       r"^libsdv_comms_sd_hdrs.*$",
     ],
