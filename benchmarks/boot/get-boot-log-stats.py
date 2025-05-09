@@ -117,6 +117,21 @@ def get_timings_from_logcat(
           regex=r'sdv_orchestration_agent.*has started successfully',
       ),
       Stage(
+          name='orchestrator-custom-mode-subscription-started',
+          tag='sdv_orchestration_agent',
+          regex=r'sdv_orchestration_agent custom subscription vm.*has started successfully',
+      ),
+      Stage(
+          name='orchestrator-vehicle-mode-subscription-started',
+          tag='sdv_orchestration_agent',
+          regex=r'sdv_orchestration_agent vehicle subscription has started successfully',
+      ),
+      Stage(
+          name='orchestrator-power-mode-subscription-started',
+          tag='sdv_orchestration_agent',
+          regex=r'sdv_orchestration_agent power subscription has started successfully',
+      ),
+      Stage(
           name='update-manager-started',
           tag='sdv_update_manager_agen',
           regex=r'sdv_update_manager_agent has started successfully',
@@ -157,11 +172,35 @@ def get_timings_from_logcat(
           regex=r'rpcagent has started successfully',
       ),
       Stage(
+          name='starting-all-bundles',
+          tag='sdv_orchestration_agent',
+          regex=r'VPM callback received vpm update \'Default\' with state',
+      ),
+      Stage(
           name='all-bundles-started',
           tag='sdv_orchestration_agent',
           regex=r'Finished processing mode update Power with value "POWER_OFF_EXIT',
       ),
-
+      Stage(
+          name='orch-started-parsing-vm-config',
+          tag='sdv_orchestration_agent',
+          regex=r'sdv_orch_dist_config::configuration_parser: Started loading vm_config',
+      ),
+      Stage(
+          name='orch-finished-parsing-vm-config',
+          tag='sdv_orchestration_agent',
+          regex=r'sdv_orch_dist_config::configuration_parser: Finished loading vm_config',
+      ),
+      Stage(
+          name='orch-started-parsing-bundle-configs',
+          tag='sdv_orchestration_agent',
+          regex=r'sdv_orch_dist_config::configuration_parser: Started loading all service bundles orch configs.',
+      ),
+      Stage(
+          name='orch-finished-parsing-bundle-configs',
+          tag='sdv_orchestration_agent',
+          regex=r'sdv_orch_dist_config::configuration_parser: Finished loading all service bundles orch configs.',
+      ),
   }
 
   with open(logcat_file, 'rb') as f:
