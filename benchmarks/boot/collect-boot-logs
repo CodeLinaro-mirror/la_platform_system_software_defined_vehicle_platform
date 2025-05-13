@@ -479,6 +479,8 @@ prepare-guest() {
   }
   verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" wait-for-device
   verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" shell "setenforce 0"
+  # Set verbose logging to capture all relevent agent events.
+  verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" shell setprop persist.log.tag V
 
   LOC="$(qnx-ssh "awk '/vdev pl011/ {s=1} /^$/ {s=0} s==1 && \$1 == \"loc\" {print \$2}' '$QNX_QVM_CONF_FILE'")"
   logd "virtual Device pl011 loc=$LOC"
@@ -526,10 +528,7 @@ benchmark-once() {
   if [[ "$WARMUP" ]]; then
     OUTPUT_FILE=/dev/null
     SIMPLEPERF_OUTPUT_FILE=
-    logd "Allowing verbose logs on the device"
-    verbose adb connect "127.0.0.1:$LOCAL_ADB_PORT"
-    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" wait-for-device
-    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" shell setprop persist.log.tag V
+
   else
     mkdir -p "$LOGCAT_OUTPUT_DIR"
     OUTPUT_FILE="$LOGCAT_OUTPUT_DIR/logcat.$I.out"
