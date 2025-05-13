@@ -83,11 +83,6 @@ def get_timings_from_logcat(
           regex=r'Leaving update_verifier',
       ),
       Stage(
-          name='apexd-snapshotde-finished',
-          tag='apexd-snapshotde',
-          regex=r'Marking APEXd as ready',
-      ),
-      Stage(
           name='updates-recover-partition-started',
           tag='',
           regex=r'recover_partition has started successfully"',
@@ -118,12 +113,12 @@ def get_timings_from_logcat(
       ),
       Stage(
           name='update-manager-started',
-          tag='sdv_update_manager_agen',
+          tag='sdv_update_manager_a',
           regex=r'sdv_update_manager_agent has started successfully',
       ),
       Stage(
           name='vsidl-provider-agent-started',
-          tag='sdv_vsidl_provider_agen',
+          tag='sdv_vsidl_provider_a',
           regex=r'sdv_vsidl_provider_agent has started successfully',
       ),
       Stage(
@@ -189,7 +184,7 @@ def get_timings_from_logcat(
       header, message = line.strip().split(':', maxsplit=1)
       time_s, *args, tag = header.strip().split()
       for stage in logcat_stages:
-        if stage.tag and stage.tag != tag:
+        if stage.tag and not tag.startswith(stage.tag):
           continue
         if not re.search(stage.regex, message):
           continue
