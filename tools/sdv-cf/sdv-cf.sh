@@ -7,11 +7,14 @@ COMMAND=""
 DICE_HANDOVER_FILENAME=""
 SDV_INSTANCE_NAME=""
 FACTORY_TRUST=""
-SDV_BOOT_MODE="unlocked"
+SDV_BOOT_MODE="locked"
 AUTHZ_ENABLE="true"
-PREPROVISIONED="none"
+PREPROVISIONED="img"
 ENFORCE_SELINUX="true"
 ENABLE_SANDBOX="true"
+
+GOT_BLANK_ARG="false"
+GOT_PREPROVISIONED_ARG="false"
 
 print_help() {
   echo "Helps putting toguether the very long list of parameters needed to properly create or"
@@ -29,11 +32,11 @@ print_help() {
   echo "  -i|--instance_name=...   The SDV VM instance name"
   echo "  -d|--dice_handover=...   [OPTIONAL] The init_open_dice DICE handover file."
   echo "  -b|--boot_mode=...       [OPTIONAL] The SDV Boot Mode. Either locked or unlocked. Default: $SDV_BOOT_MODE"
-  echo "  -f|--factory_trust=...   [OPTIONAL] The VVMFactoryTrust. Default: $FACTORY_TRUST"
+  echo "  -f|--factory_trust=...   [OPTIONAL] The VVMFactoryTrust. Default: automatically set"
+  echo "                           Useful when testing the factory provisioning flow."
   echo "  -z|--authz_enable=...    [OPTIONAL] Enable/Disable Authz. Either true or false. Default: $AUTHZ_ENABLE"
-  echo "  -p|--preprovisioned      [OPTIONAL] Use a pre-provisioned vvmtruststore image."
-  echo "                           Automatically sets the matching VVMFactoryTrust that can be"
-  echo "                           overridden using -f."
+  echo "  --blank                  [OPTIONAL] Use a blank vvmtruststore image. Useful to test the factory"
+  echo "                                      provisioning flow."
   echo "  -s|--enforce_selinux=... [OPTIONAL] Enable/disable SELinux. Default: $ENFORCE_SELINUX"
   echo "  --enable_sandbox=...     [OPTIONAL] Enable/disable sandbox. Default: $ENABLE_SANDBOX"
   echo "                           b/409265231 - TODO: Remove sandbox option once undelying kernel bug is fixed."
@@ -68,10 +71,14 @@ for i in "$@"; do
       shift # past argument=value
       ;;
     -p|--preprovisioned)
+      GOT_PREPROVISIONED_ARG="true"
+      echo "WARNING: --preprovisioned is obsolete. It is now the default behavior."
+      echo ""
       PREPROVISIONED="img"
       shift # past argument
       ;;
     -p=*|--preprovisioned=*)
+      GOT_PREPROVISIONED_ARG="true"
       PREPROVISIONED="${i#*=}"
       shift # past argument
       ;;
@@ -86,6 +93,11 @@ for i in "$@"; do
       ;;
     --enable_sandbox=*)
       ENABLE_SANDBOX="${i#*=}"
+      shift # past argument
+      ;;
+    --blank)
+      GOT_BLANK_ARG="true"
+      PREPROVISIONED="none"
       shift # past argument
       ;;
     -h|--help)
@@ -109,6 +121,11 @@ done
 
 if [ -z "${COMMAND}" ]; then
   echo "Missing command. Run with --help for available commands."
+  exit 1
+fi
+
+if [ "${GOT_BLANK_ARG}" = "true" ] && [ "${GOT_PREPROVISIONED_ARG}" = "true" ]; then
+  echo "The arguments --preprovisioned and --blank cannot be used together."
   exit 1
 fi
 
