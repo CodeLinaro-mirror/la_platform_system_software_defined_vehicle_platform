@@ -175,6 +175,8 @@ WARMUP_RUNS=
 RUN_COMPLETE_LOG='Finished processing mode update Power with value "POWER_OFF_EXIT"'
 # Capture simpleperf profile of each boot.
 USE_SIMPLEPERF=
+# Capture perfetto traces of each boot.
+USE_PERFETTO=
 # Setup up the image and skips running the benchmark.
 ONLY_SETUP=
 
@@ -192,6 +194,7 @@ while [[ "$#" -gt 0 ]]; do
     "-t"|"--boot-timeout-s") BOOT_TIMEOUT_S="$1"; shift ;;
     "-w"|"--warmup-runs") WARMUP_RUNS="$1"; shift ;;
     "-l"|"--last-log") RUN_COMPLETE_LOG="$1"; shift ;;
+    "--perfetto") USE_PERFETTO=1 ;;
     "-s"|"--simpleperf") USE_SIMPLEPERF=1 ;;
     "-x"|"--only-setup") ONLY_SETUP=1 ;;
     "--dry-run") DRY_RUN=1 ;;
@@ -274,6 +277,7 @@ logi "  --num-repeats = $NUM_REPEATS"
 logi "  --output-dir = $LOGCAT_OUTPUT_DIR"
 logi "  --proxy-host = $PROXY_HOST"
 logi "  --qnx-docker-dir = $LOCAL_QNX_DOCKER_DIR"
+logi "  --perfetto = $USE_PERFETTO"
 logi "  --simpleperf = $USE_SIMPLEPERF"
 logi "  --warmup-runs = $WARMUP_RUNS"
 logi "  --only-setup = $ONLY_SETUP"
@@ -417,6 +421,17 @@ if [[ "$USE_SIMPLEPERF" ]]; then
   fi
 fi
 
+if [[ "$USE_PERFETTO" ]]; then
+  if qnx-ssh "grep 'androidboot.fastboot.boottrace=enabled' '$QNX_QVM_CONF_FILE' -q"; then
+    logd "perfetto already enabled in QVM config"
+  else
+    logd "perfetto not enabled in QVM config"
+    logi "Adding androidboot.fastboot.boottrace=enabled to kernel command line"
+    qnx-ssh "sed -i -e '/^cmdline/a androidboot.fastboot.boottrace=enabled \\\\' '$QNX_QVM_CONF_FILE'"
+    atexit "qnx-ssh sed -i -e '/androidboot.fastboot.boottrace=enabled/d' '$QNX_QVM_CONF_FILE'"
+  fi
+fi
+
 # Checks if any VM is running on the QNX host.
 is-qvm-running() {
   qnx-ssh "pidin -f aA | grep qvm | grep $QNX_QVM_CONF_FILE | grep -v grep"
@@ -528,14 +543,31 @@ benchmark-once() {
   if [[ "$WARMUP" ]]; then
     OUTPUT_FILE=/dev/null
     SIMPLEPERF_OUTPUT_FILE=
-
+    PERFETTO_OUTPUT_FILE=
   else
     mkdir -p "$LOGCAT_OUTPUT_DIR"
     OUTPUT_FILE="$LOGCAT_OUTPUT_DIR/logcat.$I.out"
     SIMPLEPERF_OUTPUT_FILE="$LOGCAT_OUTPUT_DIR/boot_perf.$I.data"
+    PERFETTO_OUTPUT_FILE="$LOGCAT_OUTPUT_DIR/boot_perfetto.$I.perfetto-trace"
   fi
 
   prepare-guest
+
+  if [[ "$USE_PERFETTO" ]]; then
+    # This set property to execute perfetto at next boot
+    # In the warmup step this enable perfetto for first iteration
+    # At the end of each iteration this enables perfetto for the next iteration
+    logi "Setting perfetto boottrace for next run from $WARMUP"
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" root
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" push reference_perfetto.cfg /data/misc/perfetto-configs/boottrace.pbtxt
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" shell chown shell /data/misc/perfetto-configs/boottrace.pbtxt
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" shell chgrp nobody /data/misc/perfetto-configs/boottrace.pbtxt
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" shell setprop persist.debug.perfetto.boottrace 1
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" reboot
+    logi "Restart Guest VM to enable perfetto traces"
+    start-guest
+    prepare-guest
+  fi
 
   logi "Please wait, capturing logcat to $OUTPUT_FILE"
   logi "Last iteration took $LAST_ITERATION_TIME_S s; $AVG_ITERATION_TIME_S s on average, ETA $ETA"
@@ -562,6 +594,18 @@ benchmark-once() {
     verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" shell "while ! xxd /tmp/boot_perf.data | head -n 1 | grep PERFILE2; do sleep 1; done"
     logi "Downloading simpleperf profile to $SIMPLEPERF_OUTPUT_FILE"
     verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" pull "/tmp/boot_perf.data" "$SIMPLEPERF_OUTPUT_FILE"
+  fi
+
+  if [[ "$USE_PERFETTO" && "$PERFETTO_OUTPUT_FILE" ]]; then
+    logi "Killing perfetto..."
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" shell killall perfetto
+    logi "Waiting for perfetto exit..."
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" shell "while ps -A | grep perfetto; do sleep 1; done"
+    logi "Waiting for perfetto-trace to be written..."
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" shell "while [[ ! -f /data/misc/perfetto-traces/boottrace.perfetto-trace ]]; do sleep 1; done"
+    logi "Downloading perfetto-trace to $PERFETTO_OUTPUT_FILE"
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" root
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" pull "/data/misc/perfetto-traces/boottrace.perfetto-trace" "$PERFETTO_OUTPUT_FILE"
   fi
 }
 
