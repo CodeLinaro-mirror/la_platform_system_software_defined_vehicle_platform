@@ -3,6 +3,7 @@
 
 """Parse logcat files passed as arguments and print statistics of boot stage timings."""
 
+import argparse
 import collections
 import re
 import sys
@@ -300,10 +301,13 @@ def print_summary(results: typing.List[typing.Dict[str, float]]):
         f'{stage_name:{stage_name_len}} {len(timings):>8} {p0:>8.3f} {p50:>8.3f} {p90:>8.3f} {p100:>8.3f} {mean:>8.3f} {stdev:>8.3f}'
     )
 
+parser = argparse.ArgumentParser('Print boot log summary collected out of multiple logcat files')
+parser.add_argument('logcat_file', nargs='+', type=str, help='path to logcat file')
+args = parser.parse_args()
 
 results = []
 
-for file in sys.argv[1:]:
+for file in args.logcat_file:
   timings = get_timings_from_logcat(file)
   timings = add_derived_timings(timings)
   results.append(timings)
