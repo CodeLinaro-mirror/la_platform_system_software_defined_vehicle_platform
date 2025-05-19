@@ -1,0 +1,11 @@
+// Copyright 2025 Google LLC
+
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+sh_binary {
+    name: "sdv_uds_certs_provisioner_sample",
+    src: "sdv_uds_certs_provisioner_sample.sh",
+    vendor: true,
+}
