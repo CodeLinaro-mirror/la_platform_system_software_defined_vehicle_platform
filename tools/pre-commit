@@ -88,4 +88,52 @@ format() {
   format_md_files $MD_FILES
 }
 
+check_if_vsidlc_has_changed() {
+  MONITORED_PATHS=(
+    "tools/vsidlc"
+    "tools/vsidl_rc_generator/"
+    "tools/vhal_json_generator/"
+  )
+
+  FILES="$(get_git_staged_files)"
+
+  # Flag to indicate if any monitored path has changes
+  CHANGES_DETECTED=false
+  CHANGED_PATHS=""
+
+  # Iterate over each monitored path
+  for PATH_TO_MONITOR in "${MONITORED_PATHS[@]}"; do
+    if echo "$FILES" | grep -q "^${PATH_TO_MONITOR}/.*Android.bp$"; then
+      CHANGES_DETECTED=true
+      if [[ -z "$CHANGED_PATHS" ]]; then
+        CHANGED_PATHS="'${PATH_TO_MONITOR}/'"
+      else
+        CHANGED_PATHS="${CHANGED_PATHS}, '${PATH_TO_MONITOR}/'"
+      fi
+    fi
+  done
+
+  if "$CHANGES_DETECTED"; then
+    echo "Changes detected in Android.bp files within: ${CHANGED_ANDROID_BP_PATHS}."
+    read -r -p "Have you tested the change using target 'sdv_core_arm64-trunk_staging-userdebug'? (y/N): " response < /dev/tty
+
+    # Convert response to lowercase for case-insensitive comparison
+    response=$(echo "$response" | tr '[:upper:]' '[:lower:]')
+
+    if [[ "$response" != "y" ]]; then
+        echo "Commit aborted. Please ensure the build target 'sdv_core_arm64-trunk_staging-userdebug' is tested or confirm with 'y'."
+        echo "Run:"
+        echo "  lunch sdv_core_arm64-trunk_staging-userdebug"
+        echo "  m"
+        echo "  m regenerator && regenerator"
+        exit 1 # Abort the commit
+    fi
+  fi
+}
+
+# main
+# format code
 format
+# validate that Android.bp changes of vsildc and
+# vsidlc related tools are tested on arm64 architecture
+check_if_vsidlc_has_changed
