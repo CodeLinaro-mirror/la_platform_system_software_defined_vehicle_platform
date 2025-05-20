@@ -202,19 +202,18 @@ fn android14_hwtrust_session() -> hwtrust::session::Session {
     use hwtrust::session::Session;
 
     // Session contains the options for the DICE verification.
-    let mut session = Session {
+    Session {
         options: Options {
             // Accepting the profile versions from android.14 until the latest, WIP, android.16.
             dice_profile_range: DiceProfileRange::new(
                 ProfileVersion::Android14,
                 ProfileVersion::Android16,
             ),
+            // SDV profile for DICE allows any Open Profile for DICE Mode Value, not just Normal.
+            allow_any_mode: true,
             ..Default::default()
         },
-    };
-    // SDV profile for DICE allows any Open Profile for DICE Mode Value, not just Normal.
-    session.set_allow_any_mode(true);
-    session
+    }
 }
 
 fn android15_hwtrust_session() -> hwtrust::session::Session {
@@ -224,19 +223,18 @@ fn android15_hwtrust_session() -> hwtrust::session::Session {
     use hwtrust::session::Session;
 
     // Session contains the options for the DICE verification.
-    let mut session = Session {
+    Session {
         options: Options {
             // Accepting the profile versions from android.15 until the latest, WIP, android.16.
             dice_profile_range: DiceProfileRange::new(
                 ProfileVersion::Android15,
                 ProfileVersion::Android16,
             ),
+            // SDV profile for DICE allows any Open Profile for DICE Mode Value, not just Normal.
+            allow_any_mode: true,
             ..Default::default()
         },
-    };
-    // SDV profile for DICE allows any Open Profile for DICE Mode Value, not just Normal.
-    session.set_allow_any_mode(true);
-    session
+    }
 }
 
 #[test]
