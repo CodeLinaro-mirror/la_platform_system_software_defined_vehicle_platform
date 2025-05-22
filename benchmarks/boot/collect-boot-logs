@@ -495,6 +495,7 @@ else
     -c "$FLASH_CONF" \
     -k "$ANDROID_PRODUCT_OUT/kernel" \
     -r \
+    --no-backup \
     --env-path="$QNX_EXTRA_PATH" \
     --library-path="$QNX_EXTRA_LD_LIBRARY_PATH"
 
