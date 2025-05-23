@@ -179,6 +179,8 @@ USE_SIMPLEPERF=
 USE_PERFETTO=
 # Setup up the image and skips running the benchmark.
 ONLY_SETUP=
+# (Raspberry Pi only) Use an USB stick for the VM storage instead of the SD card.
+USE_USB_STORAGE=
 
 while [[ "$#" -gt 0 ]]; do
   ARG="$1"
@@ -196,6 +198,7 @@ while [[ "$#" -gt 0 ]]; do
     "-l"|"--last-log") RUN_COMPLETE_LOG="$1"; shift ;;
     "--perfetto") USE_PERFETTO=1 ;;
     "-s"|"--simpleperf") USE_SIMPLEPERF=1 ;;
+    "-u"|"--usb") USE_USB_STORAGE=1 ;;
     "-x"|"--only-setup") ONLY_SETUP=1 ;;
     "--dry-run") DRY_RUN=1 ;;
     "-h"|"--help")
@@ -250,6 +253,10 @@ OPTIONS
         Maximum number of seconds to wait for a VM to boot before considering
         the boot (and entire benchmark) failed.
 
+    -u, --usb
+        (Raspberry Pi only) Use an USB stick for the VM storage instead of the
+        SD card.
+
     -w, --warmup-runs
         Number of initial reboots to do before starting to collect data.
         When not set explicitly, defaults to 1 if --flash option is set or 0
@@ -274,13 +281,14 @@ logi "  --flash = $FLASH"
 logi "  --flash-conf = ${FLASH_CONF:-<autodetect>}"
 logi "  --last-log = $RUN_COMPLETE_LOG"
 logi "  --num-repeats = $NUM_REPEATS"
+logi "  --only-setup = $ONLY_SETUP"
 logi "  --output-dir = $LOGCAT_OUTPUT_DIR"
+logi "  --perfetto = $USE_PERFETTO"
 logi "  --proxy-host = $PROXY_HOST"
 logi "  --qnx-docker-dir = $LOCAL_QNX_DOCKER_DIR"
-logi "  --perfetto = $USE_PERFETTO"
 logi "  --simpleperf = $USE_SIMPLEPERF"
+logi "  --usb = $USE_USB_STORAGE"
 logi "  --warmup-runs = $WARMUP_RUNS"
-logi "  --only-setup = $ONLY_SETUP"
 
 # Verify required parameters
 [[ "$BOARD_IP" ]] || die "-i/--board-ip argument is required"
@@ -364,11 +372,16 @@ EOF
 logi "Setting up a persistent connection to the board, this may ask for QNX root password"
 qnx-ssh true
 
+HW_PLATFORM="$(qnx-detect-platform)"
+logi "Detected hardware platform: $HW_PLATFORM"
+
+if [[ "$USE_USB_STORAGE" && "$HW_PLATFORM" != "rpi4" ]]; then
+  die "USB storage is only supported on Raspberry Pi. Try a different device or remove --usb flag."
+fi
+
 if [[ ! "$FLASH_CONF" ]]; then
   logd "--flash-conf not set, attempting autodetection"
 
-  HW_PLATFORM="$(qnx-detect-platform)"
-  logi "Detected hardware platform: $HW_PLATFORM"
   case "$HW_PLATFORM" in
     8155) FLASH_CONF=sdv/sdv-1.json ;;
     8255) FLASH_CONF=sdv_8255/sdv-1.json ;;
@@ -385,6 +398,85 @@ LOCAL_FLASH_CONF="$LOCAL_QNX_DOCKER_DIR/flash/res/$FLASH_CONF"
 # absolute path of the QVM config file on the QNX host after flashing
 QNX_QVM_CONF_FILE="$(jq -r '.target_dir + "/" + .qvm.target' "$LOCAL_FLASH_CONF")"
 
+# Checks if any VM is running on the QNX host.
+is-qvm-running() {
+  qnx-ssh "pidin -f aA | grep qvm | grep -v grep"
+}
+
+# Shut down all VMs that may already be running, and stop whatever may be
+# restarting them.
+shutdown-all-running-vms() {
+  # * Ospreys use /scripts/android-auto.sh script to auto-restart VMs
+  qnx-ssh "pidin -f aA -p sh | grep android-auto | awk '{print \$1}' | xargs kill || true"
+  # In Osprey, Android14-auto guest image is auto-started after reset, so we will slay it.
+  qnx-ssh "pidin -f aA | grep a14-aarch64-auto.conf | awk '{print \$1}' | xargs slay -f || true"
+  # * on Raspberry Pis, the SLM service manager uses /scripts/start-sdv.sh
+  qnx-ssh "slmctl 'stop start-sdv-1' || true"
+  qnx-ssh "slmctl 'stop start-sdv-2' || true"
+  qnx-ssh 'slay -f -v /scripts/start-sdv.sh || true'
+
+  # Now that all auto-restart logic is stopped, stop all the VMs.
+  qnx-ssh 'slay -f qvm || true'
+
+  while is-qvm-running; do
+    logi "Waiting for all qvm processes to shut down"
+    sleep 1
+  done
+}
+
+# Log the device currently used for VM storage.
+# Useful to check during debugging.
+log-current-guests-mount() {
+  logd "/guests mount on the board: $(qnx-ssh 'mount | grep /guests')"
+}
+
+setup-usb-storage() {
+  shutdown-all-running-vms
+
+  logi "Setting up USB storage for VM data"
+
+  qnx-ssh '(mount | grep /guests) && umount /guests || true'
+  # Re-probe USB mass devices
+  # devb-umass does some async loading, and especially after reboot usb takes
+  # time to get up
+  qnx-ssh "
+    set -e
+    slay -f devb-umass || true
+    on -t /dev/null devb-umass
+    for I in $(seq -s' ' 5); do
+      if ls /dev/hd0 2>/dev/null >&1; then
+        exit 0
+      else
+        sleep 1
+      fi
+    done
+    exit 1
+  "
+
+  # Try first partition if GPT table present, or the entire disk otherwise
+  qnx-ssh '
+    if ls /dev/hd0.lnxdata.0 >/dev/null 2>&1; then
+      mount -t dos /dev/hd0.lnxdata.0 /guests
+    elif ls /dev/hd0 >/dev/null 2>&1; then
+      mount -t dos /dev/hd0 /guests
+    fi
+  ' || die "Failed to mount USB storage on the board"
+}
+
+reboot-board() {
+  # one of those should work on every board
+  # running a command that doesn't exist fails the entire chain though
+  # if reboot succeeds we're going to be immediately disconnected so just ignore
+  # any errors and trust it worked
+  qnx-ssh '(which reboot && reboot) || (which shutdown && shutdown) || (which reset && reset)' || true
+}
+
+if [[ "$USE_USB_STORAGE" ]]; then
+  setup-usb-storage
+  # reboot to bring the board to default state (boot from SD)
+  atexit reboot-board
+fi
+
 # Flash local build if requested
 if [[ ! "$FLASH" ]]; then
   logw "Flashing skipped, benchmarking whatever was preinstalled on the board"
@@ -393,6 +485,7 @@ else
 
   logi "Flashing the board, this may take a while"
   logd "Using flash config: $FLASH_CONF"
+  log-current-guests-mount
   # flash the board
   env SSH_CONFIG_FILE="$SSH_CONFIG_FILE" \
     "$LOCAL_QNX_DOCKER_DIR/flash/flash.py" \
@@ -402,11 +495,15 @@ else
     -c "$FLASH_CONF" \
     -k "$ANDROID_PRODUCT_OUT/kernel" \
     -r \
+    --no-backup \
     --env-path="$QNX_EXTRA_PATH" \
     --library-path="$QNX_EXTRA_LD_LIBRARY_PATH"
 
   logi "Waiting for QNX to boot up again..."
   while ! qnx-ssh true; do sleep 1; done
+
+  # Reboot resets the /guests storage to default, re-setup if needed
+  [[ "$USE_USB_STORAGE" ]] && setup-usb-storage
 fi
 
 if [[ "$USE_SIMPLEPERF" ]]; then
@@ -432,11 +529,6 @@ if [[ "$USE_PERFETTO" ]]; then
   fi
 fi
 
-# Checks if any VM is running on the QNX host.
-is-qvm-running() {
-  qnx-ssh "pidin -f aA | grep qvm | grep $QNX_QVM_CONF_FILE | grep -v grep"
-}
-
 # Check if any NAT port forwarding rules are set up. If not, adb connect
 # attempts will hang for quite a bit, so we can at least give a warning.
 does-qnx-forward-port() {
@@ -444,27 +536,9 @@ does-qnx-forward-port() {
   qnx-ssh 'pfctl -s nat' | grep -q -E "rdr pass.*port = $PORT ->"
 }
 
-
 # Prepares the host for a new run.
 prepare-host() {
-  # Shut down all VMs that may already be running, and stop whatever may be
-  # restarting them.
-  # * Ospreys use /scripts/android-auto.sh script to auto-restart VMs
-  qnx-ssh "pidin -f aA -p sh | grep android-auto | awk '{print \$1}' | xargs kill || true"
-  # In Osprey, Android14-auto guest image is auto-started after reset, so we will slay it.
-  qnx-ssh "pidin -f aA | grep a14-aarch64-auto.conf | awk '{print \$1}' | xargs slay -f || true"
-  # * on Raspberry Pis, the SLM service manager uses /scripts/start-sdv.sh
-  qnx-ssh "slmctl 'stop start-sdv-1' || true"
-  qnx-ssh "slmctl 'stop start-sdv-2' || true"
-  qnx-ssh 'slay -f -v /scripts/start-sdv.sh || true'
-
-  # Now that all auto-restart logic is stopped, stop current VM.
-  qnx-ssh "pidin -f aA | grep $QNX_QVM_CONF_FILE | awk '{print \$1}' | xargs slay -f || true"
-
-  while is-qvm-running; do
-    logi "Waiting for all qvm processes to shut down"
-    sleep 1
-  done
+  shutdown-all-running-vms
 
   # Ensure the target log file exists, qvm doesn't like it if it doesn't and
   # just refuses to start. Also truncate it just in case it contains something,
@@ -628,6 +702,8 @@ for I in $(seq "$WARMUP_RUNS"); do
   logd "*** warmup iteration $I/$NUM_REPEATS ***"
   benchmark-once "$I" warmup
 done
+
+log-current-guests-mount
 
 for I in $(seq "$NUM_REPEATS"); do
   logd "*** iteration $I/$NUM_REPEATS ***"
