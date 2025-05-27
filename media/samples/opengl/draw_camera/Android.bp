@@ -36,6 +36,6 @@ rust_binary {
         "librenderlib",
         "libsamplelibgl",
         "libv4l2utils",
-        "librand",
+        "librand-0.8",
     ],
 }

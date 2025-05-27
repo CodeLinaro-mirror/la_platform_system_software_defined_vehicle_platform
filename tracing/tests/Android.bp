@@ -55,7 +55,7 @@ rust_test {
     ],
     compile_multilib: "first",
     rustlibs: [
-        "librand",
+        "librand-0.8",
         "libnix",
         "libanyhow",
         "libnamed_lock",
