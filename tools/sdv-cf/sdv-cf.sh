@@ -5,7 +5,12 @@ TOOL_NAME=$(basename "$0")
 
 COMMAND=""
 DICE_HANDOVER_FILENAME=""
-SDV_INSTANCE_NAME=""
+
+# The vvmconfig.example file that the sample SDV VM lunch targets have define
+# a vehicle mesh of three VMs named "instance1", "instance2" and "instance3".
+# If not specified on the command line, we default to the VM name below.
+SDV_INSTANCE_NAME="instance1"
+
 FACTORY_TRUST=""
 SDV_BOOT_MODE="locked"
 AUTHZ_ENABLE="true"
@@ -29,7 +34,7 @@ print_help() {
   echo "  start                     Issues a \"cvd start\""
   echo ""
   echo "Options:"
-  echo "  -i|--instance_name=...   The SDV VM instance name"
+  echo "  -i|--instance_name=...   The SDV VM instance name. Default: $SDV_INSTANCE_NAME"
   echo "  -d|--dice_handover=...   [OPTIONAL] The init_open_dice DICE handover file."
   echo "  -b|--boot_mode=...       [OPTIONAL] The SDV Boot Mode. Either locked or unlocked. Default: $SDV_BOOT_MODE"
   echo "  -f|--factory_trust=...   [OPTIONAL] The VVMFactoryTrust. Default: automatically set"
