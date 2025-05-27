@@ -14,17 +14,16 @@ fn hwtrust_session() -> Session {
     use hwtrust::dice::ProfileVersion;
     use hwtrust::session::DiceProfileRange;
 
-    let mut session = Session {
+    Session {
         options: Options {
             dice_profile_range: DiceProfileRange::new(
                 ProfileVersion::Android15,
                 ProfileVersion::Android16,
             ),
+            allow_any_mode: true,
             ..Default::default()
         },
-    };
-    session.set_allow_any_mode(true);
-    session
+    }
 }
 
 fn get_dice_chain_provider_service() -> anyhow::Result<binder::Strong<dyn IDiceChainProvider>> {
