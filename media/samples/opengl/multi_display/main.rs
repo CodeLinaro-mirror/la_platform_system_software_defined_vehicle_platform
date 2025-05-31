@@ -15,17 +15,12 @@ use log::info;
 use anyhow::Context;
 use anyhow::Result;
 
-fn draw_frame(display_id: u32, frame_idx: i32) {
-    let intensity = (frame_idx % 120 - 60).abs() as f32 / 60.0f32;
-    let rgb = match display_id % 3 {
-        0 => (intensity, 0.0f32, 0.0f32),
-        1 => (0.0f32, intensity, 0.0f32),
-        2 => (0.0f32, 0.0f32, intensity),
-        _ => unreachable!(),
-    };
+fn draw_frame(display_id: usize) {
+    let mut rgb: [f32; 3] = [0.; 3];
+    rgb[display_id % 3] = 1.;
     // SAFETY: glClearColor/glClear/glFlush do not have preconditions.
     unsafe {
-        gl_bindgen::glClearColor(rgb.0, rgb.1, rgb.2, 0.5f32);
+        gl_bindgen::glClearColor(rgb[0], rgb[1], rgb[2], 1f32);
         gl_bindgen::glClear(gl_bindgen::GL_COLOR_BUFFER_BIT);
     }
 }
@@ -37,14 +32,15 @@ fn main() -> Result<()> {
     let fps_print_interval = Duration::from_secs(3);
 
     info!("enter render loop");
-    for i in 1.. {
+    loop {
         // Render a frame on each display that reports being ready for rendering.
-        let ready_crtcs = render_context.wait_for_page_flip()?;
+        let mut ready_crtcs: Vec<_> = render_context.wait_for_page_flip()?.collect();
+        ready_crtcs.sort_by_key(|&v| u32::from(v));
         let mut req = AtomicModeReq::new();
-        for crtc in ready_crtcs {
+        for (i, &crtc) in ready_crtcs.iter().enumerate() {
             let display = render_context.get_display(&crtc).context("unexpected crtc")?;
             display.bind_for_gl()?;
-            draw_frame(crtc.into(), i);
+            draw_frame(i);
             display.page_flip(&mut req)?;
 
             fps_counters.entry(crtc).or_insert_with(framecounter::FpsCounter::new).mark_frame();
@@ -66,6 +62,4 @@ fn main() -> Result<()> {
             last_fps_print = now;
         }
     }
-
-    Ok(())
 }
