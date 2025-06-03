@@ -356,6 +356,10 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
         r"^com\.sdv\.google\.gateway\.client\.key.*$",
     ],
 
+    "sdv_gateway/networking/etc/**/*": [
+        r"^allowed_privapp_com.google.sdv.gateway.networking.*$",
+    ],
+
     "sdv_gateway/networking/loader_java/**/*": [
         r"^sdv_gatewaynetworking_service_loader_service.*$"
     ],
@@ -881,6 +885,7 @@ SDV_MODULES_TEMPLATES = {
     "privileged": True,
     "presigned": True,
     "preprocessed": True,
+    "required": ["allowed_privapp_com.google.sdv.gateway.networking"],
   },
   # for the telemetry sample app on the product partition
   "telemetry_java_sample_ivi_publisher_prod": {
