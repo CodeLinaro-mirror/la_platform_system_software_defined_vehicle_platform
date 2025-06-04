@@ -430,6 +430,48 @@ log-current-guests-mount() {
   logd "/guests mount on the board: $(qnx-ssh 'mount | grep /guests')"
 }
 
+qnx-get-usb-partition-path() {
+  # Try first partition if GPT table present, or the entire disk otherwise
+  PARTITIONS=(
+    "/dev/hd0.lnxdata.0"
+    "/dev/hd0"
+  )
+  for PARTITION in "${PARTITIONS[@]}"; do
+    if qnx-ssh "[ -e '$PARTITION' ]"; then
+      echo "$PARTITION"
+      return 0
+    fi
+  done
+
+  die "failed to find USB partition on the board"
+}
+
+qnx-identify-filesystem() {
+  local QNX_PATH="$1"
+
+  local TMP="$(mktemp)"
+  # Clean up the temporary file when exiting the function.
+  trap "rm -f '$TMP'" RETURN
+
+  # Look up the initial 1KB of the disk to determine which FS is it.
+  qnx-ssh "dd 'if=$QNX_PATH' of=/dev/stdout bs=1024 count=1 2>/dev/null" >"$TMP"
+  local FILESYSTEM_ID="$(file "$TMP")"
+  if [[ "$FILESYSTEM_ID" =~ 'FAT (32 bit)' ]]; then
+    echo "fat32"
+    return 0
+  fi
+
+  # file utility can't detect a QNX6 filesystem, but there's a "QNX" string
+  # inside. Should be good enough.
+  if strings "$TMP" | grep QNX >/dev/null; then
+    echo "qnx6"
+    return 0
+  fi
+
+  loge "unrecognized filesystem: $FILESYSTEM_ID"
+  return 1
+}
+
 setup-usb-storage() {
   shutdown-all-running-vms
 
@@ -453,14 +495,17 @@ setup-usb-storage() {
     exit 1
   "
 
-  # Try first partition if GPT table present, or the entire disk otherwise
-  qnx-ssh '
-    if ls /dev/hd0.lnxdata.0 >/dev/null 2>&1; then
-      mount -t dos /dev/hd0.lnxdata.0 /guests
-    elif ls /dev/hd0 >/dev/null 2>&1; then
-      mount -t dos /dev/hd0 /guests
-    fi
-  ' || die "Failed to mount USB storage on the board"
+  PARTITION="$(qnx-get-usb-partition-path)"
+  FILESYSTEM="$(qnx-identify-filesystem "$PARTITION")"
+  logd "using USB storage: $PARTITION ($FILESYSTEM)"
+
+  case "$FILESYSTEM" in
+    fat32) MOUNT_OPTIONS='-t dos' ;;
+    qnx6) MOUNT_OPTIONS='-t qnx6 -o sync=none' ;;
+    *) die "unsupported filesystem on $PARTITION: $FILESYSTEM" ;;
+  esac
+
+  qnx-ssh "mount $MOUNT_OPTIONS $PARTITION /guests" || die "Failed to mount USB storage on the board"
 }
 
 reboot-board() {
