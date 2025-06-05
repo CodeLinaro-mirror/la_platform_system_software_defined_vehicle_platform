@@ -18,7 +18,7 @@ rust_defaults {
         "libcoset",
         "libdice_chain_verifier",
         "libdiced_open_dice_multialg",
-        "librand-0.8",
+        "librand",
         "libtest_dice_artifacts_builder",
     ],
 }

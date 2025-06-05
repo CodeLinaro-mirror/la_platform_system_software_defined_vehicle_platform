@@ -33,7 +33,7 @@ rust_binary {
         "libbenchmark_messages_catalog",
         "libprotobuf",
         "libsdvgenerated_benchmark_subscriber",
-        "librand-0.8",
+        "librand",
         "libsdv_middleware_pubsub",
         "libclap",
     ],
