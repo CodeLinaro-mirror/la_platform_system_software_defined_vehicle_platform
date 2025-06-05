@@ -657,6 +657,20 @@ SAMPLE_MODULES: dict[str, dict[str, list[str]]] = {
     "samples/apexkey/**/*": [
       r"^com\.android\.sdv\.samples\.key.*$",
     ],
+    "samples/apex/apex_update_ivi/**/*": [
+      r"^com\.sdv\.google\.sample\.ivi\.service.*$",
+      r"^com\.sdv\.google\.sample\.ivi\.service\.key.*$",
+      r"^com\.sdv\.google\.sample\.ivi\.service\.certificate.*$",
+      r"^com\.sdv\.google\.sample\.ivi\.service\.v2.*$",
+      r"^ivi_service_bundle_apex_update.*$",
+      r"^ivi_service_bundle_apex_update_v2.*$",
+      r"^SdvTireStatusStub_h.*$",
+      r"^SdvTireStatusStub_cc.*$",
+      r"^sdv_tire_status_protos.*$",
+      r"^SdvTireStatusStubV2_h.*$",
+      r"^SdvTireStatusStubV2_cc.*$",
+      r"^sdv_tire_status_protos_v2.*$",
+    ],
     "samples/apex/apex_update_with_service_bundles/**/*": [
       r"^com\.sdv\.google\.sample\.apex\.consumer.*$",
       r"^com\.sdv\.google\.sample\.apex\.consumer\.Consumer-vsidl-config\.binpb.*$",
@@ -693,6 +707,13 @@ SAMPLE_MODULES: dict[str, dict[str, list[str]]] = {
       r"^sdv_apex_update_sample_catalog_files-vsidl-config\.binpb.*$",
       r"^sdv_apex_update_sample_defaults.*$",
     ],
+    "samples/apex/brand_new_apex/**/*": [
+      r"^com\.sdv\.google\.sample\.hello\.brand_new\.allowed.*$",
+      r"^com\.sdv\.google\.sample\.hello\.brand_new\.blocked.*$",
+    ],
+    "samples/apex/com.sdv.google.sample.hello.apex/**/*": [
+      r"^com\.sdv\.google\.sample\.hello\.apex\.defaults.*$",
+    ],
     "samples/apex/com.sdv.google.sample.test1/**/*": [
       r"^com\.sdv\.google\.sample\.test1.*$",
       r"^com\.sdv\.google\.sample\.test1\.linker-config.*$",
@@ -701,20 +722,6 @@ SAMPLE_MODULES: dict[str, dict[str, list[str]]] = {
       r"^com\.sdv\.google\.sample\.test1\.v2.*$",
       r"^libsdv_apex_discovery_hello_world.*$",
       r"^libsdv_apex_discovery_hello_world_v2.*$",
-    ],
-    "samples/apex/apex_update_ivi/**/*": [
-      r"^com\.sdv\.google\.sample\.ivi\.service.*$",
-      r"^com\.sdv\.google\.sample\.ivi\.service\.key.*$",
-      r"^com\.sdv\.google\.sample\.ivi\.service\.certificate.*$",
-      r"^com\.sdv\.google\.sample\.ivi\.service\.v2.*$",
-      r"^ivi_service_bundle_apex_update.*$",
-      r"^ivi_service_bundle_apex_update_v2.*$",
-      r"^SdvTireStatusStub_h.*$",
-      r"^SdvTireStatusStub_cc.*$",
-      r"^sdv_tire_status_protos.*$",
-      r"^SdvTireStatusStubV2_h.*$",
-      r"^SdvTireStatusStubV2_cc.*$",
-      r"^sdv_tire_status_protos_v2.*$",
     ],
     "samples/lifecycle/apex/**/*": [
       r"^com\.sdv\.google\.sample\.lifecycle\.apex.*$",
