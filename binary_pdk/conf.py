@@ -340,11 +340,18 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
 
     "sdv_gateway/defaults/Android.bp": [
         r"^libsdvgatewayclient@cc_defaults.*$"
+        r"^defaults@sdv_comms_for_ivi_apex.*$"
     ],
 
     "sdv_gateway/libsdvgatewayclient/include/*": [],
 
     "sdv_gateway/libsdvgatewayclient_java/**/*": [],
+
+    "sdv_gateway/libsdvgatewayclient_apex/**/*": [
+        r"^com\.sdv\.google\.gateway\.client.*$",
+        r"^com\.sdv\.google\.gateway\.client\.certificate.*$",
+        r"^com\.sdv\.google\.gateway\.client\.key.*$",
+    ],
 
     "sdv_gateway/networking/loader_java/**/*": [
         r"^sdv_gatewaynetworking_service_loader_service.*$"
