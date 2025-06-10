@@ -20,6 +20,9 @@ rust_test {
     test_suites: [
         "automotive-sdv-tests",
     ],
+    test_options: {
+        unit_test: true,
+    },
 }
 
 rust_test {
@@ -36,6 +39,9 @@ rust_test {
     test_suites: [
         "automotive-sdv-tests",
     ],
+    test_options: {
+        unit_test: true,
+    },
 }
 
 rust_library {
