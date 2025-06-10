@@ -181,6 +181,9 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libconcal_api.*$",
       r"^libconcal_protos.*$",
     ],
+    "concal/libs": [
+      r"^liboverride.*$",
+    ],
     "diagnostics/middleware_extension/**/*": [
       r"^libsdv_mw_rs_diag.*$",
     ],
@@ -607,7 +610,6 @@ SAMPLE_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libdiagnostics_v1_sample_catalog.*$",
       r"^liboem_diagnostics_sample_with_data_item.*$",
       r"^liboem_diagnostics_sample_with_event.*$",
-      r"^liboverride.*$",
       r"^libsdv_mw_rs_com_sdv_google_concal_con_cal_service_bundle.*$",
       r"^libsdv_mw_rs_com_sdv_google_sample_combined_sample_service_with_all_dependencies.*$",
       r"^libsdv_mw_rs_com_sdv_google_sample_diagnostics_update_updatable_diagnostics_bundle_v2.*$",
