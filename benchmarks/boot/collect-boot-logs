@@ -181,6 +181,8 @@ USE_PERFETTO=
 ONLY_SETUP=
 # (Raspberry Pi only) Use an USB stick for the VM storage instead of the SD card.
 USE_USB_STORAGE=
+# (Raspberry Pi only) Write image to a partition on the USB stick instead loading it as an image file.
+USE_USB_PARTITION=
 
 while [[ "$#" -gt 0 ]]; do
   ARG="$1"
@@ -199,6 +201,7 @@ while [[ "$#" -gt 0 ]]; do
     "--perfetto") USE_PERFETTO=1 ;;
     "-s"|"--simpleperf") USE_SIMPLEPERF=1 ;;
     "-u"|"--usb") USE_USB_STORAGE=1 ;;
+    "--write-usb-partition") USE_USB_PARTITION=1 ;;
     "-x"|"--only-setup") ONLY_SETUP=1 ;;
     "--dry-run") DRY_RUN=1 ;;
     "-h"|"--help")
@@ -257,6 +260,10 @@ OPTIONS
         (Raspberry Pi only) Use an USB stick for the VM storage instead of the
         SD card.
 
+    --write-usb-partition
+        (Raspberry Pi only) Write image to a partition on the USB stick instead
+        loading it as an image file.
+
     -w, --warmup-runs
         Number of initial reboots to do before starting to collect data.
         When not set explicitly, defaults to 1 if --flash option is set or 0
@@ -288,6 +295,7 @@ logi "  --proxy-host = $PROXY_HOST"
 logi "  --qnx-docker-dir = $LOCAL_QNX_DOCKER_DIR"
 logi "  --simpleperf = $USE_SIMPLEPERF"
 logi "  --usb = $USE_USB_STORAGE"
+logi "  --write-usb-partition = $USE_USB_PARTITION"
 logi "  --warmup-runs = $WARMUP_RUNS"
 
 # Verify required parameters
@@ -375,8 +383,12 @@ qnx-ssh true
 HW_PLATFORM="$(qnx-detect-platform)"
 logi "Detected hardware platform: $HW_PLATFORM"
 
+if [[ "$USE_USB_PARTITION" && ! "$USE_USB_STORAGE" ]]; then
+  USE_USB_STORAGE="1"
+fi
+
 if [[ "$USE_USB_STORAGE" && "$HW_PLATFORM" != "rpi4" ]]; then
-  die "USB storage is only supported on Raspberry Pi. Try a different device or remove --usb flag."
+  die "USB storage is only supported on Raspberry Pi. Try a different device or remove --usb/--write-usb-partition flag."
 fi
 
 if [[ ! "$FLASH_CONF" ]]; then
@@ -472,13 +484,7 @@ qnx-identify-filesystem() {
   return 1
 }
 
-setup-usb-storage() {
-  shutdown-all-running-vms
-
-  logi "Setting up USB storage for VM data"
-
-  qnx-ssh '(mount | grep /guests) && umount /guests || true'
-  # Re-probe USB mass devices
+detect-usb-storage() {
   # devb-umass does some async loading, and especially after reboot usb takes
   # time to get up
   qnx-ssh "
@@ -494,6 +500,16 @@ setup-usb-storage() {
     done
     exit 1
   "
+}
+
+setup-usb-storage() {
+  shutdown-all-running-vms
+
+  logi "Setting up USB storage for VM data"
+
+  qnx-ssh '(mount | grep /guests) && umount /guests || true'
+  # Re-probe USB mass devices
+  detect-usb-storage
 
   PARTITION="$(qnx-get-usb-partition-path)"
   FILESYSTEM="$(qnx-identify-filesystem "$PARTITION")"
@@ -517,7 +533,9 @@ reboot-board() {
 }
 
 if [[ "$USE_USB_STORAGE" ]]; then
-  setup-usb-storage
+  if [[ ! "$USE_USB_PARTITION" ]]; then
+    setup-usb-storage
+  fi
   # reboot to bring the board to default state (boot from SD)
   atexit reboot-board
 fi
@@ -548,7 +566,42 @@ else
   while ! qnx-ssh true; do sleep 1; done
 
   # Reboot resets the /guests storage to default, re-setup if needed
-  [[ "$USE_USB_STORAGE" ]] && setup-usb-storage
+  [[ "$USE_USB_STORAGE" && ! "$USE_USB_PARTITION" ]] && setup-usb-storage
+fi
+
+if [[ "$USE_USB_PARTITION" ]]; then
+  shutdown-all-running-vms
+  detect-usb-storage
+
+  logi "Partitioning USB Stick..."
+  qnx-ssh "
+    fdisk /dev/hd0 delete -a
+    fdisk /dev/hd0 add -t 179 -p 50 -s 1
+    fdisk /dev/hd0 add -t 179 -p 100 -s 2
+    mount -e /dev/hd0
+  "
+
+  LOCAL_FLASH_CONF="$LOCAL_QNX_DOCKER_DIR/flash/res/$FLASH_CONF"
+  QNX_DISK_IMG_FILE="$(jq -r '.target_dir + "/" + .partitions_image_target' "$LOCAL_FLASH_CONF")"
+
+  logi "Writing image to USB stick..."
+  if is-primary-vm "$FLASH_CONF"; then
+    qnx-ssh "
+      # Copy image to USB stick
+      dd if=$QNX_DISK_IMG_FILE of=/dev/hd0t179 bs=4096
+
+      # Use partitions in QVM configs
+      sed -i 's#hostdev $QNX_DISK_IMG_FILE#hostdev /dev/hd0t179#g' '$QNX_QVM_CONF_FILE'
+    "
+  else
+    qnx-ssh "
+      # Copy image to USB stick
+      dd if=$QNX_DISK_IMG_FILE of=/dev/hd0t179.1 bs=4096
+
+      # Use partitions in QVM configs
+      sed -i 's#hostdev $QNX_DISK_IMG_FILE#hostdev /dev/hd0t179.1#g' '$QNX_QVM_CONF_FILE'
+    "
+  fi
 fi
 
 if [[ "$USE_SIMPLEPERF" ]]; then
