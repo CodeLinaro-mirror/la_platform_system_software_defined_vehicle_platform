@@ -13,7 +13,7 @@
     <option name="mobly-par-file-name" value="oem_updater_reboot_test" />
     <!-- Timeout limit in milliseconds for all test cases of the python binary -->
     <!-- Timeout is required as the test has a large number of reboots, which extend the test duration -->
-    <option name="mobly-test-timeout" value="300000" />
+    <option name="mobly-test-timeout" value="420000" />
     <!-- Testbed config file -->
     <option name="mobly-config-file-name" value="oem_updater_reboot_test_config.yaml" />
   </test>
