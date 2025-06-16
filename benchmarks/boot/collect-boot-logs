@@ -305,10 +305,9 @@ logi "  --warmup-runs = $WARMUP_RUNS"
 
 # Setup defaults for convenience
 if [[ ! "$LOCAL_QNX_DOCKER_DIR" ]]; then
-  LOCAL_QNX_DOCKER_DIR="$(mktemp -d)"
-  atexit "rm -rf '$LOCAL_QNX_DOCKER_DIR'"
-  logw "--qnx-docker-dir not set. Attempting to clone to $LOCAL_QNX_DOCKER_DIR"
-  verbose git clone sso://android-auto-internal.googlesource.com/qnx-docker/ "$LOCAL_QNX_DOCKER_DIR"
+  [[ "$ANDROID_BUILD_TOP" ]] || die "ANDROID_BUILD_TOP not set. Did you envsetup/lunch?"
+  LOCAL_QNX_DOCKER_DIR="$ANDROID_BUILD_TOP/vendor/google/auto/qnx-tooling/"
+  logw "--qnx-docker-dir not set. Using '$LOCAL_QNX_DOCKER_DIR'"
 fi
 
 if [[ ! "$LOGCAT_OUTPUT_DIR" ]]; then
