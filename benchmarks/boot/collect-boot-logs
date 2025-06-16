@@ -415,6 +415,15 @@ is-qvm-running() {
   qnx-ssh "pidin -f aA | grep qvm | grep -v grep"
 }
 
+# waits until qvm is not running
+wait-qvm-shutdown() {
+  # check for running qvm and wait 1 second if process is still active.
+  while is-qvm-running; do
+    logi "Waiting for all qvm processes to shut down"
+    sleep 1
+  done
+}
+
 # Shut down all VMs that may already be running, and stop whatever may be
 # restarting them.
 shutdown-all-running-vms() {
@@ -430,10 +439,7 @@ shutdown-all-running-vms() {
   # Now that all auto-restart logic is stopped, stop all the VMs.
   qnx-ssh 'slay -f qvm || true'
 
-  while is-qvm-running; do
-    logi "Waiting for all qvm processes to shut down"
-    sleep 1
-  done
+  wait-qvm-shutdown
 }
 
 # Log the device currently used for VM storage.
@@ -491,13 +497,16 @@ detect-usb-storage() {
     set -e
     slay -f devb-umass || true
     on -t /dev/null devb-umass
-    for I in $(seq -s' ' 5); do
+    for I in $(seq -s' ' 10); do
       if ls /dev/hd0 2>/dev/null >&1; then
         exit 0
       else
+        on -t /dev/null devb-umass
         sleep 1
       fi
     done
+    echo "Error: devb-umass did not detect /dev/hd0 device after 10 seconds."
+    echo "       please restart the device."
     exit 1
   "
 }
@@ -736,6 +745,8 @@ benchmark-once() {
     verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" shell chgrp nobody /data/misc/perfetto-configs/boottrace.pbtxt
     verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" shell setprop persist.debug.perfetto.boottrace 1
     verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" reboot
+    # make sure no qvm process are running before starting a new one
+    wait-qvm-shutdown
     logi "Restart Guest VM to enable perfetto traces"
     start-guest
     prepare-guest
