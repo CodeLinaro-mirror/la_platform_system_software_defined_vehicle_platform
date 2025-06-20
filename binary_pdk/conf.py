@@ -391,6 +391,14 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^google\.sdv\.service_discovery\.discovery-aidl.*$",
     ],
 
+    # libuds_certs
+    # Note: Its tests subdir should not be included. See tests/Android.bp for
+    # details.
+    "service_discovery/uds_certs/Android.bp": [],
+    "service_discovery/uds_certs/src/*": [
+      r"^libuds_certs.*$",
+    ],
+
     # SOME/IP AIDLs are available
     "some_ip/aidl/**/*": [
       r"^google\.sdv\.someip.*$",
