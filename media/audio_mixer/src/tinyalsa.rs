@@ -126,9 +126,26 @@ impl From<u32> for FrameCount {
     }
 }
 
+impl TryFrom<usize> for FrameCount {
+    type Error = std::num::TryFromIntError;
+
+    fn try_from(val: usize) -> Result<Self, Self::Error> {
+        Ok(Self(val.try_into()?))
+    }
+}
+
 impl std::fmt::Display for FrameCount {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         write!(f, "{}", self.0)
+    }
+}
+
+fn tinyalsa_result_to_rust(result: i32) -> Result<usize, std::io::Error> {
+    if result < 0 {
+        Err(std::io::Error::from_raw_os_error(-result))
+    } else {
+        let result = usize::try_from(result).expect("sizeof(usize) < sizeof(i32) unsupported");
+        Ok(result)
     }
 }
 
@@ -141,7 +158,7 @@ impl Pcm {
         flags: PcmFlags,
         mut config: PcmConfig,
     ) -> std::result::Result<Self, std::io::Error> {
-        let cstr = CString::new(name).unwrap();
+        let cstr = CString::new(name)?;
         // SAFETY:
         // * [name] is a valid null-terminated string.
         // * [flags]: is validated by construction of [PcmFlags].
@@ -171,19 +188,32 @@ impl Pcm {
         &self.name
     }
 
-    pub fn bytes_to_frames(&self, bytes: u32) -> FrameCount {
+    pub fn bytes_to_frames(&self, bytes: usize) -> Result<FrameCount, std::io::Error> {
+        let Ok(bytes) = u32::try_from(bytes) else {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                format!("{bytes} cannot be represented as 32-bit unsigned integer"),
+            ));
+        };
         // SAFETY: pcm was initialized by a successful [open_by_name] call.
-        FrameCount(unsafe { tinyalsa_bindgen::pcm_bytes_to_frames(self.ptr.as_ptr(), bytes) })
+        Ok(FrameCount(unsafe { tinyalsa_bindgen::pcm_bytes_to_frames(self.ptr.as_ptr(), bytes) }))
     }
 
-    pub fn frames_to_bytes(&self, frames: FrameCount) -> u32 {
+    pub fn frames_to_bytes(&self, frames: FrameCount) -> Result<usize, std::io::Error> {
         // SAFETY: pcm was initialized by a successful [open_by_name] call.
-        unsafe { tinyalsa_bindgen::pcm_frames_to_bytes(self.ptr.as_ptr(), frames.0) }
+        let bytes = unsafe { tinyalsa_bindgen::pcm_frames_to_bytes(self.ptr.as_ptr(), frames.0) };
+        let Ok(bytes) = usize::try_from(bytes) else {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                format!("{bytes} cannot be represented as usize"),
+            ));
+        };
+        Ok(bytes)
     }
 
     /// Read bytes from PCM into [out]. Returns a filled subslice of [out].
     pub fn read<'buf>(&mut self, out: &'buf mut [u8]) -> Result<&'buf [u8], std::io::Error> {
-        let frames = self.bytes_to_frames(out.len().try_into().unwrap());
+        let frames = self.bytes_to_frames(out.len())?;
         if frames == FrameCount(0) {
             return Ok(&out[..0]);
         }
@@ -194,18 +224,19 @@ impl Pcm {
         let result_frames = unsafe {
             tinyalsa_bindgen::pcm_readi(self.ptr.as_ptr(), out.as_mut_ptr() as *mut _, frames.0)
         };
-        if result_frames >= 0 {
-            let result_frames = FrameCount(result_frames.try_into().unwrap());
-            let result_bytes = self.frames_to_bytes(result_frames).try_into().unwrap();
-            Ok(&out[..result_bytes])
-        } else {
-            Err(std::io::Error::from_raw_os_error(-result_frames))
-        }
+
+        let result_frames = tinyalsa_result_to_rust(result_frames)?;
+        let Ok(result_frames) = FrameCount::try_from(result_frames) else {
+            return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, format!("frame count returned from pcm_readi ({result_frames}) cannot be represented as 32-bit unsigned integer")));
+        };
+
+        let result_bytes = self.frames_to_bytes(result_frames)?;
+        Ok(&out[..result_bytes])
     }
 
     /// Write [bytes] into the PCM. Returns number of bytes written. May return after a short write.
     pub fn write(&mut self, bytes: &[u8]) -> Result<usize, std::io::Error> {
-        let frames = self.bytes_to_frames(bytes.len().try_into().unwrap());
+        let frames = self.bytes_to_frames(bytes.len())?;
         if frames == FrameCount(0) {
             return Ok(0);
         }
@@ -216,12 +247,15 @@ impl Pcm {
         let result = unsafe {
             tinyalsa_bindgen::pcm_writei(self.ptr.as_ptr(), bytes.as_ptr() as *const _, frames.0)
         };
-        if result >= 0 {
-            Ok(usize::try_from(self.frames_to_bytes(FrameCount(u32::try_from(result).unwrap())))
-                .unwrap())
-        } else {
-            Err(std::io::Error::from_raw_os_error(-result))
-        }
+        let frames = tinyalsa_result_to_rust(result)?;
+        let Ok(frames) = FrameCount::try_from(frames) else {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                format!("frame count of {frames} cannot be represented as 32-bit unsigned integer"),
+            ));
+        };
+
+        self.frames_to_bytes(frames)
     }
 
     /// Return a file descriptor associated with this PCM device. Can be used with poll().

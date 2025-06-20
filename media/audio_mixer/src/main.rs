@@ -45,7 +45,7 @@ impl<const CHANNELS: usize> FrameImpl<CHANNELS> {
             *sample = (i32::from(*sample) * volume / 100)
                 .clamp(i16::MIN.into(), i16::MAX.into())
                 .try_into()
-                .unwrap();
+                .expect("OK because clamped");
         }
         self
     }
@@ -139,7 +139,7 @@ impl ChannelMap {
             .sum::<i32>()
             .clamp(i16::MIN.into(), i16::MAX.into())
             .try_into()
-            .unwrap() // should never panic, value was clamped into i16 range
+            .expect("OK because clamped")
     }
 }
 
@@ -1138,8 +1138,9 @@ fn try_main() -> Result<()> {
         RingBuffer::with_capacity(output_config.buffer_size_for_duration(buffer_duration));
 
     // make sure to only write in increments of a full period, otherwise we get audible pops
-    let period_size_bytes =
-        usize::try_from(output_pcm.frames_to_bytes(output_config.period_size())).unwrap();
+    let period_size_bytes = output_pcm
+        .frames_to_bytes(output_config.period_size())
+        .with_context(|| format!("invalid period size: {}", output_config.period_size()))?;
 
     grpc::GrpcAudioMixer::start_in_background(&socket_name, mixer.volume_controls())?;
 
