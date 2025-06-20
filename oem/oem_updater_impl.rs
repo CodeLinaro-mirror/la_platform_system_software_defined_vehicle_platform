@@ -9,10 +9,10 @@ use crate::oem_update_state::{UpdateState, UpdateStatus};
 use crate::oem_updater_error::OemUpdaterError;
 
 use log::{error, info};
-use mockall::automock;
+#[cfg(not(test))]
 use rustutils::system_properties;
 use std::convert::{Into, TryFrom};
-use std::fmt;
+use std::fmt::{self, Debug};
 use std::fs::{read_to_string, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -28,6 +28,8 @@ const CURRENT_OEM_SLOT_PROPERTY: &str = "ro.sdv.current_oem_slot";
 const OEM_OLD_BOOT_ID_PROPERTY: &str = "persist.sdv.oem_old_boot_id";
 const PROC_FS_BOOT_ID_PATH: &str = "/proc/sys/kernel/random/boot_id";
 const MOUNT_TIMEOUT: Duration = Duration::from_secs(5);
+#[cfg(test)]
+const OEM_UPDATE_STATE_PROPERTY: &str = "persist.sdv.oem_update_state";
 
 /// Oem Updater Implementation
 pub struct OemUpdaterImpl {
@@ -295,7 +297,7 @@ impl SystemProperties for OemSystemProperties {
 }
 
 /// Wrapper used to write metadata disk.
-#[automock]
+#[mockall::automock]
 pub trait MetadataWriter: Send + Sync {
     /// Write update status.
     fn write_update_state(
@@ -351,5 +353,560 @@ impl MetadataWriter for MetadataWriterImpl {
         })?;
 
         Ok(())
+    }
+}
+
+#[cfg(test)]
+pub mod system_properties {
+    use std::io::{Error, ErrorKind, Result};
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    static SHOULD_READ_FAIL: AtomicBool = AtomicBool::new(false);
+    static SHOULD_WRITE_FAIL: AtomicBool = AtomicBool::new(false);
+    static SHOULD_READ_RETURN_NONE: AtomicBool = AtomicBool::new(false);
+
+    pub fn set_read_should_fail(fail: bool) {
+        SHOULD_READ_FAIL.store(fail, Ordering::Relaxed);
+    }
+    pub fn set_read_should_return_none(none: bool) {
+        SHOULD_READ_RETURN_NONE.store(none, Ordering::Relaxed);
+    }
+    pub fn set_write_should_fail(fail: bool) {
+        SHOULD_WRITE_FAIL.store(fail, Ordering::Relaxed);
+    }
+
+    pub fn read(_property_name: &str) -> Result<Option<String>> {
+        if SHOULD_READ_FAIL.load(Ordering::Relaxed) {
+            Err(Error::new(ErrorKind::Other, "Simulated read error"))
+        } else if SHOULD_READ_RETURN_NONE.load(Ordering::Relaxed) {
+            Ok(None)
+        } else {
+            Ok(Some("dummy_value".to_string()))
+        }
+    }
+
+    pub fn write(_property_name: &str, _value: &str) -> Result<()> {
+        if SHOULD_WRITE_FAIL.load(Ordering::Relaxed) {
+            Err(Error::new(ErrorKind::Other, "Simulated write error"))
+        } else {
+            Ok(())
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use self::oem_update_state::UpdateState;
+    use super::*;
+    use maplit::hashmap;
+    use mockall::{mock, predicate::*};
+    use std::collections::HashMap;
+    use std::fs;
+    use std::sync::Arc;
+
+    fn get_test_boot_id() -> String {
+        fs::read_to_string(PROC_FS_BOOT_ID_PATH).unwrap_or_else(|_| "test_boot_id".to_string())
+    }
+
+    #[derive(Clone, Debug)]
+    pub struct InMemorySystemProperties {
+        properties: Arc<Mutex<HashMap<String, String>>>,
+    }
+
+    impl InMemorySystemProperties {
+        pub fn new(initial_props: HashMap<String, String>) -> Self {
+            InMemorySystemProperties { properties: Arc::new(Mutex::new(initial_props)) }
+        }
+        pub fn get_property(&self, key: &str) -> Option<String> {
+            self.properties.lock().unwrap().get(key).cloned()
+        }
+        pub fn set_property(&self, key: &str, value: &str) {
+            self.properties.lock().unwrap().insert(key.to_string(), value.to_string());
+        }
+    }
+
+    impl SystemProperties for InMemorySystemProperties {
+        fn read(&self, property_name: &str) -> Result<String, OemUpdaterError> {
+            let props = self.properties.lock().unwrap();
+            match props.get(property_name) {
+                Some(value) => Ok(value.clone()),
+                None => Err(OemUpdaterError::PropertyNotDefined {
+                    property_name: property_name.to_string(),
+                }),
+            }
+        }
+        fn write(&self, property_name: &str, value: &str) -> Result<(), OemUpdaterError> {
+            let mut props = self.properties.lock().unwrap();
+            props.insert(property_name.to_string(), value.to_string());
+            Ok(())
+        }
+    }
+
+    mock! {
+        pub TestSystemProperties {}
+        impl SystemProperties for TestSystemProperties {
+            fn read(&self, property_name: &str) -> Result<String, OemUpdaterError>;
+            fn write(&self, property_name: &str, value: &str) -> Result<(), OemUpdaterError>;
+        }
+    }
+
+    #[test]
+    fn test_oem_updater_impl_new_success() {
+        let current_boot_id = get_test_boot_id();
+        let system_properties = Arc::new(InMemorySystemProperties::new(hashmap! {
+            OEM_OLD_BOOT_ID_PROPERTY.to_string() => "old_boot_id".to_string(),
+            ACTIVE_OEM_SLOT_PROPERTY.to_string() => "a".to_string(),
+        }));
+        let mut mock_metadata_writer = MockMetadataWriter::new();
+        mock_metadata_writer
+            .expect_write_active_slot()
+            .with(eq(Slot::A))
+            .times(1)
+            .returning(|_| Ok(()));
+
+        let result = OemUpdaterImpl::new(
+            Some(system_properties.clone()),
+            Some(Arc::new(mock_metadata_writer)),
+        );
+
+        assert!(result.is_ok(), "OemUpdaterImpl::new failed: {:?}", result.err());
+        assert_eq!(
+            system_properties.get_property(OEM_OLD_BOOT_ID_PROPERTY).unwrap(),
+            current_boot_id
+        );
+        assert_eq!(system_properties.get_property(OEM_UPDATE_STATE_PROPERTY).unwrap(), "Ready");
+    }
+
+    #[test]
+    fn test_oem_updater_impl_new_with_none_metadata_writer() {
+        let current_boot_id = get_test_boot_id();
+        let system_properties = Arc::new(InMemorySystemProperties::new(hashmap! {
+            OEM_OLD_BOOT_ID_PROPERTY.to_string() => "old_boot_id".to_string(),
+            ACTIVE_OEM_SLOT_PROPERTY.to_string() => "a".to_string(),
+        }));
+
+        let result = OemUpdaterImpl::new(Some(system_properties.clone()), None);
+
+        match result {
+            Err(OemUpdaterError::IoError { path_name, .. }) => {
+                assert_eq!(path_name, ACTIVE_SLOT_FILE_PATH);
+            }
+            Err(res) => panic!("Expected an IoError, got {:?}", res),
+            Ok(_) => panic!("OemUpdaterImpl::new succeeded unexpectedly"),
+        }
+        assert_eq!(
+            system_properties.get_property(OEM_OLD_BOOT_ID_PROPERTY).unwrap(),
+            current_boot_id
+        );
+        assert_eq!(system_properties.get_property(OEM_UPDATE_STATE_PROPERTY).unwrap(), "Ready");
+    }
+
+    #[test]
+    fn test_prepare_fails_on_mount_timeout() {
+        let system_properties = Arc::new(InMemorySystemProperties::new(hashmap! {
+            OEM_OLD_BOOT_ID_PROPERTY.to_string() => get_test_boot_id(),
+            OEM_UPDATE_STATE_PROPERTY.to_string() => "Ready".to_string(),
+            ACTIVE_OEM_SLOT_PROPERTY.to_string() => "a".to_string(),
+        }));
+        let mut mock_metadata_writer = MockMetadataWriter::new();
+        mock_metadata_writer.expect_write_active_slot().with(eq(Slot::A)).returning(|_| Ok(()));
+        let oem_updater = OemUpdaterImpl::new(
+            Some(system_properties.clone()),
+            Some(Arc::new(mock_metadata_writer)),
+        )
+        .unwrap();
+
+        let result = oem_updater.prepare();
+
+        match result {
+            Err(OemUpdaterError::MountError { path }) => assert_eq!(path, OEM_UPDATE_PATH),
+            Err(res) => panic!("Expected a MountError, got {:?}", res),
+            Ok(_) => panic!("OemUpdaterImpl::new succeeded unexpectedly"),
+        }
+        assert_eq!(system_properties.get_property(OEM_UPDATE_STATE_PROPERTY).unwrap(), "Prepare");
+    }
+
+    #[test]
+    fn test_activate_success() {
+        let system_properties = Arc::new(InMemorySystemProperties::new(hashmap! {
+            OEM_OLD_BOOT_ID_PROPERTY.to_string() => get_test_boot_id(),
+            OEM_UPDATE_STATE_PROPERTY.to_string() => "Prepare".to_string(),
+            ACTIVE_OEM_SLOT_PROPERTY.to_string() => "a".to_string(),
+            CURRENT_OEM_SLOT_PROPERTY.to_string() => "a".to_string(),
+        }));
+        let mut mock_metadata_writer = MockMetadataWriter::new();
+        mock_metadata_writer
+            .expect_write_active_slot()
+            .with(eq(Slot::A))
+            .times(1)
+            .returning(|_| Ok(()));
+        mock_metadata_writer
+            .expect_write_active_slot()
+            .with(eq(Slot::B))
+            .times(1)
+            .returning(|_| Ok(()));
+        mock_metadata_writer
+            .expect_write_update_state()
+            .with(eq(UpdateState::ActivePreReboot), eq(UPDATE_STATE_PATH))
+            .times(1)
+            .returning(|_, _| Ok(()));
+        let oem_updater = OemUpdaterImpl::new(
+            Some(system_properties.clone()),
+            Some(Arc::new(mock_metadata_writer)),
+        )
+        .unwrap();
+
+        let result = oem_updater.activate();
+
+        assert!(result.is_ok(), "activate failed: {:?}", result.err());
+        assert_eq!(system_properties.get_property(ACTIVE_OEM_SLOT_PROPERTY).unwrap(), "b");
+        assert_eq!(
+            system_properties.get_property(OEM_UPDATE_STATE_PROPERTY).unwrap(),
+            "ActivePreReboot"
+        );
+    }
+
+    #[test]
+    fn test_commit_success() {
+        let system_properties = Arc::new(InMemorySystemProperties::new(hashmap! {
+            OEM_OLD_BOOT_ID_PROPERTY.to_string() => get_test_boot_id(),
+            OEM_UPDATE_STATE_PROPERTY.to_string() => "ActivePostReboot".to_string(),
+            ACTIVE_OEM_SLOT_PROPERTY.to_string() => "b".to_string(),
+        }));
+        let mut mock_metadata_writer = MockMetadataWriter::new();
+        mock_metadata_writer.expect_write_active_slot().with(eq(Slot::B)).returning(|_| Ok(()));
+        mock_metadata_writer
+            .expect_write_update_state()
+            .with(eq(UpdateState::Ready), eq(UPDATE_STATE_PATH))
+            .times(1)
+            .returning(|_, _| Ok(()));
+        let oem_updater = OemUpdaterImpl::new(
+            Some(system_properties.clone()),
+            Some(Arc::new(mock_metadata_writer)),
+        )
+        .unwrap();
+
+        let result = oem_updater.commit();
+
+        assert!(result.is_ok(), "commit failed: {:?}", result.err());
+        assert_eq!(system_properties.get_property(OEM_UPDATE_STATE_PROPERTY).unwrap(), "Ready");
+    }
+
+    #[test]
+    fn test_rollback_from_ready_state_expects_error() {
+        let system_properties = Arc::new(InMemorySystemProperties::new(hashmap! {
+            OEM_OLD_BOOT_ID_PROPERTY.to_string() => get_test_boot_id(),
+            OEM_UPDATE_STATE_PROPERTY.to_string() => "Ready".to_string(),
+            ACTIVE_OEM_SLOT_PROPERTY.to_string() => "a".to_string(),
+        }));
+        let mut mock_metadata_writer = MockMetadataWriter::new();
+        mock_metadata_writer.expect_write_active_slot().with(eq(Slot::A)).returning(|_| Ok(()));
+        let oem_updater = OemUpdaterImpl::new(
+            Some(system_properties.clone()),
+            Some(Arc::new(mock_metadata_writer)),
+        )
+        .unwrap();
+
+        let result = oem_updater.rollback();
+
+        assert!(result.is_err(), "Rollback from Ready state should result in an error.");
+        assert_eq!(system_properties.get_property(OEM_UPDATE_STATE_PROPERTY).unwrap(), "Ready");
+    }
+
+    #[test]
+    fn test_rollback_from_active_post_reboot_with_swap() {
+        let old_boot_id = "old_boot_id_for_reboot_test";
+        let new_boot_id = get_test_boot_id();
+        assert_ne!(old_boot_id, new_boot_id, "Test requires different boot IDs");
+        let system_properties = Arc::new(InMemorySystemProperties::new(hashmap! {
+            OEM_OLD_BOOT_ID_PROPERTY.to_string() => old_boot_id.to_string(),
+            OEM_UPDATE_STATE_PROPERTY.to_string() => "ActivePreReboot".to_string(),
+            ACTIVE_OEM_SLOT_PROPERTY.to_string() => "b".to_string(),
+            CURRENT_OEM_SLOT_PROPERTY.to_string() => "a".to_string(),
+        }));
+        let mut mock_metadata_writer = MockMetadataWriter::new();
+        mock_metadata_writer
+            .expect_write_active_slot()
+            .with(eq(Slot::B))
+            .times(1)
+            .returning(|_| Ok(()));
+        mock_metadata_writer
+            .expect_write_update_state()
+            .with(eq(UpdateState::RollbackReboot), eq(UPDATE_STATE_PATH))
+            .times(1)
+            .returning(|_, _| Ok(()));
+
+        let oem_updater = OemUpdaterImpl::new(
+            Some(system_properties.clone()),
+            Some(Arc::new(mock_metadata_writer)),
+        )
+        .unwrap();
+
+        assert_eq!(system_properties.get_property(OEM_OLD_BOOT_ID_PROPERTY).unwrap(), new_boot_id);
+        assert_eq!(
+            system_properties.get_property(OEM_UPDATE_STATE_PROPERTY).unwrap(),
+            "ActivePostReboot"
+        );
+
+        let result = oem_updater.rollback();
+
+        assert!(result.is_ok(), "rollback failed: {:?}", result.err());
+        assert_eq!(system_properties.get_property(ACTIVE_OEM_SLOT_PROPERTY).unwrap(), "a");
+        assert_eq!(
+            system_properties.get_property(OEM_UPDATE_STATE_PROPERTY).unwrap(),
+            "RollbackReboot"
+        );
+    }
+
+    #[test]
+    fn test_rollback_from_active_pre_reboot_with_swap() {
+        let system_properties = Arc::new(InMemorySystemProperties::new(hashmap! {
+            OEM_OLD_BOOT_ID_PROPERTY.to_string() => get_test_boot_id(),
+            OEM_UPDATE_STATE_PROPERTY.to_string() => "ActivePreReboot".to_string(),
+            ACTIVE_OEM_SLOT_PROPERTY.to_string() => "b".to_string(),
+            CURRENT_OEM_SLOT_PROPERTY.to_string() => "a".to_string(),
+        }));
+        let mut mock_metadata_writer = MockMetadataWriter::new();
+        mock_metadata_writer
+            .expect_write_active_slot()
+            .with(eq(Slot::B))
+            .times(1)
+            .returning(|_| Ok(()));
+        mock_metadata_writer
+            .expect_write_update_state()
+            .with(eq(UpdateState::Ready), eq(UPDATE_STATE_PATH))
+            .times(1)
+            .returning(|_, _| Ok(()));
+        let oem_updater = OemUpdaterImpl::new(
+            Some(system_properties.clone()),
+            Some(Arc::new(mock_metadata_writer)),
+        )
+        .unwrap();
+
+        let result = oem_updater.rollback();
+
+        assert!(result.is_ok(), "rollback failed: {:?}", result.err());
+        assert_eq!(system_properties.get_property(ACTIVE_OEM_SLOT_PROPERTY).unwrap(), "a");
+        assert_eq!(system_properties.get_property(OEM_UPDATE_STATE_PROPERTY).unwrap(), "Ready");
+    }
+
+    #[test]
+    fn test_rollback_from_active_pre_reboot_no_swap() {
+        let system_properties = Arc::new(InMemorySystemProperties::new(hashmap! {
+            OEM_OLD_BOOT_ID_PROPERTY.to_string() => get_test_boot_id(),
+            OEM_UPDATE_STATE_PROPERTY.to_string() => "ActivePreReboot".to_string(),
+            ACTIVE_OEM_SLOT_PROPERTY.to_string() => "b".to_string(),
+            CURRENT_OEM_SLOT_PROPERTY.to_string() => "b".to_string(),
+        }));
+        let mut mock_metadata_writer = MockMetadataWriter::new();
+        mock_metadata_writer
+            .expect_write_active_slot()
+            .with(eq(Slot::B))
+            .times(1)
+            .returning(|_| Ok(()));
+        mock_metadata_writer
+            .expect_write_update_state()
+            .with(eq(UpdateState::Ready), eq(UPDATE_STATE_PATH))
+            .times(1)
+            .returning(|_, _| Ok(()));
+        let oem_updater = OemUpdaterImpl::new(
+            Some(system_properties.clone()),
+            Some(Arc::new(mock_metadata_writer)),
+        )
+        .unwrap();
+
+        let result = oem_updater.rollback();
+
+        assert!(result.is_ok(), "rollback failed: {:?}", result.err());
+        assert_eq!(system_properties.get_property(ACTIVE_OEM_SLOT_PROPERTY).unwrap(), "b");
+        assert_eq!(system_properties.get_property(OEM_UPDATE_STATE_PROPERTY).unwrap(), "Ready");
+    }
+
+    #[test]
+    fn test_get_current_state() {
+        let sys_props_ready = Arc::new(InMemorySystemProperties::new(hashmap! {
+            OEM_OLD_BOOT_ID_PROPERTY.to_string() => get_test_boot_id(),
+            ACTIVE_OEM_SLOT_PROPERTY.to_string() => "a".to_string(),
+        }));
+        let mut mock_mw_ready = MockMetadataWriter::new();
+        mock_mw_ready.expect_write_active_slot().returning(|_| Ok(()));
+        let updater_ready =
+            OemUpdaterImpl::new(Some(sys_props_ready.clone()), Some(Arc::new(mock_mw_ready)))
+                .unwrap();
+        assert_eq!(updater_ready.get_current_state().unwrap(), UpdateState::Ready);
+        assert_eq!(sys_props_ready.get_property(OEM_UPDATE_STATE_PROPERTY).unwrap(), "Ready");
+    }
+
+    #[test]
+    fn test_did_system_reboot_property_not_defined() {
+        let current_boot_id = get_test_boot_id();
+        let system_properties = Arc::new(InMemorySystemProperties::new(hashmap! {
+            ACTIVE_OEM_SLOT_PROPERTY.to_string() => "a".to_string(),
+        }));
+        let mut mock_metadata_writer = MockMetadataWriter::new();
+        mock_metadata_writer.expect_write_active_slot().with(eq(Slot::A)).returning(|_| Ok(()));
+        let result = OemUpdaterImpl::new(
+            Some(system_properties.clone()),
+            Some(Arc::new(mock_metadata_writer)),
+        );
+        assert!(result.is_ok(), "OemUpdaterImpl::new failed: {:?}", result.err());
+        assert_eq!(
+            system_properties.get_property(OEM_OLD_BOOT_ID_PROPERTY).unwrap(),
+            current_boot_id
+        );
+        assert_eq!(system_properties.get_property(OEM_UPDATE_STATE_PROPERTY).unwrap(), "Ready");
+    }
+
+    #[test]
+    fn test_did_system_reboot_property_read_error() {
+        let mut mock_system_properties = MockTestSystemProperties::new();
+        let mock_metadata_writer = Arc::new(MockMetadataWriter::new());
+        mock_system_properties.expect_read().with(eq(OEM_OLD_BOOT_ID_PROPERTY)).times(1).returning(
+            move |_| {
+                Err(OemUpdaterError::PropertyReadError {
+                    property_name: OEM_OLD_BOOT_ID_PROPERTY.to_string(),
+                    source: Box::new(std::io::Error::new(
+                        std::io::ErrorKind::Other,
+                        "simulated error",
+                    )),
+                })
+            },
+        );
+        let result =
+            OemUpdaterImpl::new(Some(Arc::new(mock_system_properties)), Some(mock_metadata_writer));
+        match result {
+            Err(OemUpdaterError::PropertyReadError { property_name, .. }) => {
+                assert_eq!(property_name, OEM_OLD_BOOT_ID_PROPERTY)
+            }
+            Err(e) => panic!("Expected a PropertyReadError, got {:?}", e),
+            Ok(_) => panic!("OemUpdaterImpl::new succeeded unexpectedly"),
+        }
+    }
+
+    #[test]
+    fn test_did_system_reboot_no_reboot() {
+        let current_boot_id = get_test_boot_id();
+        let system_properties = Arc::new(InMemorySystemProperties::new(hashmap! {
+            OEM_OLD_BOOT_ID_PROPERTY.to_string( )=> current_boot_id.clone(),
+            ACTIVE_OEM_SLOT_PROPERTY.to_string( )=> "a".to_string(),
+        }));
+        let mut mock_metadata_writer = MockMetadataWriter::new();
+        mock_metadata_writer.expect_write_active_slot().with(eq(Slot::A)).returning(|_| Ok(()));
+        let result = OemUpdaterImpl::new(
+            Some(system_properties.clone()),
+            Some(Arc::new(mock_metadata_writer)),
+        );
+        assert!(result.is_ok(), "OemUpdaterImpl::new failed: {:?}", result.err());
+        assert_eq!(
+            system_properties.get_property(OEM_OLD_BOOT_ID_PROPERTY).unwrap(),
+            current_boot_id
+        );
+        assert_eq!(system_properties.get_property(OEM_UPDATE_STATE_PROPERTY).unwrap(), "Ready");
+    }
+
+    #[test]
+    fn test_get_active_slot_invalid() {
+        let system_properties_arc = Arc::new(InMemorySystemProperties::new(hashmap! {
+            OEM_OLD_BOOT_ID_PROPERTY.to_string() => get_test_boot_id(),
+            OEM_UPDATE_STATE_PROPERTY.to_string() => "Ready".to_string(),
+            ACTIVE_OEM_SLOT_PROPERTY.to_string() => "a".to_string(),
+        }));
+        let mut mock_metadata_writer = MockMetadataWriter::new();
+        mock_metadata_writer.expect_write_active_slot().with(eq(Slot::A)).returning(|_| Ok(()));
+        let oem_updater = OemUpdaterImpl::new(
+            Some(system_properties_arc.clone()),
+            Some(Arc::new(mock_metadata_writer)),
+        )
+        .unwrap();
+        system_properties_arc.set_property(ACTIVE_OEM_SLOT_PROPERTY, "c");
+        let result = oem_updater.get_active_slot();
+        assert!(result.is_err());
+        match result.unwrap_err() {
+            OemUpdaterError::InvalidSlotError { slot_name } => assert_eq!(slot_name, "c"),
+            e => panic!("Expected an InvalidSlotError, got {:?}", e),
+        }
+    }
+
+    #[test]
+    fn test_oem_system_properties_read_success() {
+        super::system_properties::set_read_should_fail(false);
+        super::system_properties::set_read_should_return_none(false);
+        let props = OemSystemProperties;
+        let result = props.read("any.property");
+        assert!(result.is_ok(), "read failed: {:?}", result.err());
+        assert_eq!(result.unwrap(), "dummy_value");
+    }
+
+    #[test]
+    fn test_oem_system_properties_read_none_returns_not_defined() {
+        super::system_properties::set_read_should_fail(false);
+        super::system_properties::set_read_should_return_none(true);
+        let props = OemSystemProperties;
+
+        let result = props.read("any.property");
+        super::system_properties::set_read_should_return_none(false);
+
+        match result {
+            Err(OemUpdaterError::PropertyNotDefined { property_name }) => {
+                assert_eq!(property_name, "any.property")
+            }
+            Err(e) => panic!("Expected PropertyNotDefined, got {:?}", e),
+            Ok(_) => panic!("OemSystemProperties::read succeeded unexpectedly"),
+        }
+    }
+
+    #[test]
+    fn test_oem_system_properties_write_success() {
+        super::system_properties::set_write_should_fail(false);
+        let props = OemSystemProperties;
+
+        let result = props.write("any.property", "any.value");
+        assert!(result.is_ok(), "write failed: {:?}", result.err());
+    }
+
+    #[test]
+    fn test_oem_system_properties_write_error() {
+        super::system_properties::set_write_should_fail(true);
+        let props = OemSystemProperties;
+
+        let result = props.write("any.property", "any.value");
+        super::system_properties::set_write_should_fail(false);
+
+        match result {
+            Err(OemUpdaterError::PropertyWriteError { property_name, value, .. }) => {
+                assert_eq!(property_name, "any.property");
+                assert_eq!(value, "any.value");
+            }
+            Err(e) => panic!("Expected PropertyWriteError, got {:?}", e),
+            Ok(_) => panic!("OemSystemProperties::write succeeded unexpectedly"),
+        }
+    }
+
+    #[test]
+    fn test_metadata_writer_impl_write_update_state_success() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let file_path = temp_dir.path().join("update_state.txt");
+        let writer = MetadataWriterImpl;
+
+        let result = writer.write_update_state(UpdateState::Ready, file_path.to_str().unwrap());
+        assert!(result.is_ok(), "write_update_state failed: {:?}", result.err());
+
+        let content = fs::read_to_string(file_path).unwrap();
+        assert_eq!(content, "Ready");
+    }
+
+    #[test]
+    fn test_metadata_writer_impl_write_update_state_open_error() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let writer = MetadataWriterImpl;
+        let dir_path_str = temp_dir.path().to_str().unwrap();
+
+        let result = writer.write_update_state(UpdateState::Ready, dir_path_str);
+
+        match result {
+            Err(OemUpdaterError::IoError { path_name, .. }) => assert_eq!(path_name, dir_path_str),
+            Err(e) => panic!("Expected IoError for path '{}', but got {:?}", dir_path_str, e),
+            Ok(_) => panic!("MetadataWriterImpl::write_update_state succeeded unexpectedly"),
+        }
     }
 }

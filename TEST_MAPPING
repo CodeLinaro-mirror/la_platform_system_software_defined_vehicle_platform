@@ -30,6 +30,9 @@
     },
     {
       "name": "sdv_core_platform_unit_pstore_test"
+    },
+    {
+      "name": "libsdv_oem_updater_impl_test"
     }
   ],
   "sdv_platform_tests_postsubmit": [

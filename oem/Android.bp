@@ -4,6 +4,7 @@ package {
     default_applicable_licenses: [
         "sdv_license",
     ],
+    default_team: "trendy_team_automotive",
 }
 
 rust_library {
@@ -51,4 +52,29 @@ rust_library {
     ],
     vendor_available: true,
     product_available: true,
+}
+
+rust_test {
+    name: "libsdv_oem_updater_impl_test",
+    srcs: [
+        ":oem_updater_impl_srcs",
+    ],
+    rustlibs: [
+        "librustutils",
+        "libanyhow",
+        "libthiserror",
+        "liblog_rust",
+        "libmockall",
+        "libpredicates",
+        "libtempfile",
+        "libmaplit",
+    ],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+    auto_gen_config: true,
 }
