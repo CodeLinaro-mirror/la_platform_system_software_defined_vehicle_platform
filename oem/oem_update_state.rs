@@ -12,7 +12,7 @@ use std::sync::Arc;
 const OEM_UPDATE_STATE_PROPERTY: &str = "persist.sdv.oem_update_state";
 
 /// OemUpdater update state
-#[derive(Debug, PartialEq, Clone)]
+#[derive(Debug, PartialEq, Clone, Copy)]
 pub enum UpdateState {
     /// OemUpdater is ready for an update request.
     Ready,
@@ -71,7 +71,7 @@ impl UpdateState {
     /// Validates that the next update state is permitted.
     pub fn validate_transition(&self, next_state: UpdateState) -> Result<(), OemUpdaterError> {
         if matches!(
-            (self, next_state.clone()),
+            (self, next_state),
             (UpdateState::Ready, UpdateState::Prepare)
                 | (UpdateState::Prepare, UpdateState::Active)
                 | (UpdateState::Prepare, UpdateState::Rollback)
@@ -158,7 +158,7 @@ impl UpdateStatus {
     pub fn update(&mut self, new_state: UpdateState) -> Result<(), OemUpdaterError> {
         let current_state = self.get_current_state()?;
 
-        current_state.validate_transition(new_state.clone())?;
+        current_state.validate_transition(new_state)?;
 
         self.system_properties.write(OEM_UPDATE_STATE_PROPERTY, new_state.into())
     }
