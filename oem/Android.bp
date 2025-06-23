@@ -55,7 +55,7 @@ rust_library {
 }
 
 rust_test {
-    name: "libsdv_oem_updater_impl_test",
+    name: "sdv_core_platform_unit_lib_sdv_oem_updater_impl_test",
     srcs: [
         ":oem_updater_impl_srcs",
     ],
