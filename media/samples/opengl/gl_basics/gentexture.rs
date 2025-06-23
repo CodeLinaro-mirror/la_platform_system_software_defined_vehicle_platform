@@ -4,6 +4,8 @@
 //! memory buffer and render it onscreen.  This helps demonstrate
 //! one option for getting any arbitrary 2d image (or video frame)
 //! data into a GL surface that can be then displayed onscreen.
+//!
+//! NOT FOR PRODUCTION USE
 
 use core::mem::size_of;
 

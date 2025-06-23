@@ -2,6 +2,8 @@
 
 //! A basic UserRepository sample struct for creating and listing users stored in an SQLite
 //! database.
+//!
+//! NOT FOR PRODUCTION USE
 
 use anyhow::Result;
 use rusqlite::{Connection, Error};

@@ -1,6 +1,8 @@
 // Copyright 2024 Google LLC
 
 //! Sample that shows how to render a V4L2 camera.
+//!
+//! NOT FOR PRODUCTION USE
 
 use core::mem::size_of;
 

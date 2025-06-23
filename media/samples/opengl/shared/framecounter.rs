@@ -1,6 +1,8 @@
 // Copyright 2024 Google LLC
 
 //! A simple frame rate counter utility
+//!
+//! NOT FOR PRODUCTION USE
 
 use std::time::Instant;
 

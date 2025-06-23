@@ -2,6 +2,8 @@
 
 //! A minimal set of safe wrappers over GL/EGL bindings required for SDV Media
 //! sample code to work.
+//!
+//! NOT FOR PRODUCTION USE
 
 use anyhow::{bail, Result};
 use gl_bindgen::{GLint, GLuint};

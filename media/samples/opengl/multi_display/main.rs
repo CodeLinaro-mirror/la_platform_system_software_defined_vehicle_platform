@@ -2,6 +2,8 @@
 
 //! Sample that shows how to render to multiple displays on SDV Media,
 //! using DRM/GBM/OpenGL APIs.
+//!
+//! NOT FOR PRODUCTION USE
 
 use std::{
     collections::HashMap,
