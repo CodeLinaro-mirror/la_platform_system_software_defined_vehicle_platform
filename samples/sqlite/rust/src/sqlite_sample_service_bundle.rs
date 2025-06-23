@@ -1,5 +1,9 @@
 // Copyright 2024 Google LLC
 
+//! Sample Service Bundle that uses SQLite for storage.
+//!
+//! NOT FOR PRODUCTION USE
+
 use crate::user_repository::{User, UserRepository};
 use anyhow::{Context, Result};
 use log::{error, info, warn};

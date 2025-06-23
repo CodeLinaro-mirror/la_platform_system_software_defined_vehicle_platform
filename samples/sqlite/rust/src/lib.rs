@@ -6,6 +6,8 @@
 //! Developers should implement [sdv_lifecycle_client::service_bundle::ServiceBundle] trait and
 //! register it by calling a [sdv_lifecycle_client::register_service_bundle] macro. This macro
 //! generates C API that is later called when this shared library is dynamically loaded.
+//!
+//! NOT FOR PRODUCTION USE
 
 mod sqlite_sample_service_bundle;
 mod user_repository;

@@ -1,6 +1,8 @@
 // Copyright 2024 Google LLC
 
 //! Sample rendering helpers
+//!
+//! NOT FOR PRODUCTION USE
 
 use std::{
     collections::HashMap,

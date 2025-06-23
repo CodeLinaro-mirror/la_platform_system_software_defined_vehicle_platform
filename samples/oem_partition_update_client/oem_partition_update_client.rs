@@ -1,5 +1,7 @@
 // Copyright 2024 Google LLC
 //! Sample OEM Partition Update Client that invokes the OEM Partition Updater.
+//!
+//! NOT FOR PRODUCTION USE
 
 use clap::{Parser, Subcommand};
 use sdv_oem_updater::OemUpdater;
