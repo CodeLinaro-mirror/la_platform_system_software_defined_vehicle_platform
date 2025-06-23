@@ -14,7 +14,7 @@ provisions the `uds_certs` file on the `/vvmtruststore` partition. See
     in `unlocked` SDV mesh mode:
 
     ```bash
-    cvd create -default_vvmtruststore_file_name=vvmtruststore.img -extra_bootconfig_args='androidboot.sdv.instance_name=instance1 androidboot.sdv.boot_mode=unlocked'
+    cvd create --default_vvmtruststore_file_name=vvmtruststore.img --extra_kernel_cmdline='androidboot.sdv.boot_mode=unlocked androidboot.sdv.preprovisioned_vvmtruststore='
     ```
 
 3.  Root the shell:
