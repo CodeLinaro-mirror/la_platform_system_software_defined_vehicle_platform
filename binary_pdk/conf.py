@@ -403,6 +403,9 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     "some_ip/aidl/**/*": [
       r"^google\.sdv\.someip.*$",
     ],
+    "some_ip/broker_agent_comms/aidl/**/*": [
+      r"^google\.sdv\.someip_load_indicators.*$",
+    ],
     "some_ip/deployment_config/**/*": [
       r"^libsomeip_config.*$",
       r"^libsomeip_config_cxx_cpp.*$",
