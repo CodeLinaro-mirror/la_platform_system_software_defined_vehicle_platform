@@ -12,6 +12,9 @@
     },
     {
       "name": "sdv_media_media_unit_libsdv_audio_mixer_client_test"
+    },
+    {
+      "name": "sdv_media_media_unit_audio_mixer_test"
     }
   ],
   "sdv_media_tests_postsubmit": [
