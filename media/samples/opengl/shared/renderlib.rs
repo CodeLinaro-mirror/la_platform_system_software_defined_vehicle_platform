@@ -479,7 +479,11 @@ impl RenderContext {
         let mut crtcs = Vec::new();
         let mut poll_fds = [rustix::event::PollFd::new(&self.device, rustix::event::PollFlags::IN)];
         trace!("poll {:?}", poll_fds);
-        let ready_count = rustix::event::poll(poll_fds.as_mut(), 1000).context("poll failed")?;
+        let ready_count = rustix::event::poll(
+            poll_fds.as_mut(),
+            Some(&rustix::event::Timespec { tv_sec: 1, tv_nsec: 0 }),
+        )
+        .context("poll failed")?;
 
         if ready_count > 0 && poll_fds[0].revents().contains(rustix::event::PollFlags::IN) {
             let events = self.device.receive_events().context("failed to receive events")?;

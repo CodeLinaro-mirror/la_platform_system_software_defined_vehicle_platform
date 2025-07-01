@@ -91,10 +91,14 @@ impl IoctlDmaBufSync {
 unsafe impl rustix::ioctl::Ioctl for IoctlDmaBufSync {
     type Output = ();
 
-    const OPCODE: rustix::ioctl::Opcode = rustix::ioctl::Opcode::write::<
-        dmabuf_bindgen::dma_buf_sync,
-    >(dmabuf_bindgen::DMA_BUF_BASE, 0);
     const IS_MUTATING: bool = true;
+
+    fn opcode(&self) -> rustix::ioctl::Opcode {
+        rustix::ioctl::opcode::write::<dmabuf_bindgen::dma_buf_sync>(
+            dmabuf_bindgen::DMA_BUF_BASE,
+            0,
+        )
+    }
 
     fn as_ptr(&mut self) -> *mut c_void {
         &mut self.0 as *mut _ as *mut c_void
