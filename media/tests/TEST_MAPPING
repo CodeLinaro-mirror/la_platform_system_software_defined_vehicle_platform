@@ -23,8 +23,8 @@
     // sure to enables this group in the ATP config (in google3)
   ],
   "sdv_media_integration_tests_presubmit": [
-    {
-      "name": "sdv_media_platform_integration_tracing_test"
-    }
+    // This test group is disabled for now since being empty.
+    // If any test is added here, please remove this comment and make
+    // sure to enables this group in the ATP config (in google3)
   ]
 }

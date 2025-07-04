@@ -78,6 +78,9 @@
     },
     {
       "name": "sdv_core_platform_integration_partitions_test"
+    },
+    {
+      "name": "sdv_core_platform_integration_tracing_test"
     }
   ]
 }
