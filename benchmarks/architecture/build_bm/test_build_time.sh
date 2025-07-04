@@ -30,7 +30,7 @@ measurement() {
     cvd reset -y &> /dev/null; cvd rm &> /dev/null ; cvd clear &> /dev/null
 
     # create new cf instance
-    cvd create -base_instance_num=1 --extra_bootconfig_args="androidboot.sdv.instance_name=instance1 androidboot.virt.address=3" -report_anonymous_usage_stats=yes &> /dev/null
+    cvd create -report_anonymous_usage_stats=yes &> /dev/null
 
     echo "WAIT FOR DEVICE"
     # wait for cf to be active
