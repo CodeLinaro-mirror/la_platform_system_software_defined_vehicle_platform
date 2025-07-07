@@ -5,15 +5,16 @@ package {
 }
 
 rust_test {
-    name: "vvmtruststore_partition_test",
+    name: "sdv_core_platform_integration_vvmtruststore_partition_test",
     team: "trendy_team_automotive",
     srcs: ["vvmtruststore_partition_test.rs"],
     defaults: [
         "sdv@rust_defaults",
     ],
-    // TODO: b/371919385 - not setting general-tests and automotive-sdv-tests test_suits, because
-    //       then this test will run on CI, but currently fails, due to lack of vvmtruststore
-    //       support.
+    test_suites: [
+        "general-tests",
+        "automotive-sdv-tests",
+    ],
     rustlibs: [
         "libanyhow",
         "liblibc",
