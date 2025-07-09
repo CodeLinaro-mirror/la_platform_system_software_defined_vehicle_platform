@@ -114,9 +114,14 @@ fn vvmtruststore_is_fully_provisioned() -> anyhow::Result<()> {
 fn vvmtruststore_has_the_correcty_selinux_labels() -> anyhow::Result<()> {
     for file in vvmtruststore_files()?.files {
         match file.name.as_str() {
+            // The SELinux label of the parent directory doesn't concern this test.
+            ".." => (),
+            // The label of the /vvmtruststore directory itself
+            "." => assert_eq!(file.selinux_label, "u:object_r:vvmtruststorefs:s0"),
             "uds_pubs" => assert_eq!(file.selinux_label, "u:object_r:uds_pubs_file:s0"),
             "uds_certs" => assert_eq!(file.selinux_label, "u:object_r:uds_certs_file:s0"),
-            _ => (),
+            // Everything else receives the default vvmtruststorefs label
+            _ => assert_eq!(file.selinux_label, "u:object_r:vvmtruststorefs:s0"),
         }
     }
 
