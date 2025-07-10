@@ -444,6 +444,7 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     "vsidl/Android.bp": [
       r"^libvsidl_v1_proto_rs.*$",
       r"^libvsidl_v1_stdlib_proto_rs.*$",
+      r"^libvsidl_v1_stdlib_diag_proto_rs.*$",
     ],
     "vsidl/common/**/*": [
       r"^libsdv_vsidl_common.*$",
