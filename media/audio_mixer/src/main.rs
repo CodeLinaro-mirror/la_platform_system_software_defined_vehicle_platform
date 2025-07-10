@@ -465,7 +465,7 @@ impl<I: MixerInput> Mixer<I> {
 
         let fds: Vec<_> = self.inputs.iter().map(|input| input.fd()).collect();
         let mut pollfds: Vec<_> = fds.iter().map(|fd| PollFd::new(fd, PollFlags::IN)).collect();
-        poll(pollfds.as_mut(), -1).context("poll failed")?;
+        poll(pollfds.as_mut(), None).context("poll failed")?;
 
         let ready: Vec<_> = pollfds
             .iter()
