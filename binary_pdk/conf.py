@@ -768,6 +768,9 @@ SAMPLE_MODULES: dict[str, dict[str, list[str]]] = {
     "samples/lifecycle/custom_user_id": [
       r"^liboem_service_bundle_custom_userid_sample.*$",
     ],
+    "samples/lifecycle/rust_multi_bundles": [
+      r"^liboem_rust_multi_bundle_sample.*$",
+    ],
 
     # NativeSdvGatewayTestApp
     "samples/sdv_gateway/NativeSdvGatewayTestApp/*": [
