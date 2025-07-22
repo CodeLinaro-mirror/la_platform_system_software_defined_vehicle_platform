@@ -87,6 +87,41 @@ mod tests {
         dice_chain: Vec<u8>,
     }
 
+    fn create_eddsa_key() -> CoseKey {
+        use ciborium::Value;
+        use coset::iana::{self, EnumI64};
+        let label_crv = iana::OkpKeyParameter::Crv.to_i64();
+        let label_x = iana::OkpKeyParameter::X.to_i64();
+        coset::CoseKeyBuilder::new_okp_key()
+            .param(label_crv, Value::from(iana::EllipticCurve::Ed25519.to_i64()))
+            .param(label_x, Value::from(vec![0; 32]))
+            .algorithm(iana::Algorithm::EdDSA)
+            .add_key_op(iana::KeyOperation::Verify)
+            .build()
+    }
+
+    fn create_ec_p_521_key() -> CoseKey {
+        coset::CoseKeyBuilder::new_ec2_pub_key(
+            coset::iana::EllipticCurve::P_521,
+            vec![
+                34, 113, 65, 21, 5, 175, 166, 212, 223, 238, 76, 85, 237, 149, 239, 4, 185, 13, 6,
+                150, 232, 134, 135, 100, 118, 44, 8, 85, 34, 116, 78, 4,
+            ],
+            vec![
+                131, 229, 50, 227, 235, 176, 238, 252, 199, 252, 244, 138, 23, 131, 178, 103, 174,
+                240, 52, 176, 240, 130, 25, 36, 192, 180, 99, 37, 35, 169, 195, 147,
+            ],
+        )
+        .build()
+    }
+
+    fn create_ec_public_key() -> anyhow::Result<PublicKey> {
+        let subject_private_key: PKey<Private> = build_ec_private_key()?.try_into()?;
+        public_from_private(&subject_private_key)?
+            .try_into()
+            .context("Failed to convert to PublicKey")
+    }
+
     fn generate_dice_handover_cbor(key_algorithm: KeyAlgorithm) -> anyhow::Result<Vec<u8>> {
         let dice_artifacts = SdvDiceArtifactsBuilder::new_with_sample_values()
             .with_key_algorithm(key_algorithm)
@@ -106,14 +141,10 @@ mod tests {
 
     fn certify_signing_key_ok(key_algorithm: KeyAlgorithm) -> anyhow::Result<()> {
         let dice_artifacts = create_dice_artifacts(key_algorithm)?;
-
-        let subject_private_key: PKey<Private> = build_ec_private_key()?.try_into()?;
-        let subject_public_key: PublicKey =
-            public_from_private(&subject_private_key)?.try_into()?;
-
         let key_certifier =
             KeyCertifier::try_new(&dice_artifacts.cdi_attest, &dice_artifacts.dice_chain)?;
 
+        let subject_public_key = create_ec_public_key()?;
         let cert_bytes = key_certifier.certifySigningKey(
             "service_discovery.instance1",
             subject_public_key.to_cose_key()?.to_vec()?.as_slice(),
@@ -168,6 +199,61 @@ mod tests {
 
         assert_eq!(err.exception_code(), binder::ExceptionCode::SERVICE_SPECIFIC);
         assert!(err.get_description().contains("Failed to deserialize CoseKey"));
+        Ok(())
+    }
+
+    #[test]
+    fn certify_signing_key_does_not_certify_eddsa_key() -> anyhow::Result<()> {
+        let arbitrary_subject = "subj";
+
+        let err = create_key_certifier()?
+            .certifySigningKey(arbitrary_subject, create_eddsa_key().to_vec()?.as_slice())
+            .expect_err("Certification of an EdDSA key must fail.");
+
+        assert_eq!(err.exception_code(), binder::ExceptionCode::SERVICE_SPECIFIC);
+        assert!(err.get_description().contains("Unsupported key type: Ed25519"));
+        Ok(())
+    }
+
+    #[test]
+    fn certify_signing_key_does_not_certify_empty_subject() -> anyhow::Result<()> {
+        let empty_subject = "";
+        let acceptable_key_cbor = create_ec_public_key()?.to_cose_key()?.to_vec()?;
+
+        let err = create_key_certifier()?
+            .certifySigningKey(empty_subject, &acceptable_key_cbor)
+            .expect_err("Certification of an empty subject must fail.");
+
+        assert_eq!(err.exception_code(), binder::ExceptionCode::SERVICE_SPECIFIC);
+        assert!(err.get_description().contains(
+            "Failed create certificate: Both issuer and subject must be non-empty strings"
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn certify_signing_key_fails_on_key_not_supported_by_hwtrust() -> anyhow::Result<()> {
+        let arbitrary_subject = "subj";
+        // P_521 is not supported by hwtrust::publickey::PublicKey.
+        let key_not_supported_by_hwtrust = create_ec_p_521_key().to_vec()?;
+
+        let err = create_key_certifier()?
+            .certifySigningKey(arbitrary_subject, &key_not_supported_by_hwtrust)
+            .expect_err("Certification of a key not supported by hwtrust must fail.");
+
+        assert_eq!(err.exception_code(), binder::ExceptionCode::SERVICE_SPECIFIC);
+        assert!(err.get_description().contains("Invalid key type"));
+        Ok(())
+    }
+
+    #[test]
+    fn keycertifier_try_new_fails_on_invalid_dice_chain() -> anyhow::Result<()> {
+        let dice_artifacts = create_dice_artifacts(KeyAlgorithm::Ed25519)?;
+        let invalid_dice_chain = [1, 2, 3];
+
+        KeyCertifier::try_new(&dice_artifacts.cdi_attest, &invalid_dice_chain)
+            .err()
+            .ok_or(anyhow::anyhow!("Initialization with invalid DICE chain must fail."))?;
         Ok(())
     }
 }

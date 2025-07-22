@@ -125,6 +125,7 @@ rust_test {
         "init_open_dice@binary_defaults",
     ],
     rustlibs: [
+        "libciborium",
         "libcrypto_rpc_rs",
         "libsample_dice_handover",
     ],
