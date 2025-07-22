@@ -14,3 +14,26 @@ impl log::Log for SimpleLogger {
 
     fn flush(&self) {}
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use log::Log;
+
+    #[test]
+    fn simple_logger_is_enabled() {
+        assert!(LOGGER.enabled(&log::Metadata::builder().build()));
+    }
+
+    #[test]
+    fn log_succeeds() {
+        // should not panic
+        LOGGER.log(&log::Record::builder().build());
+    }
+
+    #[test]
+    fn flush_succeeds() {
+        // should not panic
+        LOGGER.flush();
+    }
+}
