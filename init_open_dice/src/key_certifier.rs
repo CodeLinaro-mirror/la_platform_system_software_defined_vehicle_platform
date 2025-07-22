@@ -75,12 +75,17 @@ mod tests {
     use super::*;
     use coset::CoseSign1;
     use crypto_rpc::cert::{build_ec_private_key, public_from_private};
-    use diced_open_dice::{bcc_handover_parse, KeyAlgorithm};
+    use diced_open_dice::{bcc_handover_parse, Cdi, KeyAlgorithm};
     use hwtrust::{dice::Chain, publickey::PublicKey};
     use open_dice_driver::DiceArtifactsWithDiceChain;
     use openssl::pkey::{PKey, Private};
     use sample_dice_handover::{dice_artifacts_to_value, SdvDiceArtifactsBuilder};
     use sdv_dice::hwtrust_session;
+
+    struct TestDiceArtifacts {
+        cdi_attest: Cdi,
+        dice_chain: Vec<u8>,
+    }
 
     fn generate_dice_handover_cbor(key_algorithm: KeyAlgorithm) -> anyhow::Result<Vec<u8>> {
         let dice_artifacts = SdvDiceArtifactsBuilder::new_with_sample_values()
@@ -89,17 +94,25 @@ mod tests {
         Ok(dice_artifacts_to_value(dice_artifacts)?.to_vec()?)
     }
 
-    fn certify_signing_key_ok(key_algorithm: KeyAlgorithm) -> anyhow::Result<()> {
+    fn create_dice_artifacts(key_algorithm: KeyAlgorithm) -> anyhow::Result<TestDiceArtifacts> {
         let dice_handover_cbor = generate_dice_handover_cbor(key_algorithm)?;
         let bcc_handover = bcc_handover_parse(&dice_handover_cbor)?;
         let dice_artifacts = DiceArtifactsWithDiceChain::from_diced_handover(bcc_handover)?;
+        Ok(TestDiceArtifacts {
+            cdi_attest: *dice_artifacts.cdi_attest(),
+            dice_chain: dice_artifacts.dice_chain().to_vec(),
+        })
+    }
+
+    fn certify_signing_key_ok(key_algorithm: KeyAlgorithm) -> anyhow::Result<()> {
+        let dice_artifacts = create_dice_artifacts(key_algorithm)?;
 
         let subject_private_key: PKey<Private> = build_ec_private_key()?.try_into()?;
         let subject_public_key: PublicKey =
             public_from_private(&subject_private_key)?.try_into()?;
 
         let key_certifier =
-            KeyCertifier::try_new(dice_artifacts.cdi_attest(), dice_artifacts.dice_chain())?;
+            KeyCertifier::try_new(&dice_artifacts.cdi_attest, &dice_artifacts.dice_chain)?;
 
         let cert_bytes = key_certifier.certifySigningKey(
             "service_discovery.instance1",
@@ -108,7 +121,7 @@ mod tests {
 
         let cert = CoseSign1::from_slice(cert_bytes.as_slice())?;
 
-        let android_dice_chain = Chain::from_cbor(&hwtrust_session(), dice_artifacts.dice_chain())?;
+        let android_dice_chain = Chain::from_cbor(&hwtrust_session(), &dice_artifacts.dice_chain)?;
         let cdi_leaf_claims = android_dice_chain.payloads().last().unwrap();
 
         let verified_claims = SignerCertificateClaims::verify(
@@ -124,6 +137,11 @@ mod tests {
         Ok(())
     }
 
+    fn create_key_certifier() -> anyhow::Result<KeyCertifier> {
+        let dice_artifacts = create_dice_artifacts(KeyAlgorithm::EcdsaP256)?;
+        KeyCertifier::try_new(&dice_artifacts.cdi_attest, &dice_artifacts.dice_chain)
+    }
+
     #[test]
     fn certify_signing_key_ok_ed25519() -> anyhow::Result<()> {
         certify_signing_key_ok(KeyAlgorithm::Ed25519)
@@ -137,5 +155,19 @@ mod tests {
     #[test]
     fn certify_signing_key_ok_ecdsa_p384() -> anyhow::Result<()> {
         certify_signing_key_ok(KeyAlgorithm::EcdsaP384)
+    }
+
+    #[test]
+    fn certify_signing_key_fails_cannot_deserialize() -> anyhow::Result<()> {
+        let arbitrary_subject = "subj";
+        let invalid_key_cbor = [1, 2, 3];
+
+        let err = create_key_certifier()?
+            .certifySigningKey(arbitrary_subject, &invalid_key_cbor)
+            .expect_err("Certification of an invalid CBOR key must fail.");
+
+        assert_eq!(err.exception_code(), binder::ExceptionCode::SERVICE_SPECIFIC);
+        assert!(err.get_description().contains("Failed to deserialize CoseKey"));
+        Ok(())
     }
 }
