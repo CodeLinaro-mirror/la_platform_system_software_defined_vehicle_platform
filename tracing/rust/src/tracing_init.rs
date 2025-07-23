@@ -26,3 +26,40 @@ pub fn try_init_tracing() -> SdvResult<()> {
 pub fn init_tracing() {
     try_init_tracing().expect("Failed to initialize tracing");
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tracing::dispatcher;
+
+    #[test]
+    fn initialization_succeeds() {
+        assert!(!dispatcher::has_been_set());
+
+        let result = try_init_tracing();
+
+        assert!(result.is_ok());
+        assert!(dispatcher::has_been_set());
+    }
+
+    #[test]
+    fn initialization_fails_no_panic_when_called_twice() {
+        init_tracing();
+
+        let result = try_init_tracing();
+        assert!(result.is_err());
+        assert!(result
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("a global default trace dispatcher has already been set"));
+    }
+
+    #[test]
+    #[should_panic]
+    fn initialization_fails_panic_when_called_twice() {
+        init_tracing();
+
+        init_tracing();
+    }
+}

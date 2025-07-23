@@ -33,6 +33,9 @@
     },
     {
       "name": "sdv_core_platform_unit_lib_sdv_oem_updater_impl_test"
+    },
+    {
+      "name": "sdv_core_platform_unit_tracing_rust_test"
     }
   ],
   "sdv_platform_tests_postsubmit": [
