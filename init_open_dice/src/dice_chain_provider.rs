@@ -31,3 +31,15 @@ impl DiceChainProvider {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn get_android_dice_chain_returns_dice_chain() {
+        let dice_chain = vec![1, 2, 3];
+        let dice_chain_provider = DiceChainProvider { android_dice_chain: dice_chain.clone() };
+        assert_eq!(dice_chain_provider.getAndroidDiceChain().unwrap(), dice_chain);
+    }
+}
