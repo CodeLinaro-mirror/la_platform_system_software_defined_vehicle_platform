@@ -22,36 +22,52 @@ use simple_logger::LOGGER;
 /// The file must be located in /product/etc/, thus, in the command line argument, only the
 /// filename of the handover file is specified.
 #[cfg(feature = "from_file")]
-fn get_device_path() -> Result<PathBuf> {
-    use anyhow::{anyhow, bail};
-    use std::path::Path;
-    let file_name = std::env::args().nth(1).ok_or_else(|| {
-        anyhow!("The DICE handover file name must be passed in as a command line argument")
-    })?;
-    // Making sure that the file_name_argument only contains a valid file name and not a file path.
-    if file_name
-        != Path::new(&file_name)
-            .file_name()
-            .and_then(|s| s.to_str())
-            .ok_or_else(|| anyhow!("Invalid handover file name: {file_name}"))?
-    {
-        bail!("Invalid DICE handover file name: {file_name}");
+mod get_device_path {
+    use super::*;
+
+    pub(super) fn get_device_path() -> Result<PathBuf> {
+        get_handover_file_path(std::env::args())
     }
 
-    #[cfg(init_open_dice_vendor)]
-    const HANDOVER_DIR: &str = "/vendor/etc/";
+    pub(super) fn get_handover_file_path<I>(mut args: I) -> Result<PathBuf>
+    where
+        I: Iterator<Item = String>,
+    {
+        use anyhow::{anyhow, bail};
+        use std::path::Path;
+        let file_name = args.nth(1).ok_or_else(|| {
+            anyhow!("The DICE handover file name must be passed in as a command line argument")
+        })?;
+        // Making sure that the file_name_argument only contains a valid file name and not a file path.
+        if file_name
+            != Path::new(&file_name)
+                .file_name()
+                .and_then(|s| s.to_str())
+                .ok_or_else(|| anyhow!("Invalid DICE handover file name: {file_name}"))?
+        {
+            bail!("The DICE handover file name cannot be a path: {file_name}");
+        }
 
-    #[cfg(not(init_open_dice_vendor))]
-    const HANDOVER_DIR: &str = "/product/etc/";
+        #[cfg(init_open_dice_vendor)]
+        const HANDOVER_DIR: &str = "/vendor/etc/";
 
-    Ok(PathBuf::from(HANDOVER_DIR).join(file_name))
+        #[cfg(not(init_open_dice_vendor))]
+        const HANDOVER_DIR: &str = "/product/etc/";
+
+        Ok(PathBuf::from(HANDOVER_DIR).join(file_name))
+    }
 }
 
 /// Returns a hard-coded path to the real open-dice device
 #[cfg(not(feature = "from_file"))]
-fn get_device_path() -> Result<PathBuf> {
-    Ok(PathBuf::from("/dev/open-dice0"))
+mod get_device_path {
+    use super::*;
+    pub(super) fn get_device_path() -> Result<PathBuf> {
+        Ok(PathBuf::from("/dev/open-dice0"))
+    }
 }
+
+use crate::get_device_path::get_device_path;
 
 #[cfg(init_open_dice_vendor)]
 const PROP_DEVICE_WIPED: &str = "ro.vendor.init_open_dice.device_wiped";
@@ -107,4 +123,57 @@ fn run() -> Result<()> {
     binder::ProcessState::join_thread_pool();
 
     Ok(())
+}
+
+#[cfg(all(test, feature = "from_file"))]
+mod from_file_tests {
+    use super::*;
+    use crate::get_device_path::get_handover_file_path;
+
+    #[test]
+    fn get_handover_file_path_constructs_path_from_argument() -> anyhow::Result<()> {
+        let path =
+            get_handover_file_path(["binary_name".to_string(), "arg1".to_string()].into_iter())?;
+        assert_eq!(path, PathBuf::from("/product/etc/arg1"));
+        Ok(())
+    }
+
+    #[test]
+    fn get_handover_file_path_fails_on_missing_filename_argument() {
+        let err = get_handover_file_path(["binary_name".to_string()].into_iter())
+            .expect_err("Must fail on missing file name argument");
+        assert!(err.to_string().contains("The DICE handover file name must be passed"));
+    }
+
+    #[test]
+    fn get_handover_file_path_fails_if_file_name_is_relative_path() {
+        let err = get_handover_file_path(
+            ["binary_name".to_string(), "relative/path".to_string()].into_iter(),
+        )
+        .expect_err("Must fail on relative path");
+        assert!(err.to_string().contains("The DICE handover file name cannot be a path"));
+    }
+
+    #[test]
+    fn get_handover_file_path_fails_if_file_name_is_absolute_path() {
+        let err = get_handover_file_path(
+            ["binary_name".to_string(), "/absolute/path".to_string()].into_iter(),
+        )
+        .expect_err("Must fail on absolute path");
+        assert!(err.to_string().contains("The DICE handover file name cannot be a path"));
+    }
+
+    #[test]
+    fn get_handover_file_path_fails_if_file_name_is_root() {
+        let err = get_handover_file_path(["binary_name".to_string(), "/".to_string()].into_iter())
+            .expect_err("Must fail if file name is root");
+        assert!(err.to_string().contains("Invalid DICE handover file name"));
+    }
+
+    #[test]
+    fn get_handover_file_path_fails_if_file_name_is_empty() {
+        let err = get_handover_file_path(["binary_name".to_string(), "".to_string()].into_iter())
+            .expect_err("Must fail if file name is empty string");
+        assert!(err.to_string().contains("Invalid DICE handover file name"));
+    }
 }
