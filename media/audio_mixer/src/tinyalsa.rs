@@ -103,6 +103,17 @@ impl PcmConfig {
     }
 }
 
+#[test]
+fn test_pcm_config_builder_api() {
+    let test_channels: u32 = 100;
+    let test_rate: FrameCount = FrameCount::from(200000u32);
+
+    let config = PcmConfig::default().with_channels(test_channels).with_rate(test_rate);
+
+    assert_eq!(config.channels(), test_channels);
+    assert_eq!(config.rate(), test_rate);
+}
+
 bitflags::bitflags! {
     /// Flags used to create a [Pcm]. There's more, but we only use In/Out.
     pub struct PcmFlags : u32 {
@@ -138,6 +149,15 @@ impl std::fmt::Display for FrameCount {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         write!(f, "{}", self.0)
     }
+}
+
+#[test]
+fn test_framecount_fmt() {
+    let value = FrameCount::from(123u32);
+
+    let value_str = value.to_string();
+
+    assert_eq!(value_str, "123");
 }
 
 fn tinyalsa_result_to_rust(result: i32) -> Result<usize, std::io::Error> {
@@ -203,6 +223,7 @@ impl Pcm {
         // SAFETY: pcm was initialized by a successful [open_by_name] call.
         let bytes = unsafe { tinyalsa_bindgen::pcm_frames_to_bytes(self.ptr.as_ptr(), frames.0) };
         let Ok(bytes) = usize::try_from(bytes) else {
+            // Unreachable on 64-bit platforms where usize::MAX > u32::MAX.
             return Err(std::io::Error::new(
                 std::io::ErrorKind::InvalidData,
                 format!("{bytes} cannot be represented as usize"),
@@ -271,5 +292,120 @@ impl Drop for Pcm {
         unsafe {
             tinyalsa_bindgen::pcm_close(self.ptr.as_ptr());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+
+    use super::*;
+    use std::os::fd::AsRawFd;
+
+    // First audio mixer input.
+    const TEST_OUTPUT: &str = "hw:1,0";
+
+    // virtio-snd microphone.
+    const TEST_INPUT: &str = "hw:0,0";
+
+    #[test]
+    fn test_pcm_open_fails_on_name_with_nullbytes() {
+        let config = PcmConfig::default();
+
+        let pcm = Pcm::open_by_name("hw:0,0\0", PcmFlags::Out, config);
+
+        assert!(pcm.is_err());
+    }
+
+    #[test]
+    fn test_pcm_open_fails_on_invalid_name() {
+        let config = PcmConfig::default();
+
+        let pcm = Pcm::open_by_name("not a PCM device", PcmFlags::Out, config);
+
+        assert!(pcm.is_err());
+    }
+
+    #[test]
+    fn test_pcm_open() {
+        let config = PcmConfig::default();
+
+        let pcm = Pcm::open_by_name(TEST_OUTPUT, PcmFlags::Out, config).expect("pcm open failed");
+
+        assert_ne!(pcm.fd().as_raw_fd(), -1);
+        assert_eq!(pcm.name(), "hw:1,0");
+    }
+
+    #[cfg(target_pointer_width = "64")]
+    #[test]
+    fn test_pcm_bytes_to_frames_out_of_range() {
+        let config = PcmConfig::default();
+        let pcm = Pcm::open_by_name(TEST_OUTPUT, PcmFlags::Out, config).expect("pcm open failed");
+
+        // This fails to compile on architectures where sizeof(usize) <= sizeof(u32)
+        const OVER_U32_MAX: usize = 1usize << 32;
+        assert!(pcm.bytes_to_frames(OVER_U32_MAX).is_err());
+    }
+
+    #[test]
+    fn test_pcm_write() {
+        let config = PcmConfig::default();
+        let mut pcm = Pcm::open_by_name(TEST_OUTPUT, PcmFlags::Out, config).unwrap();
+        let data = [0u8; 1024];
+
+        let written = pcm.write(&data).expect("pcm write failed");
+
+        assert_eq!(written, data.len());
+    }
+
+    #[test]
+    fn test_pcm_write_empty() {
+        let config = PcmConfig::default();
+        let mut pcm = Pcm::open_by_name(TEST_OUTPUT, PcmFlags::Out, config).unwrap();
+        let data = [0u8; 0];
+
+        let written = pcm.write(&data).expect("pcm write failed");
+
+        assert_eq!(written, data.len());
+    }
+
+    #[test]
+    fn test_pcm_write_error() {
+        let config = PcmConfig::default();
+        let mut pcm = Pcm::open_by_name(TEST_OUTPUT, PcmFlags::Out, config).unwrap();
+        let data = [0u8; 1024];
+        // Invalidate the underlying file descriptor to force operations to fail.
+        // SAFETY: FD was created by a successful [Pcm::open_by_name] call.
+        unsafe { libc::close(pcm.fd().as_raw_fd()) };
+
+        let result = pcm.write(&data);
+
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_pcm_read() {
+        let config = PcmConfig::default();
+        let mut pcm = Pcm::open_by_name(TEST_INPUT, PcmFlags::In, config).unwrap();
+
+        // Accessing the microphone device concurrently is not possible, and reopening it after closing
+        // fails with EPERM for an indeterminate amount of time. Reuse the same [Pcm] for multiple
+        // logical test cases.
+
+        // Regular read
+        let mut data = vec![0u8; pcm.frames_to_bytes(config.period_size()).unwrap()];
+        let read = pcm.read(data.as_mut_slice()).expect("pcm read failed");
+        assert_eq!(read.len(), data.len());
+
+        // 0-sized read
+        let mut data = Vec::new();
+        let read = pcm.read(data.as_mut_slice()).expect("pcm read failed");
+        assert_eq!(read.len(), data.len());
+
+        // Invalidate the underlying file descriptor to force operations to fail.
+        // SAFETY: FD was created by a successful [Pcm::open_by_name] call.
+        unsafe { libc::close(pcm.fd().as_raw_fd()) };
+        let mut data = vec![0u8; pcm.frames_to_bytes(config.period_size()).unwrap()];
+        let result = pcm.read(data.as_mut_slice());
+        assert!(result.is_err());
     }
 }
