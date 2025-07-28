@@ -145,6 +145,9 @@ rust_test {
     defaults: [
         "libdice_chain_verifier@rust_defaults",
     ],
+    rustlibs: [
+        "libsample_dice_handover",
+    ],
     team: "trendy_team_automotive",
     test_options: {
         unit_test: true,

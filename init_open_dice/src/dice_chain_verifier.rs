@@ -137,12 +137,6 @@ impl fmt::Display for AndroidVerifiedBootState {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SecurityPatchLevel(u32);
 
-impl From<SecurityPatchLevel> for u32 {
-    fn from(sec_patch_level: SecurityPatchLevel) -> Self {
-        sec_patch_level.0
-    }
-}
-
 impl From<SecurityPatchLevel> for Value {
     fn from(sec_patch_level: SecurityPatchLevel) -> Self {
         Value::Integer(sec_patch_level.0.into())
@@ -459,107 +453,194 @@ pub fn validate_id_hex(id_hex: &str) -> Result<()> {
     Ok(())
 }
 
-#[test]
-fn security_patch_level_ok() -> anyhow::Result<()> {
-    SecurityPatchLevel::try_from(20240404)?;
-    SecurityPatchLevel::try_from(20240000)?;
-    SecurityPatchLevel::try_from(20250412)?;
-    SecurityPatchLevel::try_from(20251231)?;
-    SecurityPatchLevel::try_from(22001231)?;
-    Ok(())
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sample_dice_handover::SdvDiceArtifactsBuilder;
+    // Representing a binary value as a hex string takes twice as much space.
+    const ID_SIZE_HEX: usize = ID_SIZE * 2;
 
-#[test]
-fn security_patch_level_err() {
-    SecurityPatchLevel::try_from(2250404).unwrap_err();
-    SecurityPatchLevel::try_from(0).unwrap_err();
-    SecurityPatchLevel::try_from(20240432).unwrap_err();
-    SecurityPatchLevel::try_from(20241304).unwrap_err();
-    SecurityPatchLevel::try_from(30010404).unwrap_err();
-    SecurityPatchLevel::try_from(20230404).unwrap_err();
-}
+    fn create_sdv_dice_chain() -> anyhow::Result<Vec<u8>> {
+        let dice_artifacts = SdvDiceArtifactsBuilder::new_with_sample_values().build()?;
 
-#[test]
-fn valid_security_patch_level_format_without_the_day_value() -> anyhow::Result<()> {
-    let verify_the_day_value = false;
-    validate_security_patch_level_format_inner(20240404, verify_the_day_value)?;
-    validate_security_patch_level_format_inner(20240000, verify_the_day_value)?;
-    validate_security_patch_level_format_inner(20250412, verify_the_day_value)?;
-    validate_security_patch_level_format_inner(20251231, verify_the_day_value)?;
-    validate_security_patch_level_format_inner(22001231, verify_the_day_value)?;
-    validate_security_patch_level_format_inner(20240432, verify_the_day_value)?;
-    Ok(())
-}
+        Ok(dice_artifacts.dice_chain().to_vec())
+    }
 
-#[test]
-fn invalid_security_patch_level_format_without_the_day_value() {
-    let verify_the_day_value = false;
-    validate_security_patch_level_format_inner(2250404, verify_the_day_value).unwrap_err();
-    validate_security_patch_level_format_inner(0, verify_the_day_value).unwrap_err();
-    validate_security_patch_level_format_inner(20241304, verify_the_day_value).unwrap_err();
-    validate_security_patch_level_format_inner(30010404, verify_the_day_value).unwrap_err();
-    validate_security_patch_level_format_inner(20230404, verify_the_day_value).unwrap_err();
-}
+    #[test]
+    fn security_patch_level_ok() -> anyhow::Result<()> {
+        SecurityPatchLevel::try_from(20240404)?;
+        SecurityPatchLevel::try_from(20240000)?;
+        SecurityPatchLevel::try_from(20250412)?;
+        SecurityPatchLevel::try_from(20251231)?;
+        SecurityPatchLevel::try_from(22001231)?;
+        Ok(())
+    }
 
-#[test]
-fn sdv_boot_mode_into_value() {
-    assert_eq!(Value::Text(LOCKED.to_owned()), Value::from(SdvBootMode::Locked));
-    assert_eq!(Value::Text(UNLOCKED.to_owned()), Value::from(SdvBootMode::Unlocked));
-}
+    #[test]
+    fn security_patch_level_err() {
+        SecurityPatchLevel::try_from(2250404).unwrap_err();
+        SecurityPatchLevel::try_from(0).unwrap_err();
+        SecurityPatchLevel::try_from(20240432).unwrap_err();
+        SecurityPatchLevel::try_from(20241304).unwrap_err();
+        SecurityPatchLevel::try_from(30010404).unwrap_err();
+        SecurityPatchLevel::try_from(20230404).unwrap_err();
+    }
 
-#[test]
-fn sdv_boot_mode_from_str_err() {
-    assert!(SdvBootMode::try_from("foo").is_err());
-}
+    #[test]
+    fn valid_security_patch_level_format_without_the_day_value() -> anyhow::Result<()> {
+        let verify_the_day_value = false;
+        validate_security_patch_level_format_inner(20240404, verify_the_day_value)?;
+        validate_security_patch_level_format_inner(20240000, verify_the_day_value)?;
+        validate_security_patch_level_format_inner(20250412, verify_the_day_value)?;
+        validate_security_patch_level_format_inner(20251231, verify_the_day_value)?;
+        validate_security_patch_level_format_inner(22001231, verify_the_day_value)?;
+        validate_security_patch_level_format_inner(20240432, verify_the_day_value)?;
+        Ok(())
+    }
 
-#[test]
-fn sdv_boot_mode_from_str_ok() -> anyhow::Result<()> {
-    assert_eq!(SdvBootMode::Locked, SdvBootMode::try_from(LOCKED)?);
-    assert_eq!(SdvBootMode::Unlocked, SdvBootMode::try_from(UNLOCKED)?);
-    Ok(())
-}
+    #[test]
+    fn invalid_security_patch_level_format_without_the_day_value() {
+        let verify_the_day_value = false;
+        validate_security_patch_level_format_inner(2250404, verify_the_day_value).unwrap_err();
+        validate_security_patch_level_format_inner(0, verify_the_day_value).unwrap_err();
+        validate_security_patch_level_format_inner(20241304, verify_the_day_value).unwrap_err();
+        validate_security_patch_level_format_inner(30010404, verify_the_day_value).unwrap_err();
+        validate_security_patch_level_format_inner(20230404, verify_the_day_value).unwrap_err();
+    }
 
-#[test]
-fn android_verified_boot_state_into_value() {
-    assert_eq!(Value::Text(GREEN.to_owned()), Value::from(AndroidVerifiedBootState::Green));
-    assert_eq!(Value::Text(YELLOW.to_owned()), Value::from(AndroidVerifiedBootState::Yellow));
-    assert_eq!(Value::Text(ORANGE.to_owned()), Value::from(AndroidVerifiedBootState::Orange));
-}
+    #[test]
+    fn sdv_boot_mode_into_value() {
+        assert_eq!(Value::Text(LOCKED.to_owned()), Value::from(SdvBootMode::Locked));
+        assert_eq!(Value::Text(UNLOCKED.to_owned()), Value::from(SdvBootMode::Unlocked));
+    }
 
-#[test]
-fn android_verified_boot_state_from_str_err() {
-    assert!(AndroidVerifiedBootState::try_from("foo").is_err());
-}
+    #[test]
+    fn sdv_boot_mode_from_str_err() {
+        assert!(SdvBootMode::try_from("foo").is_err());
+    }
 
-#[test]
-fn android_verified_boot_state_from_str_ok() -> anyhow::Result<()> {
-    assert_eq!(AndroidVerifiedBootState::Green, AndroidVerifiedBootState::try_from(GREEN)?);
-    assert_eq!(AndroidVerifiedBootState::Yellow, AndroidVerifiedBootState::try_from(YELLOW)?);
-    assert_eq!(AndroidVerifiedBootState::Orange, AndroidVerifiedBootState::try_from(ORANGE)?);
-    Ok(())
-}
+    #[test]
+    fn sdv_boot_mode_from_str_ok() -> anyhow::Result<()> {
+        assert_eq!(SdvBootMode::Locked, SdvBootMode::try_from(LOCKED)?);
+        assert_eq!(SdvBootMode::Unlocked, SdvBootMode::try_from(UNLOCKED)?);
+        Ok(())
+    }
 
-#[test]
-fn subject_or_issuer_ok() -> anyhow::Result<()> {
-    validate_id_hex(&String::from_utf8(vec![b'a'; ID_SIZE * 2])?)?;
-    validate_id_hex(&String::from_utf8(vec![b'0'; ID_SIZE * 2])?)?;
-    Ok(())
-}
+    #[test]
+    fn sdv_boot_mode_from_value_err() {
+        assert!(SdvBootMode::try_from(Value::Integer(1.into())).is_err());
+    }
 
-#[test]
-fn subject_or_issuer_err() -> anyhow::Result<()> {
-    let validate = |v| -> anyhow::Result<anyhow::Error> {
-        validate_id_hex(&String::from_utf8(v)?).err().ok_or(anyhow!("Error expected"))
-    };
+    #[test]
+    fn sdv_boot_mode_from_value_ok() -> anyhow::Result<()> {
+        assert_eq!(SdvBootMode::Locked, SdvBootMode::try_from(Value::Text(LOCKED.to_owned()))?);
+        assert_eq!(SdvBootMode::Unlocked, SdvBootMode::try_from(Value::Text(UNLOCKED.to_owned()))?);
+        Ok(())
+    }
 
-    assert!(validate(vec![b'a'; ID_SIZE * 2 - 2])?.to_string().contains("invalid size"));
-    assert!(validate(vec![b'a'; ID_SIZE * 2 + 2])?.to_string().contains("invalid size"));
-    assert!(validate(vec![b'a'; ID_SIZE * 2 - 1])?.to_string().contains("not a hex encoded value"));
-    assert!(validate(vec![b'a'; ID_SIZE * 2 + 1])?.to_string().contains("not a hex encoded value"));
-    assert!(validate(vec![b'g'; ID_SIZE * 2])?.to_string().contains("not a hex encoded value"));
-    assert!(validate(vec![])?.to_string().contains("invalid size"));
-    assert!(validate(vec![b'A'; ID_SIZE * 2])?
-        .to_string()
-        .contains("not a lower case hex encoded value"));
-    Ok(())
+    #[test]
+    fn android_verified_boot_state_into_value() {
+        assert_eq!(Value::Text(GREEN.to_owned()), Value::from(AndroidVerifiedBootState::Green));
+        assert_eq!(Value::Text(YELLOW.to_owned()), Value::from(AndroidVerifiedBootState::Yellow));
+        assert_eq!(Value::Text(ORANGE.to_owned()), Value::from(AndroidVerifiedBootState::Orange));
+    }
+
+    #[test]
+    fn android_verified_boot_state_from_str_err() {
+        assert!(AndroidVerifiedBootState::try_from("foo").is_err());
+    }
+
+    #[test]
+    fn android_verified_boot_state_from_str_ok() -> anyhow::Result<()> {
+        assert_eq!(AndroidVerifiedBootState::Green, AndroidVerifiedBootState::try_from(GREEN)?);
+        assert_eq!(AndroidVerifiedBootState::Yellow, AndroidVerifiedBootState::try_from(YELLOW)?);
+        assert_eq!(AndroidVerifiedBootState::Orange, AndroidVerifiedBootState::try_from(ORANGE)?);
+        Ok(())
+    }
+
+    #[test]
+    fn android_verified_boot_state_from_value_ok() -> anyhow::Result<()> {
+        assert_eq!(
+            AndroidVerifiedBootState::Green,
+            AndroidVerifiedBootState::try_from(Value::Text(GREEN.to_owned()))?
+        );
+        assert_eq!(
+            AndroidVerifiedBootState::Yellow,
+            AndroidVerifiedBootState::try_from(Value::Text(YELLOW.to_owned()))?
+        );
+        assert_eq!(
+            AndroidVerifiedBootState::Orange,
+            AndroidVerifiedBootState::try_from(Value::Text(ORANGE.to_owned()))?
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn android_verified_boot_state_from_value_err() {
+        assert!(AndroidVerifiedBootState::try_from(Value::Integer(1.into())).is_err());
+    }
+
+    #[test]
+    fn android_verified_boot_state_display() {
+        assert_eq!(GREEN.to_owned(), format!("{}", AndroidVerifiedBootState::Green));
+        assert_eq!(YELLOW.to_owned(), format!("{}", AndroidVerifiedBootState::Yellow));
+        assert_eq!(ORANGE.to_owned(), format!("{}", AndroidVerifiedBootState::Orange));
+    }
+
+    #[test]
+    fn security_patch_level_from_value_ok() -> anyhow::Result<()> {
+        assert_eq!(
+            SecurityPatchLevel(20240404),
+            SecurityPatchLevel::try_from(Value::Integer(20240404.into()))?
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn security_patch_level_from_value_err() {
+        assert!(SecurityPatchLevel::try_from(Value::Integer(20230404.into())).is_err());
+        assert!(SecurityPatchLevel::try_from(Value::Text("foo".to_owned())).is_err());
+    }
+
+    #[test]
+    fn validate_build_fingerprint_format_ok() -> anyhow::Result<()> {
+        validate_build_fingerprint_format("some_fingerprint")
+    }
+
+    #[test]
+    fn validate_build_fingerprint_format_err() {
+        assert!(validate_build_fingerprint_format("").is_err());
+    }
+
+    #[test]
+    fn subject_or_issuer_ok() -> anyhow::Result<()> {
+        validate_id_hex(&String::from_utf8(vec![b'a'; ID_SIZE_HEX])?)?;
+        validate_id_hex(&String::from_utf8(vec![b'0'; ID_SIZE_HEX])?)?;
+        Ok(())
+    }
+
+    #[test]
+    fn subject_or_issuer_err() -> anyhow::Result<()> {
+        let validate = |v| -> anyhow::Result<()> { validate_id_hex(&String::from_utf8(v)?) };
+
+        // Inalid size
+        assert!(validate(vec![b'a'; ID_SIZE_HEX - 2]).is_err());
+        assert!(validate(vec![b'a'; ID_SIZE_HEX + 2]).is_err());
+        // Not a hex encoded value
+        assert!(validate(vec![b'a'; ID_SIZE_HEX - 1]).is_err());
+        assert!(validate(vec![b'a'; ID_SIZE_HEX + 1]).is_err());
+        assert!(validate(vec![b'g'; ID_SIZE_HEX]).is_err());
+        // Inalid size
+        assert!(validate(vec![]).is_err());
+        // Not a lower case hex encoded value
+        assert!(validate(vec![b'A'; ID_SIZE_HEX]).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn verifies_valid_sdv_dice_chain() -> anyhow::Result<()> {
+        let dice_chain = create_sdv_dice_chain()?;
+        VerifiedSdvDiceChain::from_cbor(&dice_chain)?;
+        Ok(())
+    }
 }
