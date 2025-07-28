@@ -109,3 +109,28 @@ impl Drop for DiceDriver<'_> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+    use tempfile::NamedTempFile;
+
+    #[test]
+    fn new_fails_if_device_not_exists_at_path() {
+        assert!(DiceDriver::new(&PathBuf::from("/data/local/tmp/no_such_file")).is_err());
+    }
+
+    #[test]
+    fn new_fails_if_device_path_is_directory() {
+        assert!(DiceDriver::new(&PathBuf::from("/data/local/tmp")).is_err());
+    }
+
+    #[test]
+    fn new_fails_if_device_contains_invalid_handover() -> anyhow::Result<()> {
+        let mut invalid_handover = NamedTempFile::new_in("/data/local/tmp")?;
+        writeln!(invalid_handover, "invalid handover format")?;
+        assert!(DiceDriver::new(invalid_handover.path()).is_err());
+        Ok(())
+    }
+}
