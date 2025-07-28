@@ -8,7 +8,7 @@ use clap::Parser;
 use log::{debug, error, info, warn};
 use std::collections::HashMap;
 use std::os::fd::BorrowedFd;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -893,17 +893,16 @@ struct Args {
     print_config: bool,
 }
 
-fn get_config() -> Result<Config> {
-    let args = Args::try_parse()?;
+fn get_config(config_path: &Path) -> Result<Config> {
     let config_path =
         if let Some(path) = rustutils::system_properties::read("ro.boot.sdv.audio_mixer_config")? {
-            PathBuf::from(path)
+            &PathBuf::from(path)
         } else {
-            args.config
+            config_path
         };
 
     info!("loading audio mixer config from path: {}", config_path.display());
-    let config = match std::fs::read_to_string(&config_path) {
+    let config = match std::fs::read_to_string(config_path) {
         Ok(config) => serde_json::from_str(&config)?,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             bail!("audio mixer config file not found: {}", config_path.display());
@@ -911,12 +910,61 @@ fn get_config() -> Result<Config> {
         Err(other_error) => return Err(other_error.into()),
     };
 
-    if args.print_config {
-        eprintln!("Using config:");
-        eprintln!("{}", serde_json::to_string_pretty(&config)?);
-    }
-
     Ok(config)
+}
+
+#[test]
+fn test_get_config_missing() {
+    let result = get_config(Path::new("/this/path/does/not/exist"));
+
+    assert!(result.is_err());
+}
+
+#[test]
+fn test_get_config_other_error() {
+    let result = get_config(Path::new("/system/"));
+
+    assert!(result.is_err());
+}
+
+#[test]
+fn test_get_config_valid() {
+    use std::io::Write;
+
+    let test_config = Config {
+        inputs: vec![
+            PcmDevice {
+                name: "hw:0,1".to_owned(),
+                rate: Some(2),
+                channel_count: Some(3),
+                channel_map: Some(ChannelMap::identity()),
+                max_clients: Some(4),
+            },
+            PcmDevice {
+                name: "hw:5,6".to_owned(),
+                rate: Some(7),
+                channel_count: Some(8),
+                channel_map: Some(ChannelMap::identity()),
+                max_clients: Some(9),
+            },
+        ],
+        output: PcmDevice {
+            name: "hw:10,11".to_owned(),
+            rate: Some(12),
+            channel_count: Some(2),
+            channel_map: None,
+            max_clients: None,
+        },
+        socket_name: "string".to_owned(),
+    };
+    let config_json = serde_json::to_string(&test_config).unwrap();
+    let mut tmp_config = tempfile::NamedTempFile::new_in("/data/local/tmp").unwrap();
+    tmp_config.write_all(config_json.as_bytes()).unwrap();
+    tmp_config.flush().unwrap();
+
+    let result = get_config(tmp_config.path());
+
+    assert!(result.is_ok());
 }
 
 mod grpc {
@@ -1110,6 +1158,134 @@ mod grpc {
             forward_result(ctx, sink, GrpcAudioMixer::set_volume(self, req));
         }
     }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        use std::collections::HashMap;
+        use std::sync::{Arc, Mutex};
+
+        #[test]
+        fn test_grpcaudiomixer_get_audio_devices() {
+            let mixer = GrpcAudioMixer {
+                volume_controls: Arc::new(VolumeControls {
+                    controls: HashMap::from([
+                        ("hw:0,1".to_owned(), Mutex::new(vec![1, 2, 3, 4, 5, 6])),
+                        ("hw:2,3".to_owned(), Mutex::new(vec![7, 8])),
+                    ]),
+                }),
+            };
+
+            let devices = mixer.get_input_devices().expect("get_input_devices failed");
+
+            // Order is not guaranteed.
+            assert_eq!(devices.devices.len(), 2);
+            let dev = devices
+                .devices
+                .iter()
+                .find(|dev| dev.name == "hw:0,1")
+                .expect("device with name hw:0,1 missing");
+            assert_eq!(dev.num_channels, 6);
+            let dev = devices
+                .devices
+                .iter()
+                .find(|dev| dev.name == "hw:2,3")
+                .expect("device with name hw:2,3 missing");
+            assert_eq!(dev.num_channels, 2);
+        }
+
+        #[test]
+        fn test_grpcaudiomixer_get_volume() {
+            let mixer = GrpcAudioMixer {
+                volume_controls: Arc::new(VolumeControls {
+                    controls: HashMap::from([
+                        ("hw:0,1".to_owned(), Mutex::new(vec![1, 2, 3, 4, 5, 6])),
+                        ("hw:2,3".to_owned(), Mutex::new(vec![7, 8])),
+                    ]),
+                }),
+            };
+
+            let request =
+                GetVolumeRequest { audio_device_name: "hw:0,1".to_owned(), ..Default::default() };
+            let devices = mixer.get_volume(request).expect("get_volume failed");
+
+            assert_eq!(devices.channel_volume_percent.to_vec(), vec![1, 2, 3, 4, 5, 6]);
+        }
+
+        #[test]
+        fn test_grpcaudiomixer_get_volume_fails_on_unknown_device() {
+            let mixer = GrpcAudioMixer {
+                volume_controls: Arc::new(VolumeControls {
+                    controls: HashMap::from([
+                        ("hw:0,1".to_owned(), Mutex::new(vec![1, 2, 3, 4, 5, 6])),
+                        ("hw:2,3".to_owned(), Mutex::new(vec![7, 8])),
+                    ]),
+                }),
+            };
+
+            let request = GetVolumeRequest {
+                audio_device_name: "trust me I'm an audio device".to_owned(),
+                ..Default::default()
+            };
+            let result = mixer.get_volume(request);
+
+            assert!(result.is_err());
+        }
+
+        #[test]
+        fn test_grpcaudiomixer_set_volume_single_channel() {
+            let mixer = GrpcAudioMixer {
+                volume_controls: Arc::new(VolumeControls {
+                    controls: HashMap::from([
+                        ("hw:0,1".to_owned(), Mutex::new(vec![1, 2, 3, 4, 5, 6])),
+                        ("hw:2,3".to_owned(), Mutex::new(vec![7, 8])),
+                    ]),
+                }),
+            };
+
+            let request = SetVolumeRequest {
+                audio_device_name: "hw:0,1".to_owned(),
+                channel: 1,
+                volume_percent: 100,
+                ..Default::default()
+            };
+            mixer.set_volume(request).expect("set_volume failed");
+
+            let controls =
+                mixer.volume_controls.controls.get("hw:0,1").unwrap().lock().unwrap().clone();
+            assert_eq!(controls, vec![100, 2, 3, 4, 5, 6]);
+            let controls =
+                mixer.volume_controls.controls.get("hw:2,3").unwrap().lock().unwrap().clone();
+            assert_eq!(controls, vec![7, 8]); // unchanged
+        }
+
+        #[test]
+        fn test_grpcaudiomixer_set_volume_all_channels() {
+            let mixer = GrpcAudioMixer {
+                volume_controls: Arc::new(VolumeControls {
+                    controls: HashMap::from([
+                        ("hw:0,1".to_owned(), Mutex::new(vec![1, 2, 3, 4, 5, 6])),
+                        ("hw:2,3".to_owned(), Mutex::new(vec![7, 8])),
+                    ]),
+                }),
+            };
+
+            let request = SetVolumeRequest {
+                audio_device_name: "hw:0,1".to_owned(),
+                channel: 0,
+                volume_percent: 100,
+                ..Default::default()
+            };
+            mixer.set_volume(request).expect("set_volume failed");
+
+            let controls =
+                mixer.volume_controls.controls.get("hw:0,1").unwrap().lock().unwrap().clone();
+            assert_eq!(controls, vec![100, 100, 100, 100, 100, 100]);
+            let controls =
+                mixer.volume_controls.controls.get("hw:2,3").unwrap().lock().unwrap().clone();
+            assert_eq!(controls, vec![7, 8]); // unchanged
+        }
+    }
 }
 
 fn try_main() -> Result<()> {
@@ -1119,7 +1295,14 @@ fn try_main() -> Result<()> {
 
     sdv_log::init_logger("sdv_audio_mixer")?;
 
-    let Config { inputs, output, socket_name } = get_config()?;
+    let Args { config, print_config } = Args::try_parse()?;
+    let config = get_config(&config)?;
+    if print_config {
+        eprintln!("Using config:");
+        eprintln!("{}", serde_json::to_string_pretty(&config)?);
+    }
+
+    let Config { inputs, output, socket_name } = config;
     let buffer_duration = Duration::from_millis(40);
 
     let inputs = inputs
