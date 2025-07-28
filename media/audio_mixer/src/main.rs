@@ -829,6 +829,29 @@ fn test_mix_mono_with_saturation() {
     );
 }
 
+#[test]
+fn test_mixer_poll_returns_data() {
+    // virtio-snd microphone.
+    const VIRTIO_MIC: &str = "hw:0,0";
+
+    let pcm = PcmDevice { name: VIRTIO_MIC.to_owned(), ..Default::default() };
+    let buffer_duration = Duration::from_millis(40);
+    let inputs = vec![
+        // TODO: b/429101895 - Opening the PCM device fails with EPERM for an indeterminate amount
+        // of time after closing the previous use. Around 1s seems enough for it to recover.
+        tinyalsa::tests::retry_on_error(Duration::from_secs(3), || {
+            AlsaInput::new(pcm.clone(), buffer_duration)
+        })
+        .expect("failed to create AlsaInput"),
+    ];
+
+    let mut mixer = Mixer::new(inputs).expect("failed to create mixer");
+    mixer.poll_inputs().expect("Mixer::poll_inputs failed");
+    let mixed = mixer.mix().expect("Mixer::mix failed");
+
+    assert!(!mixed.is_empty());
+}
+
 #[derive(serde::Deserialize, serde::Serialize, Clone)]
 struct PcmDevice {
     /// PCM device name, as recognized by tinyalsa. For example: hw:1,0.
@@ -1284,6 +1307,50 @@ mod grpc {
             let controls =
                 mixer.volume_controls.controls.get("hw:2,3").unwrap().lock().unwrap().clone();
             assert_eq!(controls, vec![7, 8]); // unchanged
+        }
+
+        #[test]
+        fn test_grpcaudiomixer_set_volume_fails_on_unknown_device() {
+            let mixer = GrpcAudioMixer {
+                volume_controls: Arc::new(VolumeControls {
+                    controls: HashMap::from([
+                        ("hw:0,1".to_owned(), Mutex::new(vec![1, 2, 3, 4, 5, 6])),
+                        ("hw:2,3".to_owned(), Mutex::new(vec![7, 8])),
+                    ]),
+                }),
+            };
+
+            let request = SetVolumeRequest {
+                audio_device_name: "trust me I'm an audio device".to_owned(),
+                channel: 1,
+                volume_percent: 100,
+                ..Default::default()
+            };
+            let result = mixer.set_volume(request);
+
+            assert!(result.is_err());
+        }
+
+        #[test]
+        fn test_grpcaudiomixer_set_volume_fails_on_invalid_channel() {
+            let mixer = GrpcAudioMixer {
+                volume_controls: Arc::new(VolumeControls {
+                    controls: HashMap::from([
+                        ("hw:0,1".to_owned(), Mutex::new(vec![1, 2, 3, 4, 5, 6])),
+                        ("hw:2,3".to_owned(), Mutex::new(vec![7, 8])),
+                    ]),
+                }),
+            };
+
+            let request = SetVolumeRequest {
+                audio_device_name: "hw:0,1".to_owned(),
+                channel: 123456789,
+                volume_percent: 100,
+                ..Default::default()
+            };
+            let result = mixer.set_volume(request);
+
+            assert!(result.is_err());
         }
     }
 }
