@@ -118,6 +118,9 @@ rust_test {
     name: "sdv_media_media_unit_audio_mixer_test",
     team: "trendy_team_automotive",
     defaults: ["sdv_audio_mixer@rust_defaults"],
+    rustlibs: [
+        "libtempfile",
+    ],
     test_options: {
         unit_test: true,
     },

@@ -296,16 +296,30 @@ impl Drop for Pcm {
 }
 
 #[cfg(test)]
-mod tests {
-
+pub mod tests {
     use super::*;
     use std::os::fd::AsRawFd;
+    use std::time::{Duration, Instant};
 
     // First audio mixer input.
     const TEST_OUTPUT: &str = "hw:1,0";
 
     // virtio-snd microphone.
     const TEST_INPUT: &str = "hw:0,0";
+
+    pub fn retry_on_error<T, E>(timeout: Duration, f: impl Fn() -> Result<T, E>) -> Result<T, E> {
+        let start = Instant::now();
+
+        loop {
+            let result = f();
+            if result.is_ok() {
+                return result;
+            }
+            if Instant::now() - start > timeout {
+                return result;
+            }
+        }
+    }
 
     #[test]
     fn test_pcm_open_fails_on_name_with_nullbytes() {
@@ -385,11 +399,13 @@ mod tests {
     #[test]
     fn test_pcm_read() {
         let config = PcmConfig::default();
-        let mut pcm = Pcm::open_by_name(TEST_INPUT, PcmFlags::In, config).unwrap();
-
-        // Accessing the microphone device concurrently is not possible, and reopening it after closing
-        // fails with EPERM for an indeterminate amount of time. Reuse the same [Pcm] for multiple
-        // logical test cases.
+        // TODO: b/429101895 - Accessing the microphone device concurrently is not possible, and
+        // reopening it after closing fails with EPERM for an indeterminate amount of time. Reuse
+        // the same [Pcm] for multiple logical test cases.
+        let mut pcm = tests::retry_on_error(Duration::from_secs(3), || {
+            Pcm::open_by_name(TEST_INPUT, PcmFlags::In, config)
+        })
+        .unwrap();
 
         // Regular read
         let mut data = vec![0u8; pcm.frames_to_bytes(config.period_size()).unwrap()];
