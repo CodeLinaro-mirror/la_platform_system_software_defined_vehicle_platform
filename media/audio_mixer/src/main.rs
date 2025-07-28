@@ -314,6 +314,26 @@ fn get_ids_from_device_name(device_name: &str) -> Option<(u32, u32)> {
     }
 }
 
+#[test]
+fn test_get_ids_from_device_name_card_and_device_id() {
+    assert_eq!(get_ids_from_device_name("hw:1,2"), Some((1, 2)));
+}
+
+#[test]
+fn test_get_ids_from_device_name_just_card_id() {
+    assert!(get_ids_from_device_name("hw:1").is_none());
+}
+
+#[test]
+fn test_get_ids_from_device_name_too_many_elements() {
+    assert!(get_ids_from_device_name("hw:1,2,3").is_none());
+}
+
+#[test]
+fn test_get_ids_from_device_name_no_hw_prefix() {
+    assert!(get_ids_from_device_name("trust me I'm a PCM device").is_none());
+}
+
 // For a give device name (like "hw:1,0"), return one that should be used when exposing volume
 // controls.
 //
@@ -351,6 +371,34 @@ fn volume_control_id_for_device(device_name: &str) -> String {
     } else {
         device_name.to_owned()
     }
+}
+
+#[test]
+fn test_volume_control_id_for_device_is_identity_for_virtio_snd() {
+    // hw:0,0 is the virtio-snd device. Controls are the same.
+    const DEVICE_NAME: &str = "hw:0,0";
+    assert_eq!(volume_control_id_for_device(DEVICE_NAME), DEVICE_NAME);
+}
+
+#[test]
+fn test_volume_control_id_for_device_is_identity_for_unrecognized_name() {
+    const DEVICE_NAME: &str = "trust me I'm a PCM device";
+    assert_eq!(volume_control_id_for_device(DEVICE_NAME), DEVICE_NAME);
+}
+
+#[test]
+fn test_volume_control_id_for_device_is_identity_for_invalid_device() {
+    const DEVICE_NAME: &str = "hw:123123,123123";
+    assert_eq!(volume_control_id_for_device(DEVICE_NAME), DEVICE_NAME);
+}
+
+#[test]
+fn test_volume_control_id_for_device_swaps_device_number_for_snd_aloop_device() {
+    // hw:1,* is snd_aloop device.
+    const DEVICE_NAME_0: &str = "hw:1,0";
+    const DEVICE_NAME_1: &str = "hw:1,1";
+    assert_eq!(volume_control_id_for_device(DEVICE_NAME_0), DEVICE_NAME_1);
+    assert_eq!(volume_control_id_for_device(DEVICE_NAME_1), DEVICE_NAME_0);
 }
 
 impl AlsaInput {
@@ -434,6 +482,16 @@ impl VolumeControls {
         };
         volume.lock().unwrap().clone()
     }
+}
+
+#[test]
+fn test_volume_controls_get_for_device_empty_for_invalid_device() {
+    let controls = VolumeControls::new_from_inputs(&[
+        // test inputs always use hw:0,0 as the name
+        test::TestInput::new(PcmConfig::default(), ChannelMap::identity(), &([] as [MonoFrame; 0])),
+    ]);
+
+    assert!(controls.get_for_device("trust me I'm a PCM device").is_empty());
 }
 
 struct Mixer<I: MixerInput> {
