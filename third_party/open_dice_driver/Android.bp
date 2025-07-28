@@ -19,7 +19,6 @@ rust_defaults {
         "libnix",
         "libdiced_open_dice_multialg",
     ],
-    vendor_available: true,
     visibility: [
         "//system/software_defined_vehicle/platform/init_open_dice",
     ],
@@ -31,6 +30,7 @@ rust_library {
     defaults: [
         "libopen_dice_driver@rust_defaults",
     ],
+    vendor_available: true,
 }
 
 rust_library {
@@ -43,6 +43,7 @@ rust_library {
         // TODO: b/369046538 - use `cfgs` instead of `features`
         "from_file",
     ],
+    vendor_available: true,
 }
 
 rust_test {
@@ -55,7 +56,10 @@ rust_test {
         "from_file",
     ],
     rustlibs: [
+        "libciborium",
+        "libcoset",
         "libtempfile",
+        "libtest_dice_artifacts_builder",
     ],
     test_options: {
         unit_test: true,
