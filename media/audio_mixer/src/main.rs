@@ -952,6 +952,23 @@ impl PcmDevice {
     }
 }
 
+#[test]
+fn test_pcm_device_to_pcm_config_with_extras() {
+    const TEST_RATE: u32 = 123456;
+    const TEST_CHANNELS: u32 = 789;
+    let pcm_device = PcmDevice {
+        name: "test-name".to_owned(),
+        rate: Some(TEST_RATE),
+        channel_count: Some(TEST_CHANNELS),
+        ..Default::default()
+    };
+
+    let config = pcm_device.to_pcm_config();
+
+    assert_eq!(config.rate(), FrameCount::from(TEST_RATE));
+    assert_eq!(config.channels(), TEST_CHANNELS);
+}
+
 #[derive(serde::Deserialize, serde::Serialize)]
 struct Config {
     inputs: Vec<PcmDevice>,
