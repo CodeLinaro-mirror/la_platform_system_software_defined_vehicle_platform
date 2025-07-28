@@ -125,4 +125,5 @@ rust_test {
         "automotive-sdv-tests",
         "general-tests",
     ],
+    require_root: true,
 }
