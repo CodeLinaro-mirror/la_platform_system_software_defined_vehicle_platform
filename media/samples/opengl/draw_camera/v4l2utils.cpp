@@ -33,6 +33,7 @@
 #include <cstring>
 #include <iostream>
 #include <map>
+#include <vector>
 
 extern "C" {
 #include "v4l2utils.h"
