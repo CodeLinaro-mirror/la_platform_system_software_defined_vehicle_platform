@@ -109,3 +109,113 @@ impl Drop for DiceDriver<'_> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use diced_open_dice::{DiceArtifacts, OwnedDiceArtifacts};
+    use std::io::Write;
+    use tempfile::NamedTempFile;
+
+    fn create_test_dice_artifacts() -> Result<OwnedDiceArtifacts> {
+        test_dice_artifacts_builder::TestDiceArtifactsBuilder {
+            uds: Default::default(),
+            additional_leaf_cdi_config_values: vec![],
+            component_instance_name: "".to_string(),
+            key_algorithm: diced_open_dice::KeyAlgorithm::Ed25519,
+        }
+        .build()
+    }
+
+    fn dice_artifacts_to_cbor(
+        dice_artifacts: &OwnedDiceArtifacts,
+        include_dice_chain: bool,
+    ) -> Result<Vec<u8>> {
+        use ciborium::value::Value;
+        use coset::CborSerializable;
+
+        const CDI_ATTEST_KEY: i64 = 1;
+        const CDI_SEAL_KEY: i64 = 2;
+        const DICE_CHAIN_KEY: i64 = 3;
+
+        let mut map_values = vec![
+            (
+                Value::Integer(CDI_ATTEST_KEY.into()),
+                Value::Bytes(dice_artifacts.cdi_attest().to_vec()),
+            ),
+            (Value::Integer(CDI_SEAL_KEY.into()), Value::Bytes(dice_artifacts.cdi_seal().to_vec())),
+        ];
+
+        if include_dice_chain {
+            // The DICE chain is stored as a serialized CBOR in the DICE chain field, it must be
+            // deserialized first so then the complete handover including the CDI values can be
+            // serialized together into CBOR.
+            map_values.push((
+                Value::Integer(DICE_CHAIN_KEY.into()),
+                Value::from_slice(dice_artifacts.bcc().unwrap())?,
+            ));
+        }
+
+        Value::Map(map_values).to_vec().context("Failed to serailize CBOR")
+    }
+
+    fn dice_artifacts_to_cbor_including_dice_chain(
+        dice_artifacts: &OwnedDiceArtifacts,
+    ) -> Result<Vec<u8>> {
+        let include_dice_chain = true;
+        dice_artifacts_to_cbor(dice_artifacts, include_dice_chain)
+    }
+
+    fn dice_artifacts_to_cbor_excluding_dice_chain(
+        dice_artifacts: &OwnedDiceArtifacts,
+    ) -> Result<Vec<u8>> {
+        let include_dice_chain = false;
+        dice_artifacts_to_cbor(dice_artifacts, include_dice_chain)
+    }
+
+    #[test]
+    fn new_fails_if_device_not_exists_at_path() {
+        assert!(DiceDriver::new(&PathBuf::from("/data/local/tmp/no_such_file")).is_err());
+    }
+
+    #[test]
+    fn new_fails_if_device_path_is_directory() {
+        assert!(DiceDriver::new(&PathBuf::from("/data/local/tmp")).is_err());
+    }
+
+    #[test]
+    fn new_fails_if_device_contains_invalid_handover() -> anyhow::Result<()> {
+        let mut invalid_handover = NamedTempFile::new_in("/data/local/tmp")?;
+        writeln!(invalid_handover, "invalid handover format")?;
+        assert!(DiceDriver::new(invalid_handover.path()).is_err());
+        Ok(())
+    }
+
+    #[test]
+    #[cfg(feature = "from_file")]
+    fn parses_dice_artifacts_from_file() -> anyhow::Result<()> {
+        let dice_artifacts = create_test_dice_artifacts()?;
+        let mut handover_file = NamedTempFile::new_in("/data/local/tmp")?;
+        handover_file.write_all(&dice_artifacts_to_cbor_including_dice_chain(&dice_artifacts)?)?;
+        writeln!(handover_file, "invalid handover format")?;
+
+        let driver = DiceDriver::new(handover_file.path())?;
+
+        assert_eq!(driver.dice_artifacts().cdi_attest(), dice_artifacts.cdi_attest());
+        assert_eq!(driver.dice_artifacts().cdi_seal(), dice_artifacts.cdi_seal());
+        assert_eq!(driver.dice_artifacts().dice_chain(), dice_artifacts.bcc().unwrap());
+        Ok(())
+    }
+
+    #[test]
+    fn new_fails_on_missing_dice_chain() -> anyhow::Result<()> {
+        let dice_artifacts = create_test_dice_artifacts()?;
+        let mut handover_file = NamedTempFile::new_in("/data/local/tmp")?;
+        handover_file.write_all(&dice_artifacts_to_cbor_excluding_dice_chain(&dice_artifacts)?)?;
+        writeln!(handover_file, "invalid handover format")?;
+
+        assert!(DiceDriver::new(handover_file.path()).is_err());
+
+        Ok(())
+    }
+}

@@ -1,4 +1,5 @@
 package {
+    default_team: "trendy_team_automotive",
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
@@ -18,7 +19,6 @@ rust_defaults {
         "libnix",
         "libdiced_open_dice_multialg",
     ],
-    vendor_available: true,
     visibility: [
         "//system/software_defined_vehicle/platform/init_open_dice",
     ],
@@ -30,6 +30,7 @@ rust_library {
     defaults: [
         "libopen_dice_driver@rust_defaults",
     ],
+    vendor_available: true,
 }
 
 rust_library {
@@ -41,5 +42,30 @@ rust_library {
         // The DICE chain is read from a regular file on the filesystem
         // TODO: b/369046538 - use `cfgs` instead of `features`
         "from_file",
+    ],
+    vendor_available: true,
+}
+
+rust_test {
+    name: "sdv_core_platform_unit_libopen_dice_driver_from_file_test",
+    crate_name: "libopen_dice_driver_from_file_tests",
+    defaults: [
+        "libopen_dice_driver@rust_defaults",
+    ],
+    features: [
+        "from_file",
+    ],
+    rustlibs: [
+        "libciborium",
+        "libcoset",
+        "libtempfile",
+        "libtest_dice_artifacts_builder",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
     ],
 }
