@@ -748,6 +748,11 @@ SAMPLE_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_apex_discovery_hello_world.*$",
       r"^libsdv_apex_discovery_hello_world_v2.*$",
     ],
+    "samples/cujs/catalog/*.proto": [],
+    "samples/cujs/catalog/Android.bp": [
+      r"^cuj_sample_catalog_proto_files.*$",
+      r"^libcuj_sample_catalog_proto.*$",
+    ],
     "samples/lifecycle/apex/**/*": [
       r"^com\.sdv\.google\.sample\.lifecycle\.apex.*$",
       r"^com\.sdv\.google\.sample\.lifecycle\.apex_key.*$",
@@ -819,6 +824,7 @@ SAMPLE_MODULES: dict[str, dict[str, list[str]]] = {
 
     # SdvCarMonitorTestApp
     "samples/sdv_gateway/SdvCarMonitorTestApp/*": [
+      r"^cuj_sample_catalog_proto_files.*$",
       r"^SdvCarMonitorTestApp_product.*$",
       r"^sdv_car_monitor_test_app_acl_policy_product.*$",
     ],
