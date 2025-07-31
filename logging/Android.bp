@@ -164,6 +164,11 @@ rust_test {
     name: "sdv_core_platform_unit_log_rust_test",
     defaults: ["sdv_log_rust_defaults"],
     team: "trendy_team_automotive",
+    flags: [
+        // The different test methods need to run in different processes
+        "-C panic=abort",
+        "-Zpanic_abort_tests",
+    ],
     auto_gen_config: true,
     test_suites: [
         "automotive-sdv-tests",

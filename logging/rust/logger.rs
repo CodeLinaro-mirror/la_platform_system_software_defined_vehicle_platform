@@ -48,6 +48,23 @@ pub fn init_logger(component_name: &str) -> SdvResult<()> {
     Ok(())
 }
 
+/// Initializes default logger with invalid characters in the tag converted.
+///
+/// # Arguments
+/// * `tag` - A string slice to be sanitized into a logger-friendly string and printed by logger.
+///   Any invalid character (not alphanumeric characters and not among {'-', '_', '@', ':'}) will be converted into underscore '_'.
+///
+/// # Examples
+/// ```
+/// // The tag will be converted into `com_package_name_ServiceBundleName_instance_name`
+/// let result = init_logger_permissive("com.package.name.ServiceBundleName/instance_name");
+/// ```
+pub fn init_logger_permissive(tag: &str) -> SdvResult<()> {
+    let valid_component_name =
+        tag.replace(|c: char| !c.is_alphanumeric() && !"_-@:".contains(c), "_");
+    init_logger(&valid_component_name)
+}
+
 /// Redirect panic messages to logcat as error
 fn redirect_panics_to_logcat() {
     std::panic::set_hook(Box::new(|panic_info| {
@@ -80,4 +97,34 @@ fn initialization_fails_when_called_with_invalid_component_name() {
     // THEN an InvalidArgument error status is returned
     assert!(result.is_err());
     assert_eq!(result.err().unwrap().status_code(), SdvStatusCode::InvalidArgument);
+}
+
+#[test]
+fn init_logger_permissive_succeeds() {
+    let tag_with_invalid_chars = "package.Service!@#$%^&*()Bundle/instance";
+
+    let result = init_logger_permissive(tag_with_invalid_chars);
+
+    assert!(result.is_ok());
+}
+
+#[test]
+fn init_logger_permissive_succeeds_with_unicode() {
+    let tag_with_unicode_chars = "\u{2603}";
+
+    let result = init_logger_permissive(tag_with_unicode_chars);
+
+    assert!(result.is_ok());
+}
+
+#[test]
+fn init_logger_permissive_fails_when_called_twice() {
+    let tag_with_valid_chars = "package_Service@:Bundle-instance";
+
+    let result = init_logger_permissive(tag_with_valid_chars);
+    assert!(result.is_ok());
+
+    let result = init_logger_permissive(tag_with_valid_chars);
+    assert!(result.is_err());
+    assert_eq!(result.err().unwrap().status_code(), SdvStatusCode::AlreadyExists);
 }
