@@ -529,10 +529,10 @@ pub trait SampleHelper {
     /// Called one per frame for rendering output to display
     /// # Arguments
     ///  * `display_id` - a zero-based index indicating which display is
-    ///      being rendered to for this frame
+    ///    being rendered to for this frame
     ///  * `frame_idx` - an integer which increments by 1 for every frame
-    ///      that is rendered. (Note, this value will overflow so caution
-    ///       needed to manage that scenario.)
+    ///    that is rendered. (Note, this value will overflow so caution
+    ///    needed to manage that scenario.)
     fn render_frame(&mut self, display_id: u32, frame_idx: i32);
 
     /// Called once to destroy / cleanup the sample
@@ -563,12 +563,12 @@ struct SampleRenderState<'a> {
 ///   next frame to be displayed on `display_id` and return. It will be called
 ///   with the current `GL_FRAMEBUFFER` bound to `display_id`'s back buffer.
 ///   After returning, the back buffer will be sent to the display.
-///     The function accepts parameters: (display_id: u32, frame_idx: i32) where:
-///             - `display_id` - a zero-based index indicating which display is
-///                 being rendered to for this frame
-///             - `frame_idx` - an integer which increments by 1 for every frame
-///                 that is rendered. (Note, this value will overflow so caution
-///                    needed to manage that scenario.)
+///   The function accepts parameters: (display_id: u32, frame_idx: i32) where:
+///   - `display_id` - a zero-based index indicating which display is
+///     being rendered to for this frame
+///   - `frame_idx` - an integer which increments by 1 for every frame
+///     that is rendered. (Note, this value will overflow so caution
+///     needed to manage that scenario.)
 pub fn render_frames(frame_function: &dyn Fn(u32, i32)) -> Result<()> {
     let mut sample_state = SampleRenderState {
         frame_function: Some(frame_function),

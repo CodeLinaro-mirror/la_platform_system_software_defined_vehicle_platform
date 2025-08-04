@@ -10,14 +10,14 @@
 //! 3. For each found plane:
 //!    3.1. Get its associated DRM framebuffer if one exists; and the framebuffer's current DRM buffer.
 //!    3.2. The DRM buffer contains pixel data that we care about. We turn the buffer handle into a
-//!         DMA-BUF file descriptor (AKA "PRIME fd").
+//!    DMA-BUF file descriptor (AKA "PRIME fd").
 //!    3.3. Wrap the DMA-BUF fd into a GBM buffer object.
 //!    3.4. mmap the GBM buffer object contents into userspace memory.
 //!    3.5. Signal to the kernel that we're going to access the DMA-BUF memory by issuing a
-//!         DMA_BUF_IOCTL_SYNC [3].
+//!    DMA_BUF_IOCTL_SYNC [3].
 //!    3.6. Read the buffer data from mmap'ed memory.
 //!    3.7. Signal to the kernel that we're not going to access the DMA-BUF any more with another
-//!         DMA_BUF_IOCTL_SYNC.
+//!    DMA_BUF_IOCTL_SYNC.
 //!
 //! [1] https://github.com/FFmpeg/FFmpeg/blob/master/libavdevice/kmsgrab.c
 //! [2] https://www.kernel.org/doc/html/v4.15/gpu/drm-kms.html
