@@ -358,7 +358,7 @@ impl MetadataWriter for MetadataWriterImpl {
 
 #[cfg(test)]
 pub mod system_properties {
-    use std::io::{Error, ErrorKind, Result};
+    use std::io::{Error, Result};
     use std::sync::atomic::{AtomicBool, Ordering};
 
     static SHOULD_READ_FAIL: AtomicBool = AtomicBool::new(false);
@@ -377,7 +377,7 @@ pub mod system_properties {
 
     pub fn read(_property_name: &str) -> Result<Option<String>> {
         if SHOULD_READ_FAIL.load(Ordering::Relaxed) {
-            Err(Error::new(ErrorKind::Other, "Simulated read error"))
+            Err(Error::other("Simulated read error"))
         } else if SHOULD_READ_RETURN_NONE.load(Ordering::Relaxed) {
             Ok(None)
         } else {
@@ -387,7 +387,7 @@ pub mod system_properties {
 
     pub fn write(_property_name: &str, _value: &str) -> Result<()> {
         if SHOULD_WRITE_FAIL.load(Ordering::Relaxed) {
-            Err(Error::new(ErrorKind::Other, "Simulated write error"))
+            Err(Error::other("Simulated write error"))
         } else {
             Ok(())
         }
@@ -765,10 +765,7 @@ mod tests {
             move |_| {
                 Err(OemUpdaterError::PropertyReadError {
                     property_name: OEM_OLD_BOOT_ID_PROPERTY.to_string(),
-                    source: Box::new(std::io::Error::new(
-                        std::io::ErrorKind::Other,
-                        "simulated error",
-                    )),
+                    source: Box::new(std::io::Error::other("simulated error")),
                 })
             },
         );
