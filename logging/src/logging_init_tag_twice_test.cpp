@@ -19,7 +19,7 @@ TEST(SdvInitLogging, DoesNotUpdateDefaultTagOnSecondCall) {
   char path2[] = "/second";
   char *argv1[] = {path1, nullptr};
   char *argv2[] = {path2, nullptr};
-  android::sdv::InitLogging(argv1, sink);
+  android::sdv::InitLogging(argv1);
   android::sdv::InitLogging(argv2, sink);
   LOG(INFO) << "test";
 

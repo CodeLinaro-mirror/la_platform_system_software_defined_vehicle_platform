@@ -109,10 +109,124 @@ cc_test {
 }
 
 cc_test {
+    name: "sdv_core_platform_unit_lib_log_init_null_argv_test",
+    team: "trendy_team_automotive",
+    srcs: [
+        "src/logging_init_tag_null_argv_test.cpp",
+    ],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+    shared_libs: [
+        "libsdv_log",
+        "libbase",
+    ],
+}
+
+cc_test {
+    name: "sdv_core_platform_unit_lib_log_init_null_path_test",
+    team: "trendy_team_automotive",
+    srcs: [
+        "src/logging_init_tag_null_argv0_test.cpp",
+    ],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+    shared_libs: [
+        "libsdv_log",
+        "libbase",
+    ],
+}
+
+cc_test {
     name: "sdv_core_platform_unit_lib_log_init_tag_twice_test",
     team: "trendy_team_automotive",
     srcs: [
         "src/logging_init_tag_twice_test.cpp",
+    ],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+    shared_libs: [
+        "libsdv_log",
+        "libbase",
+    ],
+}
+
+cc_test {
+    name: "sdv_core_platform_unit_lib_log_with_tag_test",
+    team: "trendy_team_automotive",
+    srcs: [
+        "src/logging_with_tag_test.cpp",
+    ],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+    shared_libs: [
+        "libsdv_log",
+        "libbase",
+    ],
+}
+
+cc_test {
+    name: "sdv_core_platform_unit_lib_log_with_empty_tag_test",
+    team: "trendy_team_automotive",
+    srcs: [
+        "src/logging_init_with_empty_tag_test.cpp",
+    ],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+    shared_libs: [
+        "libsdv_log",
+        "libbase",
+    ],
+}
+
+cc_test {
+    name: "sdv_core_platform_unit_lib_log_with_tag_twice_test",
+    team: "trendy_team_automotive",
+    srcs: [
+        "src/logging_init_with_tag_twice_test.cpp",
+    ],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+    shared_libs: [
+        "libsdv_log",
+        "libbase",
+    ],
+}
+
+cc_test {
+    name: "sdv_core_platform_unit_lib_log_with_tag_char_convert_test",
+    team: "trendy_team_automotive",
+    srcs: [
+        "src/logging_init_with_tag_char_convert_test.cpp",
     ],
     test_suites: [
         "automotive-sdv-tests",
