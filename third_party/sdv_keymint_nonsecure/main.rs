@@ -49,7 +49,7 @@ impl From<String> for HalServiceError {
 
 fn main() {
     if let Err(HalServiceError(e)) = inner_main() {
-        panic!("HAL service failed: {:?}", e);
+        panic!("HAL service failed: {e:?}");
     }
 }
 
@@ -63,7 +63,7 @@ fn inner_main() -> Result<(), HalServiceError> {
     );
     // Redirect panic messages to logcat.
     std::panic::set_hook(Box::new(|panic_info| {
-        error!("{}", panic_info);
+        error!("{panic_info}");
     }));
 
     warn!("Insecure KeyMint HAL service is starting.");
@@ -78,44 +78,44 @@ fn inner_main() -> Result<(), HalServiceError> {
     // is communicated directly from the bootloader to the TA, but here we retrieve
     // the information from system properties and send from the HAL service.
     let boot_req = get_boot_info();
-    debug!("boot/HAL->TA: boot info is {:?}", boot_req);
+    debug!("boot/HAL->TA: boot info is {boot_req:?}");
     kmr_hal::send_boot_info(channel.lock().unwrap().deref_mut(), boot_req)
-        .map_err(|e| HalServiceError(format!("Failed to send boot info: {:?}", e)))?;
+        .map_err(|e| HalServiceError(format!("Failed to send boot info: {e:?}")))?;
 
     // Let the TA know information about the userspace environment.
     if let Err(e) = kmr_hal::send_hal_info(channel.lock().unwrap().deref_mut()) {
-        error!("Failed to send HAL info: {:?}", e);
+        error!("Failed to send HAL info: {e:?}");
     }
 
     // Let the TA know about attestation IDs. (In a real device these would be pre-provisioned into
     // the TA.)
     let attest_ids = attestation_id_info();
     if let Err(e) = kmr_hal::send_attest_ids(channel.lock().unwrap().deref_mut(), attest_ids) {
-        error!("Failed to send attestation ID info: {:?}", e);
+        error!("Failed to send attestation ID info: {e:?}");
     }
 
     let secret_service = kmr_hal::sharedsecret::Device::new_as_binder(channel.clone());
-    let service_name = format!("{}/{}", SECRET_SERVICE_NAME, SERVICE_INSTANCE);
+    let service_name = format!("{SECRET_SERVICE_NAME}/{SERVICE_INSTANCE}");
     binder::add_service(&service_name, secret_service.as_binder()).map_err(|e| {
-        HalServiceError(format!("Failed to register service {} because of {:?}.", service_name, e))
+        HalServiceError(format!("Failed to register service {service_name} because of {e:?}."))
     })?;
 
     let km_service = kmr_hal::keymint::Device::new_as_binder(channel.clone());
-    let service_name = format!("{}/{}", KM_SERVICE_NAME, SERVICE_INSTANCE);
+    let service_name = format!("{KM_SERVICE_NAME}/{SERVICE_INSTANCE}");
     binder::add_service(&service_name, km_service.as_binder()).map_err(|e| {
-        HalServiceError(format!("Failed to register service {} because of {:?}.", service_name, e))
+        HalServiceError(format!("Failed to register service {service_name} because of {e:?}."))
     })?;
 
     let rpc_service = kmr_hal::rpc::Device::new_as_binder(channel.clone());
-    let service_name = format!("{}/{}", RPC_SERVICE_NAME, SERVICE_INSTANCE);
+    let service_name = format!("{RPC_SERVICE_NAME}/{SERVICE_INSTANCE}");
     binder::add_service(&service_name, rpc_service.as_binder()).map_err(|e| {
-        HalServiceError(format!("Failed to register service {} because of {:?}.", service_name, e))
+        HalServiceError(format!("Failed to register service {service_name} because of {e:?}."))
     })?;
 
     let clock_service = kmr_hal::secureclock::Device::new_as_binder(channel.clone());
-    let service_name = format!("{}/{}", CLOCK_SERVICE_NAME, SERVICE_INSTANCE);
+    let service_name = format!("{CLOCK_SERVICE_NAME}/{SERVICE_INSTANCE}");
     binder::add_service(&service_name, clock_service.as_binder()).map_err(|e| {
-        HalServiceError(format!("Failed to register service {} because of {:?}.", service_name, e))
+        HalServiceError(format!("Failed to register service {service_name} because of {e:?}."))
     })?;
 
     info!("Successfully registered KeyMint HAL services.");

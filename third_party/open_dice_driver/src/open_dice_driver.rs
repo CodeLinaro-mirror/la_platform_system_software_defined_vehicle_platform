@@ -105,7 +105,7 @@ impl Drop for DiceDriver<'_> {
         // safe to unmap.
         let ret = unsafe { munmap(self.mmap_addr, self.mmap_size) };
         if ret != 0 {
-            log::warn!("Failed to munmap ({})", ret);
+            log::warn!("Failed to munmap ({ret})");
         }
     }
 }

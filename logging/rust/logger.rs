@@ -68,7 +68,7 @@ pub fn init_logger_permissive(tag: &str) -> SdvResult<()> {
 /// Redirect panic messages to logcat as error
 fn redirect_panics_to_logcat() {
     std::panic::set_hook(Box::new(|panic_info| {
-        error!("{}", panic_info);
+        error!("{panic_info}");
     }));
     trace!("Panics are redirected to logger errors.");
 }

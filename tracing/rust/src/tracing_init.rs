@@ -10,7 +10,7 @@ use tracing_subscriber::util::SubscriberInitExt;
 fn init_error_as_sdv_status(err: tracing_subscriber::util::TryInitError) -> SdvStatus {
     // In practice, a TryInitError should only happen if a subscriber already exists.
     // However, there is no structured way to determine that, so we set Unknown status code and rely on a human-readable message.
-    SdvStatus::with_message(SdvStatusCode::Unknown, format!("{}", err))
+    SdvStatus::with_message(SdvStatusCode::Unknown, format!("{err}"))
 }
 
 /// Initializes tracing with ATrace subscriber. Fails if a subscriber has already been initialized.

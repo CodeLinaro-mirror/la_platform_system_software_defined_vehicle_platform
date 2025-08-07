@@ -31,7 +31,7 @@ pub extern "C" fn __sdv_init_rust_logger(
 
     if let Some(abort_handler) = abort_handler {
         std::panic::set_hook(Box::new(move |panic_info| {
-            let cstr = std::ffi::CString::new(format!("{}", panic_info))
+            let cstr = std::ffi::CString::new(format!("{panic_info}"))
                 .expect("unexpected nullbyte in Rust String");
             // SAFETY:
             // * abort_handler is not null.

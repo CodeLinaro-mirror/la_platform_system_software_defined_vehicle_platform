@@ -88,7 +88,7 @@ impl UpdateState {
             Ok(())
         } else {
             Err(OemUpdaterError::InvalidRequestError {
-                reason: format!("Invalid transition from {:?} to {:?}", self, next_state),
+                reason: format!("Invalid transition from {self:?} to {next_state:?}"),
             })
         }
     }
@@ -113,8 +113,7 @@ impl UpdateStatus {
         match update_status.get_current_state() {
             Err(OemUpdaterError::PropertyNotDefined { property_name }) => {
                 info!(
-                    "Failed to read the initial current state since property '{:?}' is not defined. Setting {:?} to READY",
-                    property_name, OEM_UPDATE_STATE_PROPERTY
+                    "Failed to read the initial current state since property '{property_name:?}' is not defined. Setting {OEM_UPDATE_STATE_PROPERTY:?} to READY"
                 );
                 update_status
                     .system_properties

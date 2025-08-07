@@ -23,14 +23,14 @@ const EGL_NO_IMAGE: *mut c_void = std::ptr::null_mut();
 pub fn gl_error_string(label: &str) -> String {
     // SAFETY: glGetError is always safe to call.
     let error = unsafe { gl_bindgen::glGetError() };
-    format!("{}: {:#04x}", label, error)
+    format!("{label}: {error:#04x}")
 }
 
 /// Returns OpenGL error via eglGetError()
 pub fn egl_error_string(label: &str) -> String {
     // SAFETY: eglGetError is always safe to call.
     let error = unsafe { gl_bindgen::eglGetError() };
-    format!("{}: {:#04x}", label, error)
+    format!("{label}: {error:#04x}")
 }
 
 /// Calls a GL function and checks glGetError for failure
@@ -473,7 +473,7 @@ fn load_shader(shader_type: ShaderType, shader_src: &CStr) -> Result<u32, String
             info_log.truncate(log_len.try_into().unwrap());
 
             err_msg = format!("Error compiling shader:\n{}\n", String::from_utf8_lossy(&info_log));
-            println!("{}", err_msg);
+            println!("{err_msg}");
         }
 
         // SAFETY: `shader` was created by a successful `glCreateShader` call.
@@ -608,7 +608,7 @@ pub fn load_program(
             info_log.truncate(log_len.try_into().unwrap());
 
             err_msg = format!("Error linking program:\n{}\n", String::from_utf8_lossy(&info_log));
-            println!("{}", err_msg);
+            println!("{err_msg}");
         }
 
         return Err(err_msg);

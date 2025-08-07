@@ -104,7 +104,7 @@ impl PlatformPower for PlatformPowerController {
     fn power_off(&self, timeout_ms: u64) -> Result<()> {
         info!("Start powering off...");
         if let Err(e) = system_properties::write(&self.sysprop_powerctl, "shutdown") {
-            error!("Failed to power off: {}", e);
+            error!("Failed to power off: {e}");
             return Err(anyhow!(e));
         }
         std::thread::sleep(Duration::from_millis(timeout_ms));
@@ -114,7 +114,7 @@ impl PlatformPower for PlatformPowerController {
     fn suspend(&self, mode: &SuspendMode, timeout_ms: u64, retry_interval_ms: u64) -> Result<()> {
         let now = Instant::now();
         let data = mode.to_label();
-        info!("Start {}...", mode);
+        info!("Start {mode}...");
         loop {
             let mut file = OpenOptions::new().write(true).open(&self.sysfs_power_state_path)?;
             match file.write_all(data.as_bytes()) {

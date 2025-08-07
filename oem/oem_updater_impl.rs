@@ -82,7 +82,7 @@ impl OemUpdaterImpl {
         update_status.update(UpdateState::Active)?;
 
         if let Err(err) = self.get_current_slot() {
-            error!("Error getting current slot: {}", err);
+            error!("Error getting current slot: {err}");
         } else {
             let current_slot = self.get_current_slot().unwrap();
             let active_slot = current_slot.get_other_slot();
@@ -192,8 +192,7 @@ impl OemUpdaterImpl {
             Ok(value) => value,
             Err(OemUpdaterError::PropertyNotDefined { property_name: _ }) => {
                 info!(
-                    "The old boot id is not set, setting {:?} to {:?}",
-                    OEM_OLD_BOOT_ID_PROPERTY, boot_id
+                    "The old boot id is not set, setting {OEM_OLD_BOOT_ID_PROPERTY:?} to {boot_id:?}"
                 );
                 system_properties.write(OEM_OLD_BOOT_ID_PROPERTY, boot_id.as_str())?;
                 return Ok(true);
@@ -202,7 +201,7 @@ impl OemUpdaterImpl {
         };
 
         if boot_id != old_boot_id {
-            info!("Setting old boot id to current boot id: {:?}", boot_id);
+            info!("Setting old boot id to current boot id: {boot_id:?}");
             system_properties.write(OEM_OLD_BOOT_ID_PROPERTY, boot_id.as_str())?;
             Ok(true)
         } else {
@@ -268,7 +267,7 @@ pub(crate) struct OemSystemProperties;
 impl SystemProperties for OemSystemProperties {
     fn read(&self, property_name: &str) -> Result<String, OemUpdaterError> {
         let result = system_properties::read(property_name).map_err(|e| {
-            error!("Failed to read: {} due to {}", property_name, e);
+            error!("Failed to read: {property_name} due to {e}");
             OemUpdaterError::PropertyReadError {
                 property_name: property_name.to_string(),
                 source: Box::new(e),
@@ -286,7 +285,7 @@ impl SystemProperties for OemSystemProperties {
 
     fn write(&self, property_name: &str, value: &str) -> Result<(), OemUpdaterError> {
         system_properties::write(property_name, value).map_err(|e| {
-            error!("Failed to write {} to {} due to {}", value, property_name, e);
+            error!("Failed to write {value} to {property_name} due to {e}");
             OemUpdaterError::PropertyWriteError {
                 property_name: property_name.to_string(),
                 value: value.to_string(),
@@ -327,7 +326,7 @@ impl MetadataWriter for MetadataWriterImpl {
                 },
             )?;
 
-        write!(file, "{}", update_state_str).map_err(|e| OemUpdaterError::IoError {
+        write!(file, "{update_state_str}").map_err(|e| OemUpdaterError::IoError {
             path_name: file_path.to_string(),
             source: Box::new(e),
         })?;
@@ -347,7 +346,7 @@ impl MetadataWriter for MetadataWriterImpl {
                 source: Box::new(e),
             })?;
 
-        write!(file, "{}", active_slot).map_err(|e| OemUpdaterError::IoError {
+        write!(file, "{active_slot}").map_err(|e| OemUpdaterError::IoError {
             path_name: ACTIVE_SLOT_FILE_PATH.to_string(),
             source: Box::new(e),
         })?;
@@ -491,7 +490,7 @@ mod tests {
             Err(OemUpdaterError::IoError { path_name, .. }) => {
                 assert_eq!(path_name, ACTIVE_SLOT_FILE_PATH);
             }
-            Err(res) => panic!("Expected an IoError, got {:?}", res),
+            Err(res) => panic!("Expected an IoError, got {res:?}"),
             Ok(_) => panic!("OemUpdaterImpl::new succeeded unexpectedly"),
         }
         assert_eq!(
@@ -520,7 +519,7 @@ mod tests {
 
         match result {
             Err(OemUpdaterError::MountError { path }) => assert_eq!(path, OEM_UPDATE_PATH),
-            Err(res) => panic!("Expected a MountError, got {:?}", res),
+            Err(res) => panic!("Expected a MountError, got {res:?}"),
             Ok(_) => panic!("OemUpdaterImpl::new succeeded unexpectedly"),
         }
         assert_eq!(system_properties.get_property(OEM_UPDATE_STATE_PROPERTY).unwrap(), "Prepare");
@@ -775,7 +774,7 @@ mod tests {
             Err(OemUpdaterError::PropertyReadError { property_name, .. }) => {
                 assert_eq!(property_name, OEM_OLD_BOOT_ID_PROPERTY)
             }
-            Err(e) => panic!("Expected a PropertyReadError, got {:?}", e),
+            Err(e) => panic!("Expected a PropertyReadError, got {e:?}"),
             Ok(_) => panic!("OemUpdaterImpl::new succeeded unexpectedly"),
         }
     }
@@ -820,7 +819,7 @@ mod tests {
         assert!(result.is_err());
         match result.unwrap_err() {
             OemUpdaterError::InvalidSlotError { slot_name } => assert_eq!(slot_name, "c"),
-            e => panic!("Expected an InvalidSlotError, got {:?}", e),
+            e => panic!("Expected an InvalidSlotError, got {e:?}"),
         }
     }
 
@@ -847,7 +846,7 @@ mod tests {
             Err(OemUpdaterError::PropertyNotDefined { property_name }) => {
                 assert_eq!(property_name, "any.property")
             }
-            Err(e) => panic!("Expected PropertyNotDefined, got {:?}", e),
+            Err(e) => panic!("Expected PropertyNotDefined, got {e:?}"),
             Ok(_) => panic!("OemSystemProperties::read succeeded unexpectedly"),
         }
     }
@@ -874,7 +873,7 @@ mod tests {
                 assert_eq!(property_name, "any.property");
                 assert_eq!(value, "any.value");
             }
-            Err(e) => panic!("Expected PropertyWriteError, got {:?}", e),
+            Err(e) => panic!("Expected PropertyWriteError, got {e:?}"),
             Ok(_) => panic!("OemSystemProperties::write succeeded unexpectedly"),
         }
     }
@@ -902,7 +901,7 @@ mod tests {
 
         match result {
             Err(OemUpdaterError::IoError { path_name, .. }) => assert_eq!(path_name, dir_path_str),
-            Err(e) => panic!("Expected IoError for path '{}', but got {:?}", dir_path_str, e),
+            Err(e) => panic!("Expected IoError for path '{dir_path_str}', but got {e:?}"),
             Ok(_) => panic!("MetadataWriterImpl::write_update_state succeeded unexpectedly"),
         }
     }

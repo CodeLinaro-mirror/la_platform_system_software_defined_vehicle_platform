@@ -1089,7 +1089,7 @@ mod grpc {
             socket_name: &str,
             volume_controls: Arc<VolumeControls>,
         ) -> Result<()> {
-            info!("starting GRPC server on unix:/dev/socket/{}", socket_name);
+            info!("starting GRPC server on unix:/dev/socket/{socket_name}");
 
             let socket = rustutils::sockets::android_get_control_socket(socket_name)?;
             let backlog = 4;

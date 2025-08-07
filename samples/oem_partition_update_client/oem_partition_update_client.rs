@@ -60,17 +60,17 @@ fn main() -> Result<(), Box<dyn Error>> {
         Commands::Commit => Ok(oem_updater.commit()?),
         Commands::GetCurrentSlot => {
             let slot = oem_updater.get_current_slot()?;
-            println!("Current slot: {:?}", slot);
+            println!("Current slot: {slot:?}");
             Ok(())
         }
         Commands::GetActiveSlot => {
             let slot = oem_updater.get_active_slot()?;
-            println!("Active slot: {:?}", slot);
+            println!("Active slot: {slot:?}");
             Ok(())
         }
         Commands::GetCurrentState => {
             let current_state = oem_updater.get_current_state()?;
-            println!("Current update state: {:?}", current_state);
+            println!("Current update state: {current_state:?}");
             Ok(())
         }
         Commands::WriteUpdatePayload { data, file_path } => {
@@ -79,7 +79,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 .create(true)
                 .truncate(true)
                 .open(file_path.clone())?;
-            writeln!(file, "{}", data)?;
+            writeln!(file, "{data}")?;
             println!("Sample data: {} written to {}", data, file_path.display());
             Ok(())
         }

@@ -60,7 +60,7 @@ fn main() -> Result<()> {
                 fps.push(format!("{:?}: {}", crtc, counter.current_fps()));
                 counter.reset();
             }
-            info!("FPS: {:?}", fps);
+            info!("FPS: {fps:?}");
             last_fps_print = now;
         }
     }

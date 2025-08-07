@@ -175,7 +175,7 @@ pub unsafe extern "C" fn ASDV_Status_create(
 ) -> NonNull<ASDV_Status> {
     // Panics if the provided status code is invalid.
     if !(ASDV_STATUS_OK..=ASDV_STATUS_UNAUTHENTICATED).contains(&status_code) {
-        panic!("Invalid status code: {}", status_code);
+        panic!("Invalid status code: {status_code}");
     }
 
     let status = match message {

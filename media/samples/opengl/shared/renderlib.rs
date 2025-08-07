@@ -478,7 +478,7 @@ impl RenderContext {
         // Page flip events are signaled on the DRM device file descriptor.
         let mut crtcs = Vec::new();
         let mut poll_fds = [rustix::event::PollFd::new(&self.device, rustix::event::PollFlags::IN)];
-        trace!("poll {:?}", poll_fds);
+        trace!("poll {poll_fds:?}");
         let ready_count = rustix::event::poll(
             poll_fds.as_mut(),
             Some(&rustix::event::Timespec { tv_sec: 1, tv_nsec: 0 }),
@@ -648,7 +648,7 @@ fn render_frame_state(sample_state: &mut SampleRenderState) -> Result<()> {
                 fps.push(format!("{:?}: {}", crtc, counter.current_fps()));
                 counter.reset();
             }
-            info!("FPS: {:?}", fps);
+            info!("FPS: {fps:?}");
             sample_state.last_fps_print = now;
         }
         frameidx += 1;

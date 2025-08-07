@@ -225,7 +225,7 @@ const TOTAL_BITMAP_HEADER_SIZE: usize = BITMAP_FILE_HEADER_SIZE + BITMAP_INFO_HE
 //
 // The pixel data has to be a multiple of [width] pixels long.
 fn make_bmp(pixels: &[u8], width: usize, pixel_format: DrmFourcc) -> Result<Vec<u8>> {
-    eprintln!("pixel format: {:?}", pixel_format);
+    eprintln!("pixel format: {pixel_format:?}");
     // BMP reverses rows, uses (A)BGR (big-endian, AKA RGB(A) little-endian), and assumes rows are
     // padded to multiple of 4B
     let (pixels, bytes_per_pixel) = match pixel_format {
@@ -318,20 +318,20 @@ fn save_framebuffer(
 ) -> Result<()> {
     let fb_bpp = device
         .get_framebuffer(fb_handle)
-        .with_context(|| format!("failed to get framebuffer {:?}", fb_handle))?
+        .with_context(|| format!("failed to get framebuffer {fb_handle:?}"))?
         .bpp();
     let bytes_per_pixel = usize::try_from(fb_bpp / 8)?;
 
     let fb_info = device
         .get_planar_framebuffer(fb_handle)
-        .with_context(|| format!("failed to get framebuffer {:?}", fb_handle))?;
+        .with_context(|| format!("failed to get framebuffer {fb_handle:?}"))?;
 
     let dmabuf_fds = fb_info.buffers().map(|handle_opt| {
         handle_opt
             .map(|handle| {
                 device
                     .buffer_to_prime_fd(handle, 0)
-                    .with_context(|| format!("failed to get prime fd for {:?}", handle))
+                    .with_context(|| format!("failed to get prime fd for {handle:?}"))
             })
             .transpose()
     });
@@ -363,13 +363,13 @@ fn save_framebuffer(
             offsets,
             fb_info.modifier().unwrap_or(gbm::Modifier::Linear),
         )
-        .with_context(|| format!("failed to import BO from DMA-BUFs {:?}", dmabuf_fds))?;
+        .with_context(|| format!("failed to import BO from DMA-BUFs {dmabuf_fds:?}"))?;
 
     let width = usize::try_from(width)?;
     save_as_bmp(
         output_path,
         &gbm_bo_read_pixels(device, &gbm_bo, bytes_per_pixel)
-            .with_context(|| format!("failed to read pixels of framebuffer {:?}", fb_handle))?,
+            .with_context(|| format!("failed to read pixels of framebuffer {fb_handle:?}"))?,
         width,
         fb_info.pixel_format(),
     )

@@ -7,9 +7,9 @@ use std::{collections::HashSet, process::Command};
 fn run_crashable() -> Result<()> {
     let proc_name = "sdv_crashable_for_tests";
 
-    let mut crashable_child = Command::new(format!("./{}", proc_name))
+    let mut crashable_child = Command::new(format!("./{proc_name}"))
         .spawn()
-        .context(format!("Failed to spawn {}", proc_name))?;
+        .context(format!("Failed to spawn {proc_name}"))?;
 
     crashable_child.wait().context("Failed to wait for crashable")?;
 

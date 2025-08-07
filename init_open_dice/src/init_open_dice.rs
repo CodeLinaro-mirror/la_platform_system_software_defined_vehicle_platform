@@ -87,7 +87,7 @@ fn main() {
     // the same line, making both context and cause visible in logcat.
     match run() {
         Ok(_) => log::info!("Exiting normally"),
-        Err(e) => log::error!("{:#}", e),
+        Err(e) => log::error!("{e:#}"),
     };
 }
 

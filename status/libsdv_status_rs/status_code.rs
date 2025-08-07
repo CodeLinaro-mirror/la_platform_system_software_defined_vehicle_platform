@@ -67,7 +67,7 @@ impl SdvStatusCode {
     /// Panics if `self` is not the same as OK value.
     pub fn expect(&self, msg: &'static str) {
         if *self != SdvStatusCode::Ok {
-            panic!("{}: {}", self, msg);
+            panic!("{self}: {msg}");
         }
     }
 

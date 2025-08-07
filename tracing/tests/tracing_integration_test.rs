@@ -37,12 +37,12 @@ fn spawn_perfetto_trace(config_txt_fname: &str, trace_fname: &str) -> Result<Chi
 
 /// Get the count of slices called `slice_name` in `trace_fname` by running a trace processor query.
 fn get_slice_count(trace_fname: &str, slice_name: &str) -> Result<u32> {
-    let query = format!("SELECT COUNT(*) AS count FROM slice WHERE name = \"{}\"", slice_name);
+    let query = format!("SELECT COUNT(*) AS count FROM slice WHERE name = \"{slice_name}\"");
 
     // We write the query into the test folder, it will be cleaned up by the test runner.
     let query_fname = format!("query-{}.sql", rand_suffix());
     fs::write(&query_fname, query)
-        .context(format!("Failed to write a query into {}", query_fname))?;
+        .context(format!("Failed to write a query into {query_fname}"))?;
     let _query_guard = make_file_deleter(&query_fname);
 
     let output = Command::new("./trace_processor_shell")
@@ -142,8 +142,8 @@ fn copy_tracing_cfg_into_perfetto_dir() -> Result<String> {
     let config_txt_fname =
         format!("/data/misc/perfetto-configs/perfetto_test_cfg-{}.pbtx", rand_suffix());
     std::fs::copy("perfetto_test_cfg.pbtx", &config_txt_fname)
-        .context(format!("Failed to copy perfetto_test_cfg.pbtx into {}", config_txt_fname))?;
-    println!("Copied the test Perfetto config to {}", config_txt_fname);
+        .context(format!("Failed to copy perfetto_test_cfg.pbtx into {config_txt_fname}"))?;
+    println!("Copied the test Perfetto config to {config_txt_fname}");
 
     Ok(config_txt_fname)
 }
@@ -169,7 +169,7 @@ fn run_process_and_collect_trace(proc_name: &str, trace_fname: &str) -> Result<F
     let _guard = lock.lock()?;
 
     // Now we start the trace.
-    println!("Recording a Perfetto trace into {}", trace_fname);
+    println!("Recording a Perfetto trace into {trace_fname}");
     let perfetto_child = spawn_perfetto_trace(&config_txt_fname, trace_fname)?;
 
     // Clean up the trace file after we're done.
@@ -178,11 +178,11 @@ fn run_process_and_collect_trace(proc_name: &str, trace_fname: &str) -> Result<F
     let trace_guard = make_file_deleter(trace_fname);
 
     // Run a sample that contains tracing events.
-    let traceable_child = Command::new(format!("./{}", proc_name))
+    let traceable_child = Command::new(format!("./{proc_name}"))
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .context(format!("Failed to spawn {}", proc_name))?;
+        .context(format!("Failed to spawn {proc_name}"))?;
 
     // Wait+check the traceable and Perfetto.
     let output =

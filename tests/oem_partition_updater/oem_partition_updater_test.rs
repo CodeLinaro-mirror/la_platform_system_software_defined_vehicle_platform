@@ -218,8 +218,7 @@ mod tests {
                 err,
                 OemUpdaterError::InvalidSlotError { ref slot_name } if *slot_name == *EMPTY_SLOT
             ),
-            "rollback() should return an InvalidSlotError, but it returned {:?}",
-            err
+            "rollback() should return an InvalidSlotError, but it returned {err:?}"
         );
     }
 
@@ -239,8 +238,7 @@ mod tests {
                 err,
                 OemUpdaterError::InvalidRequestError { ref reason } if *reason == "Invalid transition from RollbackReboot to Rollback"
             ),
-            "rollback() should return a InvalidRequestError, but it returned {:?}",
-            err
+            "rollback() should return a InvalidRequestError, but it returned {err:?}"
         );
     }
 

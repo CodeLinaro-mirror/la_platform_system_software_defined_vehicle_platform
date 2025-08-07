@@ -336,7 +336,7 @@ fn sdv_attestation_keymint_primitives_with_rsa_test() -> anyhow::Result<()> {
         .finish(Some(b"Some arbitrary input to be signed."), None, None, None, None)
         .context("Failed to finish sign operation")?;
     assert!(!signature.is_empty());
-    info!("Signature is: {:x?}", signature);
+    info!("Signature is: {signature:x?}");
     Ok(())
 }
 
@@ -384,7 +384,7 @@ fn sdv_attestation_keymint_primitives_with_ecdsa_test() -> anyhow::Result<()> {
         .finish(Some(b"Some arbitrary input to be signed."), None, None, None, None)
         .context("Failed to finish sign operation")?;
     assert!(!signature.is_empty());
-    info!("Signature is: {:x?}", signature);
+    info!("Signature is: {signature:x?}");
     Ok(())
 }
 

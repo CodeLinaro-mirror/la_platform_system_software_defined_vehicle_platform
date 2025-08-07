@@ -57,7 +57,7 @@ impl Default for Derive {
                     "The hardware-backed key (HBK) hex string must be 64 long, encoding 32 bytes"
                 );
                 let hbk = hex::decode(hbk).expect("The hardware-backed key (HBK) specified in the Android property is not a valid hex");
-                info!("The HBK is {:02x?}", hbk);
+                info!("The HBK is {hbk:02x?}");
                 Self { hbk }
             }
             None => {
@@ -65,7 +65,7 @@ impl Default for Derive {
                 let mut hbk = vec![0; 32];
                 let mut rng = BoringRng;
                 rng.fill_bytes(&mut hbk);
-                info!("The HBK is {:02x?}", hbk);
+                info!("The HBK is {hbk:02x?}");
                 Self { hbk }
             }
         }

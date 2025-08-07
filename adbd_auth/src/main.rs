@@ -90,7 +90,7 @@ fn process_message(sock: &OwnedFd, buf: [u8; 4096], bytes_read: usize) -> Result
         // Handle other message types from adbd if necessary.
         b"DC" => log::info!("Notified of disconnect for key."),
         b"CK" => log::info!("Notified of successful auth for key."),
-        _ => log::warn!("Received unknown command: {:?}", cmd),
+        _ => log::warn!("Received unknown command: {cmd:?}"),
     }
     Ok(())
 }

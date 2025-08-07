@@ -32,7 +32,7 @@ impl AudioMixerClient {
         // Must match the one used by the mixer service.
         let socket_path = "/dev/socket/sdv_audio_mixer";
         let env = Arc::new(EnvBuilder::new().build());
-        let channel = ChannelBuilder::new(env).connect(&format!("unix:{}", socket_path));
+        let channel = ChannelBuilder::new(env).connect(&format!("unix:{socket_path}"));
         let sdv_audio_mixer = GrpcAudioMixerClient::new(channel);
         Ok(Self { sdv_audio_mixer })
     }

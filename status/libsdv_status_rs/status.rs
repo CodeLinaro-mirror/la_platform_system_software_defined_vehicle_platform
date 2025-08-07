@@ -96,7 +96,7 @@ impl Display for SdvStatus {
         }
 
         if let Some(cause) = &self.cause {
-            write!(f, " (caused by {})", cause)?;
+            write!(f, " (caused by {cause})")?;
         }
 
         Ok(())
@@ -162,7 +162,7 @@ mod tests {
     fn create_status_without_error_message() {
         let status = SdvStatus::new(SdvStatusCode::AlreadyExists);
         assert_eq!(SdvStatusCode::AlreadyExists, status.status_code());
-        eprintln!("{:?}", status);
+        eprintln!("{status:?}");
     }
 
     #[test]
@@ -207,7 +207,7 @@ mod tests {
     #[test]
     fn test_display_trait_no_message() {
         let status = SdvStatus::new(SdvStatusCode::AlreadyExists);
-        assert_eq!(format!("{}", status), "SdvStatusCode::AlreadyExists(6)");
+        assert_eq!(format!("{status}"), "SdvStatusCode::AlreadyExists(6)");
     }
 
     #[test]
@@ -215,7 +215,7 @@ mod tests {
         let status =
             SdvStatus::with_message(SdvStatusCode::AlreadyExists, "Service Foo already registered");
         assert_eq!(
-            format!("{}", status),
+            format!("{status}"),
             "SdvStatusCode::AlreadyExists(6): Service Foo already registered"
         );
     }
@@ -225,7 +225,7 @@ mod tests {
         let status =
             SdvStatus::with_message(SdvStatusCode::AlreadyExists, "❌ Service Foo déjà enregistré");
         assert_eq!(
-            format!("{}", status),
+            format!("{status}"),
             "SdvStatusCode::AlreadyExists(6): ❌ Service Foo déjà enregistré"
         );
     }
