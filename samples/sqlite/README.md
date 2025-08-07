@@ -23,14 +23,14 @@ Rust and C++.
 3.  Observe the logs in logcat:
 
     ```bash
-    adb logcat -s sqlite_rust_sample_se.. -d
+    adb logcat -s com_sdv_google_sample_sqlite_SQliteRustSampleServiceBundle_instance-1 -d
     ```
 
     Output:
 
     ```
-    I sqlite_rust_sample_se..: Creating or opening database at /data/service_bundle_data/sqlite.db...
-    I sqlite_rust_sample_se..: Users stored in the database: [User { id: 1, name: "Monsieur Durand" }, User { id: 2, name: "Erika Mustermann" }, User { id: 3, name: "John Doe" }]
+    I com_sdv_google_sample_sqlite_SQliteRustSampleServiceBundle_instance-1: sqlite_rust_sample_service_bundle::sqlite_sample_service_bundle: Creating or opening database at "/data/service_bundle_data/com.sdv.google.sample.sqlite/SQliteRustSampleServiceBundle/sqlite.db"...
+    I com_sdv_google_sample_sqlite_SQliteRustSampleServiceBundle_instance-1: sqlite_rust_sample_service_bundle::sqlite_sample_service_bundle: Users stored in the database: [User { id: 1, name: "Monsieur Durand" }, User { id: 2, name: "Erika Mustermann" }, User { id: 3, name: "John Doe" }]
     ```
 
 4.  Start the C++ SQLite sample Service Bundle
@@ -42,15 +42,14 @@ Rust and C++.
 5.  Observe the logs in logcat:
 
     ```bash
-    adb logcat -s lifecycle_service_bundle_runner -d
+    adb logcat -s com_sdv_google_sample_sqlite_SQliteCppSampleServiceBundle_instance-1 -d
     ```
 
     Output:
 
     ```
-    I lifecycle_service_bundle_runner: SQLiteSampleServiceBundle::constructor
-    I lifecycle_service_bundle_runner: SQLiteSampleServiceBundle - creating or opening database
-    I lifecycle_service_bundle_runner: user ID: 1, user name: Monsieur Durand
-    I lifecycle_service_bundle_runner: user ID: 2, user name: Erika Mustermann
-    I lifecycle_service_bundle_runner: user ID: 3, user name: John Doe
+    I com_sdv_google_sample_sqlite_SQliteCppSampleServiceBundle_instance-1: SQLiteSampleServiceBundle - creating or opening database
+    I com_sdv_google_sample_sqlite_SQliteCppSampleServiceBundle_instance-1: user ID: 1, user name: Monsieur Durand
+    I com_sdv_google_sample_sqlite_SQliteCppSampleServiceBundle_instance-1: user ID: 2, user name: Erika Mustermann
+    I com_sdv_google_sample_sqlite_SQliteCppSampleServiceBundle_instance-1: user ID: 3, user name: John Doe
     ```
