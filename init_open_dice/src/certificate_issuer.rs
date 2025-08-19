@@ -3,7 +3,7 @@
 use crate::hwtrust_session::hwtrust_session;
 use anyhow::anyhow;
 use diced_open_dice::{
-    derive_cdi_private_key_seed, keypair_from_seed_multialg, Cdi, KeyAlgorithm, PrivateKeySeed,
+    derive_cdi_private_key_seed, keypair_from_seed, Cdi, DiceContext, KeyAlgorithm, PrivateKeySeed,
 };
 use hwtrust::{
     dice::Chain,
@@ -53,14 +53,14 @@ impl CertificateIssuer {
             }
             SignatureKind::Ec(EcKind::P256) => ec_private_key_from_seed(
                 &cdi_priv_key_seed,
-                KeyAlgorithm::EcdsaP256,
+                dice_context_with_subject_key_algirthm(KeyAlgorithm::EcdsaP256),
                 Nid::X9_62_PRIME256V1,
                 EC_P256_PRIVATE_KEY_SIZE,
                 EC_P256_COORD_SIZE,
             )?,
             SignatureKind::Ec(EcKind::P384) => ec_private_key_from_seed(
                 &cdi_priv_key_seed,
-                KeyAlgorithm::EcdsaP384,
+                dice_context_with_subject_key_algirthm(KeyAlgorithm::EcdsaP384),
                 Nid::SECP384R1,
                 EC_P384_PRIVATE_KEY_SIZE,
                 EC_P384_COORD_SIZE,
@@ -73,12 +73,12 @@ impl CertificateIssuer {
 
 fn ec_private_key_from_seed(
     seed: &PrivateKeySeed,
-    key_algorithm: KeyAlgorithm,
+    dice_context: DiceContext,
     curve_id: Nid,
     private_key_size: usize,
     coord_size: usize,
 ) -> anyhow::Result<PKey<Private>> {
-    let (pub_key, pkey) = keypair_from_seed_multialg(seed.as_array(), key_algorithm)?;
+    let (pub_key, pkey) = keypair_from_seed(Some(dice_context), seed.as_array())?;
     let private_number = BigNum::from_slice(&pkey.as_array()[0..private_key_size])?;
     let ec_group = EcGroup::from_curve_name(curve_id)?;
     let mut ctx = BigNumContext::new()?;
@@ -91,4 +91,11 @@ fn ec_private_key_from_seed(
     )?;
     let ec_key = EcKey::from_private_components(&ec_group, &private_number, &public_key)?;
     Ok(PKey::from_ec_key(ec_key)?)
+}
+
+fn dice_context_with_subject_key_algirthm(key_algorithm: KeyAlgorithm) -> DiceContext {
+    DiceContext {
+        authority_algorithm: key_algorithm, // must be set, but unused in this context
+        subject_algorithm: key_algorithm,
+    }
 }
