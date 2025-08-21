@@ -196,8 +196,6 @@ static void print_history_to_csv(std::vector<double>& cpu_usage_history,
 }
 
 static void print_summary_to_csv(UsageSummary summary, FILE* f) {
-    u64 total_mem = get_total_memory();
-
     fprintf(f, ",min,q1,med,q2,max,mean,\n");
     fprintf(f, "CPU usage,");
     for (int i = 0; i < SUMMARY_COUNT; ++i) {
