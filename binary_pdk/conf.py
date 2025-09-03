@@ -585,7 +585,7 @@ SAMPLE_MODULES: dict[str, dict[str, list[str]]] = {
       r"^com\.sdv\.oem\.user_preferences\.key.*$",
       r"^com\.sdv\.oem\.user_preferences\.linker_config.*$",
       r"^com\.sdv\.oem\.user_preferences\.manifest.*$",
-      r"^com\.sdv\.oem\.user_preferences\.orchestration.*$",
+      r"^com\.sdv\.oem\.user_preferences\.user_preferences_service_bundle\.orchestration.*$",
       r"^com\.sdv\.oem\.user_preferences\.user_preferences_service_bundle\.acl_policy.*$",
       r"^combined_sample_v1_catalog_files-someip-config\.binpb.*$",
       r"^combined_sample_v1_catalog_files-vsidl-config\.binpb.*$",
