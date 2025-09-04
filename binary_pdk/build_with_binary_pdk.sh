@@ -28,7 +28,6 @@ AUTOMOTIVE_SAMPLE_TARGETS=(
 
   # Automotive Services Diagnostics Samples
   "com.sdv.oem.sample.diagnostics"
-  "diag_v1_provider1_sample"
   "diag_v1_provider2_sample"
   "generate_vsidl_files_libdiagnostics_v1_sample_catalog_files"
   "generate_vsidl_files_single_bundle_com.sdv.oem.diagnostics.DiagnosticsAgent"
