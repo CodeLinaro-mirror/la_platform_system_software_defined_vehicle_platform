@@ -48,7 +48,6 @@ AUTOMOTIVE_SAMPLE_TARGETS=(
 
   # Automotive Services User Preferences Samples
   "com.sdv.oem.user_preferences"
-  "sdv_car_seats_service_stable"
   "libuser_preferences_service_stable"
   "libuser_controllable_service_impl_stable"
   "libuser_preferences_utils_stable"
