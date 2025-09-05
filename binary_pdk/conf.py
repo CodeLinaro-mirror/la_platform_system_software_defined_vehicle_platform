@@ -669,7 +669,6 @@ SAMPLE_MODULES: dict[str, dict[str, list[str]]] = {
       r"^rear_view_camera\.proto.*$",
       r"^sdv_combined_sample_generation_test.*$",
       r"^sdv_combined_sample_per_bundle_generation_test.*$",
-      r"^sdv_concal_sample_client.*$",
       r"^sdv_core_automotive_services_unit_concal_override_test.*$",
       r"^sdv_core_automotive_services_unit_concal_server_sample_test.*$",
       r"^sdv_core_automotive_services_unit_user_pref_test.*$",

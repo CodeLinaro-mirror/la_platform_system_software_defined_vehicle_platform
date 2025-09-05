@@ -24,7 +24,6 @@ EXIT_COULD_NOT_CREATE_TEMPDIR=3
 # These targets are sorted by automotive service and then alphabetically.
 AUTOMOTIVE_SAMPLE_TARGETS=(
   # Automotive Services Configuration and Calibration Samples
-  "sdv_concal_sample_client"
 
   # Automotive Services Diagnostics Samples
   "com.sdv.oem.sample.diagnostics"
