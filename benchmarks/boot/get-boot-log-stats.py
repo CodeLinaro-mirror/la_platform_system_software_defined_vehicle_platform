@@ -508,7 +508,7 @@ def get_timings_from_logcat(
       Stage(
           name='all-bundles-started',
           tag='sdv_orchestration_agent',
-          regex=r'Finished processing mode update Power with value "POWER_OFF_EXIT',
+          regex=r'Finished processing mode update Power: "POWER_OFF_EXIT',
       ),
       Stage(
           name='orch-started-parsing-vm-config',

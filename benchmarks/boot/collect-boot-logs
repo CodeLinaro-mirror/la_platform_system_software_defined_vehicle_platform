@@ -172,7 +172,7 @@ DRY_RUN=
 # Do that many VM reboots before starting data capture.
 WARMUP_RUNS=
 # Stop when the log line is reached. Default, message that signals successful boot.
-RUN_COMPLETE_LOG='Finished processing mode update Power with value "POWER_OFF_EXIT"'
+RUN_COMPLETE_LOG='Finished processing mode update Power: "POWER_OFF_EXIT"'
 # Capture simpleperf profile of each boot.
 USE_SIMPLEPERF=
 # Capture perfetto traces of each boot.
