@@ -835,9 +835,6 @@ SAMPLE_MODULES: dict[str, dict[str, list[str]]] = {
       r"^someip_catalog_protos.*$",
       r"^someip_catalog_protos_with_bp_file.*$",
     ],
-    "samples/some_ip/middleware/**/*": [
-      r"^middleware_someip_sample.*$",
-    ],
     "samples/some_ip/generated_rs/com/sdv/google/sample/someip/rear_tire_service/**/*": [
       r"^libsdv_mw_rs_com_sdv_google_sample_someip_rear_tire_service.*$",
     ],

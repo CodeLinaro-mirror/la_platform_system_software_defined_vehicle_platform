@@ -54,9 +54,6 @@ AUTOMOTIVE_SAMPLE_TARGETS=(
   "vpm_power_state_client"
   "vpm_vehicle_state_client"
   "vepsm"
-
-  # CoreServices Some/IP samples
-  "middleware_someip_sample"
 )
 
 # Log an error message to stderr.
