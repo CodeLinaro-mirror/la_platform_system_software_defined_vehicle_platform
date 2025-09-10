@@ -595,6 +595,7 @@ SAMPLE_MODULES: dict[str, dict[str, list[str]]] = {
       r"^combined_sample_v1_catalog_files-vsidl-config\.binpb.*$",
       r"^combined_sample_v1_catalog_files.*$",
       r"^combined_sample_v1_protos.*$",
+      r"^concal_sample_orch_config.*$",
       r"^diag_sample@defaults.*$",
       r"^generate_vsidl_files_combined_sample_v1_catalog_files.*$",
       r"^generate_vsidl_files_libdiagnostics_update_sample_catalog_files_V2.*$",
