@@ -992,12 +992,13 @@ struct Args {
 }
 
 fn get_config(config_path: &Path) -> Result<Config> {
-    let config_path =
-        if let Some(path) = rustutils::system_properties::read("ro.boot.sdv.audio_mixer_config")? {
-            &PathBuf::from(path)
-        } else {
-            config_path
-        };
+    let config_path = if let Some(path) =
+        rustutils::android::system_properties::read("ro.boot.sdv.audio_mixer_config")?
+    {
+        &PathBuf::from(path)
+    } else {
+        config_path
+    };
 
     info!("loading audio mixer config from path: {}", config_path.display());
     let config = match std::fs::read_to_string(config_path) {
@@ -1091,7 +1092,7 @@ mod grpc {
         ) -> Result<()> {
             info!("starting GRPC server on unix:/dev/socket/{socket_name}");
 
-            let socket = rustutils::sockets::android_get_control_socket(socket_name)?;
+            let socket = rustutils::android::sockets::android_get_control_socket(socket_name)?;
             let backlog = 4;
             // SAFETY: socket is an unix domain socket coming from a successful
             // android_get_control_socket call.

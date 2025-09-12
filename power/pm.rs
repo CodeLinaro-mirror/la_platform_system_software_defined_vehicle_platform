@@ -4,7 +4,7 @@
 use anyhow::{anyhow, bail, Result};
 use log::{error, info};
 use mockall::automock;
-use rustutils::system_properties;
+use rustutils::android::system_properties;
 use std::fs::{File, OpenOptions};
 use std::io::prelude::*;
 use std::io::Write;
