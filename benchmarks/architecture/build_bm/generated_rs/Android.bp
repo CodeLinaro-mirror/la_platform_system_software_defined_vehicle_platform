@@ -1,0 +1,29 @@
+// Copyright 2025 Google LLC
+
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+genrule {
+    name: "vsidlc_platform_benchmark_big_catalog",
+    srcs: [
+        ":platform_benchmark_big_catalog",
+        ":sdv_vsidl_v1_protos",
+        ":vsidl_catalog_benchmark_big_protos",
+    ],
+    tools: [
+        "vsidlc",
+        "soong_zip",
+        "generate_zip_catalog",
+    ],
+    out: [
+        "generated_rs.zip",
+    ],
+    cmd: "bash $(location generate_zip_catalog) " +
+        "$(location vsidlc) " +
+        "$(location soong_zip) " +
+        "'$(locations :platform_benchmark_big_catalog)' " +
+        "$(genDir) " +
+        "$(out)" +
+        " '$(locations :vsidl_catalog_benchmark_big_protos)'",
+}
