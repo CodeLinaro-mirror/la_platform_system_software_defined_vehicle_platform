@@ -894,6 +894,12 @@ SDV_MODULES_TEMPLATES = {
   "libsdvgatewayclient": {
     "export_include_dirs": ["libsdvgatewayclient/include"]
   },
+  # telemetry java client app
+  "TelemetryJavaClientApp": {
+    "privileged": True,
+    "presigned": True,
+    "preprocessed": True,
+  },
   # telemetry sample app on the vendor partition
   "telemetry_java_sample_ivi_publisher": {
     "privileged": True,
