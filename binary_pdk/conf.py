@@ -510,8 +510,8 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_telemetry_proto_rust.*$",
     ],
     "simulator/proto/**/*": [
-      r"^libsdv_telemetry_proto_simulation_publisher_python.*$",
-      r"^libsdv_telemetry_proto_simulation_publisher.*$",
+      r"^libsdv_telemetry_simulator_proto_python.*$",
+      r"^libsdv_telemetry_simulator_proto.*$",
     ],
   }
 }
