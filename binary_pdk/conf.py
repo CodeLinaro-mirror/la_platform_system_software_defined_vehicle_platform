@@ -451,6 +451,7 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_vsidl_common.*$",
     ],
     "vsidl/middleware/**/*": [
+      r"^libsdv_mw_clientlib.*$",
       r"^libsdv_mw_local_comms.*$",
       r"^libsdv_mw_rs_comms.*$",
       r"^libsdv_mw_rs_sdv_comms.*$",
