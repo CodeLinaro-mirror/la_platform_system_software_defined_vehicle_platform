@@ -25,8 +25,9 @@ rust_defaults {
     defaults_visibility: ["//visibility:private"],
 }
 
+// Internal module for testing only.
 rust_defaults {
-    name: "sdv_tracing@enabled_rust_defaults",
+    name: "sdv_tracing_test@enabled_rust_defaults",
     defaults: [
         "sdv_tracing_rust_defaults_base",
     ],
@@ -34,25 +35,35 @@ rust_defaults {
         "libtracing",
         "libtracing_core",
     ],
+    visibility: [
+        "//system/software_defined_vehicle/platform/tracing:__subpackages__",
+    ],
 }
 
+// Internal module for testing only.
 rust_defaults {
-    name: "sdv_tracing@disabled_rust_defaults",
+    name: "sdv_tracing_test@disabled_rust_defaults",
     defaults: [
         "sdv_tracing_rust_defaults_base",
     ],
     rustlibs: [
         "libtracing_max_level_off",
     ],
+    visibility: [
+        "//system/software_defined_vehicle/platform/tracing:__subpackages__",
+    ],
 }
 
+// Modules in SDV should use this for tracing feature.
 rust_defaults {
     name: "sdv_tracing@rust_defaults",
     defaults: [
-        // By default we leave the tracing macros enabled. We will probably want to
-        // replace this in the future to change the behavior based on conditions such
-        // as release vs debug builds.
-        // Can be changed manually to enable or disable tracing across SDV projects.
-        "sdv_tracing@enabled_rust_defaults",
+        "sdv_tracing_rust_defaults_base",
     ],
+    rustlibs: select(product_variable("debuggable"), {
+        // userdebug and eng builds
+        true: ["libtracing"],
+        // user builds
+        false: ["libtracing_max_level_off"],
+    }),
 }

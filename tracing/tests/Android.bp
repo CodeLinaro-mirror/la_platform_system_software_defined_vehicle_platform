@@ -19,7 +19,7 @@ rust_binary {
     srcs: ["traceable.rs"],
     defaults: [
         "sdv@rust_defaults",
-        "sdv_tracing@enabled_rust_defaults",
+        "sdv_tracing_test@enabled_rust_defaults",
     ],
 }
 
@@ -28,7 +28,7 @@ rust_binary {
     srcs: ["traceable.rs"],
     defaults: [
         "sdv@rust_defaults",
-        "sdv_tracing@disabled_rust_defaults",
+        "sdv_tracing_test@disabled_rust_defaults",
     ],
 }
 
