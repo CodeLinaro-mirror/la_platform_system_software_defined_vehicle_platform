@@ -425,7 +425,9 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^sdv_someip_stack_agent.*$",
       r"^vsomeip_config\.json.*$",
     ],
-
+    "tools/vsidlc/src/scripts/*": [
+      r"^extract_catalog_zip.*$",
+    ],
     "update_manager/catalog/*": [
       r"^libupdate_manager_api.*$",
       r"^libupdate_manager_protos.*$",
