@@ -54,12 +54,24 @@ rust_defaults {
     ],
 }
 
-// Modules in SDV should use this for tracing feature.
+// For Rust modules in SDV that initialize the global tracing subscriber and
+// also write trace events. This is typically used by main binaries or Service
+// Bundles that own the tracing setup for a process.
+//
+// It provides dependencies for both subscriber setup and code instrumentation.
 rust_defaults {
     name: "sdv_tracing@rust_defaults",
     defaults: [
         "sdv_tracing_rust_defaults_base",
+        "sdv_tracing_instrument@rust_defaults",
     ],
+}
+
+// For Rust modules in SDV that only write traces (i.e., are instrumented for
+// tracing) but do not initialize the tracing subscriber. This provides the
+// `tracing` crate.
+rust_defaults {
+    name: "sdv_tracing_instrument@rust_defaults",
     rustlibs: select(product_variable("debuggable"), {
         // userdebug and eng builds
         true: ["libtracing"],
