@@ -97,6 +97,9 @@ pub fn build_ta() -> kmr_ta::KeyMintTa {
         // No support for converting previous implementation's keyblobs.
         legacy_key: None,
         rpc,
+        // Don't support FRP
+        frp_secret_storage: None,
+        frp_data_storage: None,
     };
     KeyMintTa::new(hw_info, RpcInfo::V3(rpc_info_v3), boringssl_crypto_impls(), dev)
 }
