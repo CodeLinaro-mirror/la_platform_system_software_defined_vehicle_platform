@@ -1,20 +1,30 @@
 // Copyright 2024 Google LLC
 
-use anyhow::{Context, Result};
-use std::{path::Path, process::Command};
+use anyhow::{anyhow, Context, Result};
+use std::{path::Path, path::PathBuf, process::Command};
 
 const BUGREPORTS_DIRECTORY: &str = "/data/local/tmp/bugreports";
+const UNZIP_DIRECTORY: &str = "/data/local/tmp/bugreports/unzipped";
 const BUGREPORTZ_COMMAND: &str = "bugreportz";
+
+/// Executes a shell command and checks for execution success.
+fn execute_shell_command(command: &mut Command) -> Result<()> {
+    let output = command.output().context(format!("Failed to execute command: {:?}", command))?;
+    if !output.status.success() {
+        return Err(anyhow!(
+            "{:?} failed with status: {:?}\nstdout: {}\nstderr: {}",
+            command,
+            output.status,
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        ));
+    }
+    Ok(())
+}
 
 /// Creates a bugreport by calling bugreportz on the device
 fn create_bugreport() -> Result<()> {
-    let mut child_process = Command::new(BUGREPORTZ_COMMAND)
-        .spawn()
-        .context(format!("Failed to spawn {BUGREPORTZ_COMMAND}"))?;
-
-    child_process.wait().context("Failed to wait for {BUGREPORTZ_COMMAND}")?;
-
-    Ok(())
+    execute_shell_command(&mut Command::new(BUGREPORTZ_COMMAND))
 }
 
 /// Remove the bugreports directory along with any the pre-existing bugreports.
@@ -27,31 +37,67 @@ fn clear_bugreports() -> Result<()> {
         .context(format!("Could not remove {BUGREPORTS_DIRECTORY}"))
 }
 
-/// Returns whether a bugreport zip archive exist within the BUGREPORTS_DIRECTORY
-fn bugreport_zip_exists() -> Result<bool> {
-    for entry in
-        std::fs::read_dir(BUGREPORTS_DIRECTORY).context("Could not read {BUGREPORTS_DIRECTORY}")?
-    {
-        let path = entry?.path();
-        let extension = path.extension();
-        if let Some(extension_str) = extension.and_then(|osstr| osstr.to_str()) {
-            if extension_str.to_lowercase() == "zip" {
-                return Ok(true);
-            }
+/// Returns the path to the bugreport zip archive within the BUGREPORTS_DIRECTORY
+fn bugreport_zip_path() -> Result<PathBuf> {
+    let zip_files: Vec<PathBuf> = std::fs::read_dir(BUGREPORTS_DIRECTORY)
+        .context("Could not read {BUGREPORTS_DIRECTORY}")?
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "zip"))
+        .collect();
+
+    match zip_files.len() {
+        1 => Ok(zip_files.into_iter().next().unwrap()),
+        0 => Err(anyhow!("bugreport zip not found")),
+        _ => Err(anyhow!("Multiple zip entries found: {:?}", zip_files)),
+    }
+}
+
+fn unpack_bugreport_text(zip_path: &PathBuf) -> Result<String> {
+    // The ziptool is installed as "data_bin" along with the test, so it's location is relative to
+    // the test's working directory.
+    execute_shell_command(
+        Command::new("./ziptool").arg("unzip").arg("-d").arg(UNZIP_DIRECTORY).arg(zip_path),
+    )?;
+
+    let bugreport_text_path = PathBuf::from(UNZIP_DIRECTORY)
+        .join(zip_path.file_stem().context("Bugreport zip has no file stem")?)
+        .with_extension("txt");
+    std::fs::read_to_string(bugreport_text_path).context("Could not read bugreport text")
+}
+
+/// The test generates a single bugreport and does assertions on that, because:
+/// 1. it takes quite a lot of time to generate and unpack a bugreport
+/// 2. it seems that there's a delay before bugreport can be successfully called again, so the
+///    test would have to add some waiting logic, which would add complecity and execution time.
+#[test]
+fn bugreport_contains_service_dumps() -> Result<()> {
+    const SERVICE_NAMES: &[&str] = &[
+        "google.sdv.data_tunnel.IAgentService/default",
+        "google.sdv.someip_load_indicators.ISomeIpLoadIndicators/default",
+        "com.google.sdv.ISdvAgent/someip_broker",
+        "google.sdv.service_discovery.discovery.IServiceDiscoveryAgent/default",
+        "com.google.sdv.ISdvAgent/orch",
+        "google.sdv.lifecycle.ILifecycleManager/default",
+    ];
+
+    clear_bugreports()?;
+    create_bugreport()?;
+    let bugreport_path = bugreport_zip_path()?;
+    let text = unpack_bugreport_text(&bugreport_path)?;
+
+    let mut failures = Vec::new();
+    for &service_name in SERVICE_NAMES {
+        // Asserting on the prefix of the first line of the dump as well, to verify that the dump
+        // is actually there.
+        let expected_dump_header =
+            format!("DUMP OF SERVICE {service_name}:\nService host process PID");
+        if !text.contains(&expected_dump_header) {
+            failures.push(format!("Missing dump for service: '{service_name}'"));
         }
     }
 
-    Ok(false)
-}
-
-#[test]
-fn bugreportz_creates_bugreport() -> Result<()> {
-    clear_bugreports()?;
-
-    create_bugreport()?;
-
-    let bugreport_created = bugreport_zip_exists()?;
-    assert!(bugreport_created);
+    assert_eq!(failures, Vec::<String>::new());
 
     Ok(())
 }
