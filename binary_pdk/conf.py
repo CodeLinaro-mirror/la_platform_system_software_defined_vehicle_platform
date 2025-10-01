@@ -370,10 +370,10 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     "service_bundles_registry/aidl/**/*": [
       r"^google\.sdv\.service_bundles_registry.*$"
     ],
-    "service_bundles_registry/clientlib/Android.bp": [
+    "service_bundles_registry/clientlib/**/*": [
+      r"^libcxx_service_bundle_metadata_bridge.*$",
       r"^libsdv_service_bundle_metadata.*$",
     ],
-    "service_bundles_registry/clientlib/src/lib.rs": [],
     "service_bundles_registry/proto/Android.bp": [
       r"^libsdv_service_bundles_manifest_proto.*$",
     ],
