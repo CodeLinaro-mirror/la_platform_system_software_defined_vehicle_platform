@@ -60,10 +60,12 @@ fn unpack_bugreport_text(zip_path: &PathBuf) -> Result<String> {
         Command::new("./ziptool").arg("unzip").arg("-d").arg(UNZIP_DIRECTORY).arg(zip_path),
     )?;
 
-    let bugreport_text_path = PathBuf::from(UNZIP_DIRECTORY)
-        .join(zip_path.file_stem().context("Bugreport zip has no file stem")?)
-        .with_extension("txt");
-    std::fs::read_to_string(bugreport_text_path).context("Could not read bugreport text")
+    let mut bugreport_text_filename =
+        zip_path.file_stem().context("Bugreport zip has no file stem")?.to_owned();
+    bugreport_text_filename.push(".txt");
+    let bugreport_text_path = PathBuf::from(UNZIP_DIRECTORY).join(bugreport_text_filename);
+    std::fs::read_to_string(bugreport_text_path.clone())
+        .context(format!("Could not read bugreport text from {bugreport_text_path:?}"))
 }
 
 /// The test generates a single bugreport and does assertions on that, because:
