@@ -249,8 +249,6 @@ rust_defaults {
         "rust/logger.rs",
     ],
     rustlibs: [
-        "liblogger",
-        "liblog_rust",
         "libsdv_status_rs",
     ],
     shared_libs: [
@@ -258,13 +256,6 @@ rust_defaults {
     ],
 
     host_supported: true,
-}
-
-// The library that should be used for logging from SDV Rust code.
-rust_library {
-    name: "libsdv_log_rust",
-    defaults: ["sdv_log_rust_defaults"],
-
     vendor_available: true,
     product_available: true,
     apex_available: [
@@ -274,9 +265,35 @@ rust_library {
     min_sdk_version: "34",
 }
 
+// The library for logging from SDV Rust code.
+// Logs with all levels are allowed.
+rust_library {
+    name: "libsdv_log_rust",
+    defaults: ["sdv_log_rust_defaults"],
+    rustlibs: [
+        "liblogger",
+        "liblog_rust",
+    ],
+}
+
+// The library for logging from SDV Rust code.
+// Logs with a level larger than INFO will be filtered out.
+rust_library {
+    name: "libsdv_log_rust_max_level_info",
+    defaults: ["sdv_log_rust_defaults"],
+    rustlibs: [
+        "liblogger_max_level_info",
+        "liblog_rust_max_level_info",
+    ],
+}
+
 rust_test {
     name: "sdv_core_platform_unit_log_rust_test",
     defaults: ["sdv_log_rust_defaults"],
+    rustlibs: [
+        "liblogger",
+        "liblog_rust",
+    ],
     team: "trendy_team_automotive",
     flags: [
         // The different test methods need to run in different processes
