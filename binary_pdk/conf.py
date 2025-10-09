@@ -309,6 +309,11 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^google\.sdv\.rpc-aidl.*$",
     ],
 
+    # sample libraries
+    "samples/some_ip/generated_rs/Android.bp": [
+      r"^vsidlc_someip_catalog_protos_with_bp_file.*$",
+    ],
+
     # Common SDV libraries
     "sdv/Android.bp": [],
     "sdv/src/*": [
