@@ -81,6 +81,9 @@ fn bugreport_contains_service_dumps() -> Result<()> {
         "google.sdv.service_discovery.discovery.IServiceDiscoveryAgent/default",
         "com.google.sdv.ISdvAgent/orch",
         "google.sdv.lifecycle.ILifecycleManager/default",
+        "com.google.sdv.ISdvAgent/hm",
+        "com.google.sdv.ISdvAgent/vsidl_provider",
+        "com.google.sdv.ISdvAgent/diagnostics",
     ];
 
     clear_bugreports()?;
