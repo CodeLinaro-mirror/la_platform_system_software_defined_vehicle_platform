@@ -902,6 +902,11 @@ SDV_MODULES_TEMPLATES = {
     "privileged": True,
     "presigned": True,
     "preprocessed": True,
+    # required to fix linting error
+    "optional_uses_libs": [
+      "androidx.window.extensions",
+      "androidx.window.sidecar",
+    ],
   },
   # telemetry sample app on the vendor partition
   "telemetry_java_sample_ivi_publisher": {
