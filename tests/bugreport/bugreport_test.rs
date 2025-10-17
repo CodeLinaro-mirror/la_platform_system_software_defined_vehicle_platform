@@ -84,6 +84,11 @@ fn bugreport_contains_service_dumps() -> Result<()> {
         "com.google.sdv.ISdvAgent/hm",
         "com.google.sdv.ISdvAgent/vsidl_provider",
         "com.google.sdv.ISdvAgent/diagnostics",
+        "google.sdv.rpc.IRpcAgent/default",
+        "google.sdv.vpm.IPowerStateClientApi/default",
+        "google.sdv.service_bundles_registry.IRegistry/default",
+        "google.sdv.someip.ISomeIpStack/default",
+        "google.sdv.telemetry.ITelemetryService/default",
     ];
 
     clear_bugreports()?;
