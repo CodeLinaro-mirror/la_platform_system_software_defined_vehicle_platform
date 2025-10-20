@@ -221,6 +221,13 @@ if [ "${PREPROVISIONED}" != "none" ]; then
   PARAMS="${PARAMS} androidboot.sdv.ignore_avb_state=true"
 fi
 
+# Similar to an OEM setup, start someip agents only on one SDV Instance
+if [ "${SDV_INSTANCE_NAME}" = "instance1" ]; then
+  PARAMS="${PARAMS} androidboot.sdv.someip.enable=true"
+else
+  PARAMS="${PARAMS} androidboot.sdv.someip.enable=false"
+fi
+
 # Exit if a command fails
 set -e
 
