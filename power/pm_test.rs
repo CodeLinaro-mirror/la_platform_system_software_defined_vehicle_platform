@@ -4,7 +4,7 @@ mod pm;
 use crate::pm::PlatformPower;
 use crate::pm::PlatformPowerController;
 use crate::pm::SuspendMode;
-use rustutils::system_properties;
+use rustutils::android::system_properties;
 use std::fs;
 use std::fs::File;
 use std::io::{Read, Write};

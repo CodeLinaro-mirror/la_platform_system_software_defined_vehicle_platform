@@ -7,11 +7,21 @@ package {
     default_applicable_licenses: ["sdv_license"],
 }
 
+genrule {
+    name: "libsdv_mw_rs_com_sdv_google_benchmark_rpc0_rs",
+    tools: ["extract_catalog_zip"],
+    srcs: [":vsidlc_platform_benchmark_big_catalog"],
+    out: [
+        "service_bundle.rs",
+    ],
+    cmd: "$(location extract_catalog_zip) $(in) --service-bundle com.sdv.google.benchmark RPC0",
+}
+
 rust_library {
     name: "libsdv_mw_rs_com_sdv_google_benchmark_rpc0",
     crate_name: "sdv_mw_rs_com_sdv_google_benchmark_rpc0",
     srcs: [
-        "service_bundle.rs",
+        ":libsdv_mw_rs_com_sdv_google_benchmark_rpc0_rs{service_bundle.rs}",
     ],
     rustlibs: [
         "libprotobuf",
@@ -29,11 +39,19 @@ rust_library {
     min_sdk_version: "35",
 }
 
+genrule {
+    name: "libcom_sdv_google_benchmark_benchmark_service0_rpc_rs_src",
+    tools: ["extract_catalog_zip"],
+    srcs: [":vsidlc_platform_benchmark_big_catalog"],
+    out: ["lib.rs"],
+    cmd: "$(location extract_catalog_zip) $(in) --rpc com.sdv.google.benchmark RPC0 BenchmarkService0",
+}
+
 rust_library {
     name: "libcom_sdv_google_benchmark_benchmark_service0_rpc_rs",
     crate_name: "com_sdv_google_benchmark_benchmark_service0_rpc",
     srcs: [
-        "benchmark_service0/lib.rs",
+        ":libcom_sdv_google_benchmark_benchmark_service0_rpc_rs_src",
     ],
     rustlibs: [
         "libsdv_rs",

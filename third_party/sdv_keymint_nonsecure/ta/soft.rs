@@ -50,7 +50,7 @@ pub struct Derive {
 
 impl Default for Derive {
     fn default() -> Self {
-        match rustutils::system_properties::read("ro.boot.sdv.keymint.rpc.hbk").unwrap() {
+        match rustutils::android::system_properties::read("ro.boot.sdv.keymint.rpc.hbk").unwrap() {
             Some(hbk) => {
                 assert!(
                     hbk.len() == 64,

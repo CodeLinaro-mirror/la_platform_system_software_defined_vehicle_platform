@@ -10,7 +10,7 @@ use crate::oem_updater_error::OemUpdaterError;
 
 use log::{error, info};
 #[cfg(not(test))]
-use rustutils::system_properties;
+use rustutils::android::system_properties;
 use std::convert::{Into, TryFrom};
 use std::fmt::{self, Debug};
 use std::fs::{read_to_string, OpenOptions};

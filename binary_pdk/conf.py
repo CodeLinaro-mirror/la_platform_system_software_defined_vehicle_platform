@@ -265,6 +265,7 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     # Lifecycle Manager
     "lifecycle_management/aidl/**/*": [
       r"^google\.sdv\.lifecycle.*$",
+      r"^google\.sdv\.service_bundles\.identity.*$",
     ],
     "lifecycle_management/clientlib/scheduling/Android.bp": [
       r"^libsdv_service_bundles_scheduling.*$",
@@ -369,10 +370,10 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     "service_bundles_registry/aidl/**/*": [
       r"^google\.sdv\.service_bundles_registry.*$"
     ],
-    "service_bundles_registry/clientlib/Android.bp": [
+    "service_bundles_registry/clientlib/**/*": [
+      r"^libcxx_service_bundle_metadata_bridge.*$",
       r"^libsdv_service_bundle_metadata.*$",
     ],
-    "service_bundles_registry/clientlib/src/lib.rs": [],
     "service_bundles_registry/proto/Android.bp": [
       r"^libsdv_service_bundles_manifest_proto.*$",
     ],
@@ -424,7 +425,9 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^sdv_someip_stack_agent.*$",
       r"^vsomeip_config\.json.*$",
     ],
-
+    "tools/vsidlc/src/scripts/*": [
+      r"^extract_catalog_zip.*$",
+    ],
     "update_manager/catalog/*": [
       r"^libupdate_manager_api.*$",
       r"^libupdate_manager_protos.*$",
@@ -450,6 +453,7 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_vsidl_common.*$",
     ],
     "vsidl/middleware/**/*": [
+      r"^libsdv_mw_clientlib.*$",
       r"^libsdv_mw_local_comms.*$",
       r"^libsdv_mw_rs_comms.*$",
       r"^libsdv_mw_rs_sdv_comms.*$",
@@ -509,8 +513,8 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_telemetry_proto_rust.*$",
     ],
     "simulator/proto/**/*": [
-      r"^libsdv_telemetry_proto_simulation_publisher_python.*$",
-      r"^libsdv_telemetry_proto_simulation_publisher.*$",
+      r"^libsdv_telemetry_simulator_proto_python.*$",
+      r"^libsdv_telemetry_simulator_proto.*$",
     ],
   }
 }
@@ -575,25 +579,27 @@ SAMPLE_MODULES: dict[str, dict[str, list[str]]] = {
       r"^com\.sdv\.oem\.sample\.diagnostics\.linker_config.*$",
       r"^com\.sdv\.oem\.sample\.diagnostics\.manifest.*$",
       r"^com\.sdv\.oem\.sample\.diagnostics\.provider1\.acl_policy.*$",
+      r"^com\.sdv\.oem\.sample\.diagnostics\.provider2\.acl_policy.*$",
       r"^com\.sdv\.oem\.sample\.diagnostics\.sample_bundle\.acl_policy.*$",
       r"^com\.sdv\.oem\.user_preferences.*$",
       r"^com\.sdv\.oem\.user_preferences\.car_seats_service\.acl_policy.*$",
+      r"^com\.sdv\.oem\.user_preferences\.car_seats_service\.orchestration.*$",
       r"^com\.sdv\.oem\.user_preferences\.certificate.*$",
       r"^com\.sdv\.oem\.user_preferences\.hmi_service\.acl_policy.*$",
+      r"^com\.sdv\.oem\.user_preferences\.hmi_service\.orchestration.*$",
       r"^com\.sdv\.oem\.user_preferences\.hvac_service\.acl_policy.*$",
+      r"^com\.sdv\.oem\.user_preferences\.hvac_service\.orchestration.*$",
       r"^com\.sdv\.oem\.user_preferences\.key.*$",
       r"^com\.sdv\.oem\.user_preferences\.linker_config.*$",
       r"^com\.sdv\.oem\.user_preferences\.manifest.*$",
-      r"^com\.sdv\.oem\.user_preferences\.orchestration.*$",
+      r"^com\.sdv\.oem\.user_preferences\.user_preferences_service_bundle\.orchestration.*$",
       r"^com\.sdv\.oem\.user_preferences\.user_preferences_service_bundle\.acl_policy.*$",
       r"^combined_sample_v1_catalog_files-someip-config\.binpb.*$",
       r"^combined_sample_v1_catalog_files-vsidl-config\.binpb.*$",
       r"^combined_sample_v1_catalog_files.*$",
       r"^combined_sample_v1_protos.*$",
+      r"^concal_sample_orch_config.*$",
       r"^diag_sample@defaults.*$",
-      r"^diag_v1_provider1_sample.*$",
-      r"^diag_v1_provider2_sample.*$",
-      r"^diag_v1_samples@rust_defaults.*$",
       r"^generate_vsidl_files_combined_sample_v1_catalog_files.*$",
       r"^generate_vsidl_files_libdiagnostics_update_sample_catalog_files_V2.*$",
       r"^generate_vsidl_files_libdiagnostics_update_sample_catalog_files.*$",
@@ -664,15 +670,14 @@ SAMPLE_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libuser_preferences_stable@rust_defaults.*$",
       r"^libuser_preferences_utils_stable.*$",
       r"^rear_view_camera\.proto.*$",
-      r"^sdv_car_seats_service_stable.*$",
       r"^sdv_combined_sample_generation_test.*$",
       r"^sdv_combined_sample_per_bundle_generation_test.*$",
-      r"^sdv_concal_sample_client.*$",
       r"^sdv_core_automotive_services_unit_concal_override_test.*$",
       r"^sdv_core_automotive_services_unit_concal_server_sample_test.*$",
       r"^sdv_core_automotive_services_unit_user_pref_test.*$",
-      r"^sdv_hmi_service_stable.*$",
       r"^sdv_hvac_service_stable.*$",
+      r"^user_preferences_samples_orch_config.*$",
+      r"^diagnostics_provider1_sample_orch_config.*$",
       r"^vepsm.*$",
       r"^vpm_power_state_client.*$",
       r"^vpm_vehicle_state_client.*$",
@@ -834,9 +839,6 @@ SAMPLE_MODULES: dict[str, dict[str, list[str]]] = {
       r"^someip_catalog_protos.*$",
       r"^someip_catalog_protos_with_bp_file.*$",
     ],
-    "samples/some_ip/middleware/**/*": [
-      r"^middleware_someip_sample.*$",
-    ],
     "samples/some_ip/generated_rs/com/sdv/google/sample/someip/rear_tire_service/**/*": [
       r"^libsdv_mw_rs_com_sdv_google_sample_someip_rear_tire_service.*$",
     ],
@@ -895,8 +897,25 @@ SDV_MODULES_TEMPLATES = {
   "libsdvgatewayclient": {
     "export_include_dirs": ["libsdvgatewayclient/include"]
   },
+  # telemetry java client app
+  "TelemetryJavaClientApp": {
+    "privileged": True,
+    "presigned": True,
+    "preprocessed": True,
+    # required to fix linting error
+    "optional_uses_libs": [
+      "androidx.window.extensions",
+      "androidx.window.sidecar",
+    ],
+  },
   # telemetry sample app on the vendor partition
   "telemetry_java_sample_ivi_publisher": {
+    "privileged": True,
+    "presigned": True,
+    "preprocessed": True,
+  },
+  # telemetry sample app on the vendor partition
+  "telemetry_java_sdk_sample_ivi_publisher": {
     "privileged": True,
     "presigned": True,
     "preprocessed": True,

@@ -78,6 +78,7 @@ rust_test_host {
     test_suites: [
         "automotive-sdv-tests",
         "general-tests",
+        "sdv-host-unit-tests",
     ],
     test_options: {
         unit_test: true,

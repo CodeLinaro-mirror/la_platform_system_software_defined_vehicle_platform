@@ -105,7 +105,7 @@ fn ed25519_public_key_to_cose_key(public_key: &[u8]) -> CoseKey {
 pub fn uds_public_key_from_uds(uds: &Cdi) -> Result<CoseKey> {
     let private_key_seed = derive_cdi_private_key_seed(uds)
         .context("In uds_public_key_from_uds: Failed to derive private key seed.")?;
-    let (public_key, _) = keypair_from_seed(private_key_seed.as_array())
+    let (public_key, _) = keypair_from_seed(None, private_key_seed.as_array())
         .context("In uds_public_key_from_uds: Failed to generate key pair")?;
     Ok(ed25519_public_key_to_cose_key(&public_key))
 }

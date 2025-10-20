@@ -27,6 +27,14 @@ rust_protobuf {
 }
 
 filegroup {
+    name: "platform_benchmark_big_catalog",
+    srcs: [
+        ":vsidl_catalog_benchmark_big_protos",
+        "Android.bp",
+    ],
+}
+
+filegroup {
     name: "vsidl_catalog_benchmark_big_protos",
     srcs: [
         "*.proto",

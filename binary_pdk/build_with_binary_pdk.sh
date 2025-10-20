@@ -24,12 +24,9 @@ EXIT_COULD_NOT_CREATE_TEMPDIR=3
 # These targets are sorted by automotive service and then alphabetically.
 AUTOMOTIVE_SAMPLE_TARGETS=(
   # Automotive Services Configuration and Calibration Samples
-  "sdv_concal_sample_client"
 
   # Automotive Services Diagnostics Samples
   "com.sdv.oem.sample.diagnostics"
-  "diag_v1_provider1_sample"
-  "diag_v1_provider2_sample"
   "generate_vsidl_files_libdiagnostics_v1_sample_catalog_files"
   "generate_vsidl_files_single_bundle_com.sdv.oem.diagnostics.DiagnosticsAgent"
   "generate_vsidl_files_single_bundle_com.sdv.oem.sample.diagnostics.DiagnosticsGenerationTestForEventNameSupport"
@@ -48,9 +45,6 @@ AUTOMOTIVE_SAMPLE_TARGETS=(
 
   # Automotive Services User Preferences Samples
   "com.sdv.oem.user_preferences"
-  "sdv_car_seats_service_stable"
-  "sdv_hmi_service_stable"
-  "sdv_hvac_service_stable"
   "libuser_preferences_service_stable"
   "libuser_controllable_service_impl_stable"
   "libuser_preferences_utils_stable"
@@ -60,9 +54,6 @@ AUTOMOTIVE_SAMPLE_TARGETS=(
   "vpm_power_state_client"
   "vpm_vehicle_state_client"
   "vepsm"
-
-  # CoreServices Some/IP samples
-  "middleware_someip_sample"
 )
 
 # Log an error message to stderr.

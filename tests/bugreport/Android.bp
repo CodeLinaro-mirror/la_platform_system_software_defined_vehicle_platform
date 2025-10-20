@@ -21,4 +21,10 @@ rust_test {
     rustlibs: [
         "libanyhow",
     ],
+    data_bins: [
+        "ziptool",
+    ],
+    // Even though false is the default, emphasizing that root is NOT set, because otherwise the
+    // SELinux permission configurations are not tested.
+    require_root: false,
 }

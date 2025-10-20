@@ -57,6 +57,9 @@
     },
     {
       "name": "sdv_core_platform_unit_tracing_rust_test"
+    },
+    {
+      "name": "test_sdv_dice_handover_tool_tests"
     }
   ],
   "sdv_platform_tests_postsubmit": [

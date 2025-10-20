@@ -7,7 +7,7 @@
 use anyhow::{Context, Result};
 use google_sdv_init_open_dice::binder;
 use open_dice_driver::DiceDriver;
-use rustutils::system_properties;
+use rustutils::android::system_properties;
 use std::path::PathBuf;
 mod dice_chain_provider;
 use dice_chain_provider::DiceChainProvider;
