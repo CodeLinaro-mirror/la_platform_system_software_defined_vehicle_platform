@@ -28,6 +28,8 @@ fn draw_frame(display_id: usize) {
 }
 
 fn main() -> Result<()> {
+    sdv_log::init_logger("sdv_multi_display_sample_rust")?;
+
     let mut render_context = renderlib::RenderContext::new()?;
     let mut fps_counters = HashMap::new();
     let mut last_fps_print = Instant::now();
