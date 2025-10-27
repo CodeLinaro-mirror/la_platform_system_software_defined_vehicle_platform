@@ -25,6 +25,7 @@
 
 use kmr_hal::SerializedChannel;
 use kmr_hal_nonsecure::{attestation_id_info, get_boot_info};
+use kmr_ta_nonsecure::soft;
 use log::{debug, error, info, warn};
 use std::ops::DerefMut;
 use std::sync::{mpsc, Arc, Mutex};
@@ -136,13 +137,39 @@ impl LocalTa {
     /// Create a new instance.
     #[allow(clippy::new_without_default)]
     pub fn new() -> Self {
+        let derive = match rustutils::android::system_properties::read(
+            "ro.boot.sdv.keymint.rpc.hbk",
+        )
+        .unwrap()
+        {
+            Some(hbk) => {
+                // If there's an RPC key value configured in properties, use that
+                assert_eq!(
+                    hbk.len(),
+                    64,
+                    "The hardware-backed key (HBK) hex string must be 64 long, encoding 32 bytes"
+                );
+                info!("The HBK is {hbk:02x?}");
+                soft::Derive::new(hex::decode(hbk).expect("The hardware-backed key (HBK) specified in the Android property is not a valid hex"))
+            }
+            None => {
+                // Fall back to a random key.
+                soft::Derive::default()
+            }
+        };
+        let rpc = Box::new(soft::RpcArtifacts::new_with_profile(
+            Some("android.15".to_string()),
+            derive,
+            kmr_ta::device::CsrSigningAlgorithm::EdDSA,
+        ));
+
         // Create a pair of channels to communicate with the TA thread.
         let (in_tx, in_rx) = mpsc::channel();
         let (out_tx, out_rx) = mpsc::channel();
 
         // The TA code expects to run single threaded, so spawn a thread to run it in.
         std::thread::spawn(move || {
-            let mut ta = kmr_ta_sdv_nonsecure::build_ta();
+            let mut ta = kmr_ta_nonsecure::build_ta_with(rpc, None, None);
             loop {
                 let req_data: Vec<u8> = in_rx.recv().expect("failed to receive next req");
                 let rsp_data = ta.process(&req_data);

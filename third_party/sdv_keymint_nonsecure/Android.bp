@@ -49,10 +49,13 @@ rust_binary {
     rustlibs: [
         "libandroid_logger",
         "libbinder_rs",
+        "libhex",
         "liblog_rust",
         "libkmr_hal",
         "libkmr_hal_nonsecure",
-        "libkmr_ta_sdv_nonsecure",
+        "libkmr_ta",
+        "libkmr_ta_nonsecure",
+        "librustutils",
     ],
     required: [
         "android.sdv.hardware.hardware_keystore.xml",
@@ -62,24 +65,6 @@ rust_binary {
         "android.sdv.hardware.security.sharedsecret-service.xml",
         "android.sdv.hardware.security.secureclock-service.xml",
     ],
-}
-
-rust_library {
-    name: "libkmr_ta_sdv_nonsecure",
-    crate_name: "kmr_ta_sdv_nonsecure",
-    vendor_available: true,
-    lints: "android",
-    rustlibs: [
-        "libhex",
-        "liblibc",
-        "liblog_rust",
-        "libkmr_common",
-        "libkmr_crypto_boring",
-        "libkmr_ta",
-        "libkmr_wire",
-        "librustutils",
-    ],
-    srcs: ["ta/lib.rs"],
 }
 
 prebuilt_etc {
