@@ -9,9 +9,6 @@ sdv_service_bundle {
     server {
         interface: "BenchmarkService"
     }
-    unit_type {
-        type: "BenchmarkService"
-    }
 }
 
 sdv_service_bundle {

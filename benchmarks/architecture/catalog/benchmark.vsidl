@@ -9,9 +9,6 @@ sdv_service_bundle {
     server {
         interface: "BenchmarkService"
     }
-    unit_type {
-        type: "BenchmarkService"
-    }
 }
 
 sdv_service_bundle {
@@ -19,24 +16,6 @@ sdv_service_bundle {
     client {
         interface: "BenchmarkService"
     }
-}
-
-sdv_service_bundle {
-    name: "BenchmarkPublisherTypeOwner"
-	unit_type { type: "BenchmarkInfo128B" }
-	unit_type { type: "BenchmarkInfo256B" }
-	unit_type { type: "BenchmarkInfo512B" }
-	unit_type { type: "BenchmarkInfo1KB" }
-	unit_type { type: "BenchmarkInfo2KB" }
-	unit_type { type: "BenchmarkInfo4KB" }
-	unit_type { type: "BenchmarkInfo8KB" }
-	unit_type { type: "BenchmarkInfo16KB" }
-	unit_type { type: "BenchmarkInfo32KB" }
-	unit_type { type: "BenchmarkInfo64KB" }
-	unit_type { type: "BenchmarkInfo128KB" }
-	unit_type { type: "BenchmarkInfo256KB" }
-	unit_type { type: "BenchmarkInfo512KB" }
-	unit_type { type: "BenchmarkInfo1MB" }
 }
 
 sdv_service_bundle {

@@ -224,7 +224,7 @@ impl AsFrames for [u8] {
         let element_size = std::mem::size_of::<F>();
 
         assert!(ptr.is_aligned());
-        assert!(size % element_size == 0);
+        assert!(size.is_multiple_of(element_size));
 
         // SAFETY:
         // * ptr is correctly aligned.
