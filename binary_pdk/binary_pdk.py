@@ -140,14 +140,14 @@ def main(args):
   module_info = ModuleInfo(
     glob_once(product_out_dir, "module-info.json"), args.target_name, args.target_architecture
   )
-  report_destination = product_out_dir / SDV_BINARY_PDK_DIR / "file_report.txt"
+  report_destination = args.file_report_path or product_out_dir / SDV_BINARY_PDK_DIR / "file_report.txt"
   txt_file_report = BinaryPDKTextFileReport(report_path=report_destination, source_dir=args.src_dir, destination_dir=args.binary_dir)
   file_reporter = BinaryPDKFileReporter(report=txt_file_report)
 
   log.info("Archiving modules for %s on %s", args.target_name, args.target_architecture)
   archive_modules(args.src_dir, args.binary_dir, file_reporter)
 
-  packages_dir = product_out_dir / SDV_BINARY_PDK_DIR / "packages"
+  packages_dir = args.packages_dir or product_out_dir / SDV_BINARY_PDK_DIR / "packages"
   modules_of_interest = load_modules_of_interest(packages_dir, args.target_name, args.target_overrides)
 
   # Let's figure out all the dependencies living in the SDV repositories

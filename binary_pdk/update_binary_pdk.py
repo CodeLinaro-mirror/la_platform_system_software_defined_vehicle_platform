@@ -48,6 +48,20 @@ def parse_args():
     default=None,
     type=Path,
   )
+  parser.add_argument(
+    "--file-report-path",
+    help="Path to write the file report to. Defaults to a file in the product output directory.",
+    required=False,
+    default=None,
+    type=Path,
+  )
+  parser.add_argument(
+    "--packages-dir",
+    help="Path to the packages directory. Defaults to a directory in the product output directory.",
+    required=False,
+    default=None,
+    type=Path,
+  )
 
   args = parser.parse_args()
 
