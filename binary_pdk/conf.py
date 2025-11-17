@@ -521,6 +521,13 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_telemetry_simulator_proto_python.*$",
       r"^libsdv_telemetry_simulator_proto.*$",
     ],
+    "src/test_utils/**/*": [
+      r"^libsdv_telemetry_test_proto.*$",
+      r"^libsdv_telemetry_test_utils.*$",
+    ],
+    "src/test_utils_macros/**/*": [
+      r"^libsdv_telemetry_test_utils_macros.*$",
+    ],
   }
 }
 
