@@ -1,3 +1,3 @@
-service vendor.keymint-default /apex/com.android.hardware.keymint/bin/hw/android.sdv.hardware.security.keymint-service.nonsecure
+service vendor.keymint-default /apex/com.android.sdv.hardware.keymint/bin/hw/android.sdv.hardware.security.keymint-service.nonsecure
     class early_hal
     user nobody
