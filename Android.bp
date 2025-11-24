@@ -9,6 +9,7 @@ license {
     visibility: [
         "//device/google/sdv:__subpackages__",
         "//device/google/sdv_display_safety:__subpackages__",
+        "//hardware/sdv/interfaces:__subpackages__",
         "//system/software_defined_vehicle:__subpackages__",
         "//system/software_defined_vehicle_prebuilt:__subpackages__",
         "//vendor:__subpackages__",
