@@ -373,19 +373,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_service_bundles_manifest_proto.*$",
     ],
     "service_bundles_registry/proto/*.proto": [],
-    # SD public interfaces
-    "service_discovery/aidl/Android.bp": [],
-    "service_discovery/aidl/public/**/*": [
-      r"^google\.sdv\.authz.*$",
-      r"^google\.sdv\.ca.*$",
-      r"^google\.sdv\.identity.*$",
-      r"^google\.sdv\.mesh-status.*$",
-      r"^google\.sdv\.mesh\.provisioning.*$",
-      r"^google\.sdv\.sd_common.*$",
-      r"^google\.sdv\.sd.*$",
-      r"^google\.sdv\.service_discovery\.common.*$",
-      r"^google\.sdv\.service_discovery\.discovery.*$",
-    ],
 
     # libuds_certs
     # Note: Its tests subdir should not be included. See tests/Android.bp for
