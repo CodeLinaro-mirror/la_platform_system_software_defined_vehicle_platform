@@ -320,10 +320,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     ],
     "sdv_comms/defaults": [],
 
-    "sdv_comms/ctx/libsdv_comms_ctx_impl/include_c_abi": [
-      r"^libsdv_comms_ctx_hdrs.*$",
-    ],
-
     "sdv_comms/dt/libsdv_comms_dt/include_c_abi": [
       r"^libsdv_comms_dt_hdrs.*$",
     ],
