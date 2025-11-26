@@ -901,6 +901,15 @@ IGNORED_CLASSES = [
 # Extra configurations per module. The values defined here will appear in the
 # generated Android.bp file.
 SDV_MODULES_TEMPLATES = {
+  # SDV Keymint implementation
+  "com.android.sdv.hardware.keymint.rust_nonsecure": {
+    # Excludes other Keymint implementations
+    "overrides": [
+        "com.android.hardware.keymint.rust_cf_remote",
+        "com.android.hardware.keymint.rust_nonsecure",
+        "com.android.hardware.keymint.rust_cf_guest_trusty_nonsecure",
+    ],
+  },
   # libsdv_dt_core header files
   "libsdv_dt_core": {
     "export_include_dirs": ["libsdv_dt_core/include"]
