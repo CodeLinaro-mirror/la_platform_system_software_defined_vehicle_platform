@@ -496,6 +496,13 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
 
   # Telemetry client lib and its dependencies
   "telemetry": {
+    "aidl/private/**/*": [
+      r"^google\.sdv\.telemetry\.configurable_publisher.*$",
+      r"^google\.sdv\.telemetry\.configurable_publisher-service\.xml.*$",
+    ],
+    "aidl/public/*": [
+      r"^google\.sdv\.telemetry(?!\.configurable_publisher(\.xml)?).*$",
+    ],
     "clientlib/**/*": [
       r"^libtelemetry_c.*$",
       r"^libsdv_telemetry_bindgen.*$",
