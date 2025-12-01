@@ -840,7 +840,8 @@ SAMPLE_MODULES: dict[str, dict[str, list[str]]] = {
     ],
 
     # SdvCarMonitorTestApp
-    "samples/sdv_gateway/SdvCarMonitorTestApp/*": [
+    "samples/sdv_gateway/SdvCarMonitorTestApp/**/*": [
+      r"^allowed_privapp_com\.android\.testapp\.sdvcarmonitor.*",
       r"^cuj_sample_catalog_proto_files.*$",
       r"^SdvCarMonitorTestApp_product.*$",
       r"^sdv_car_monitor_test_app_acl_policy_product.*$",
