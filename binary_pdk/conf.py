@@ -238,10 +238,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^google\.sdv\.agent.*$",
     ],
 
-    # Data tunnel AIDL and core C++ library.
-    "data_tunnel/aidl/**/*": [
-      r"^google\.sdv\.data_tunnel.*$",
-    ],
     # Data tunnel core C++ library.
     "data_tunnel/libsdv_dt_core/include/*": [],
 
