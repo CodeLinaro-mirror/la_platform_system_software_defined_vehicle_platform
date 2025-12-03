@@ -13,7 +13,8 @@ partition via the OemUpdater.
    source build/envsetup.sh
    lunch sdv_core_cf-trunk_staging-userdebug
    m
-   cvd create
+
+   # Follow 'Pre-requisites' section to start VM with the custom images
    ```
 
 2. Run the following to use the client:
