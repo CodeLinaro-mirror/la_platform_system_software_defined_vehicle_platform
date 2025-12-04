@@ -206,9 +206,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     "user_preferences/vsidl/**/*": [
       r"^libuser_preferences_api_stable.*$",
     ],
-    "vpm/aidl/**": [
-      r"^google\.sdv\.vpm-aidl.*$",
-    ],
     "vpm/generated_rs/**/*": [
       r"^libsdv_mw_rs_com_sdv_google_vpm_client_vpm_system_client.*$",
       r"^libcom_sdv_google_vpm_client_power_notification_service_rpc_rs.*$",
