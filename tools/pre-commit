@@ -20,7 +20,7 @@ get_git_staged_files() {
 format_rust_code() {
   for file in "$@"; do
     FILE_ABSOLUTE_PATH="$GIT_ROOT/$file"
-    RUST_FMT_PATH="${ANDROID_BUILD_TOP}/prebuilts/rust/${OS}-x86/stable/rustfmt"
+    RUST_FMT_PATH="${ANDROID_BUILD_TOP}/prebuilts/rust-toolchain/${OS}-x86/stable/rustfmt"
     "${RUST_FMT_PATH}" --config-path="${ANDROID_BUILD_TOP}/build/soong/scripts/rustfmt.toml" "${FILE_ABSOLUTE_PATH}"
     git add "${FILE_ABSOLUTE_PATH}"
     echo "[rustfmt] ${file} has been formatted"
