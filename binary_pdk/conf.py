@@ -206,9 +206,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     "user_preferences/vsidl/**/*": [
       r"^libuser_preferences_api_stable.*$",
     ],
-    "vpm/aidl/**": [
-      r"^google\.sdv\.vpm-aidl.*$",
-    ],
     "vpm/generated_rs/**/*": [
       r"^libsdv_mw_rs_com_sdv_google_vpm_client_vpm_system_client.*$",
       r"^libcom_sdv_google_vpm_client_power_notification_service_rpc_rs.*$",
@@ -496,13 +493,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
 
   # Telemetry client lib and its dependencies
   "telemetry": {
-    "aidl/private/**/*": [
-      r"^google\.sdv\.telemetry\.configurable_publisher.*$",
-      r"^google\.sdv\.telemetry\.configurable_publisher-service\.xml.*$",
-    ],
-    "aidl/public/*": [
-      r"^google\.sdv\.telemetry(?!\.configurable_publisher(\.xml)?).*$",
-    ],
     "clientlib/**/*": [
       r"^libtelemetry_c.*$",
       r"^libsdv_telemetry_bindgen.*$",
@@ -902,6 +892,15 @@ IGNORED_CLASSES = [
 # Extra configurations per module. The values defined here will appear in the
 # generated Android.bp file.
 SDV_MODULES_TEMPLATES = {
+  # SDV Keymint implementation
+  "com.android.sdv.hardware.keymint.rust_nonsecure": {
+    # Excludes other Keymint implementations
+    "overrides": [
+        "com.android.hardware.keymint.rust_cf_remote",
+        "com.android.hardware.keymint.rust_nonsecure",
+        "com.android.hardware.keymint.rust_cf_guest_trusty_nonsecure",
+    ],
+  },
   # libsdv_dt_core header files
   "libsdv_dt_core": {
     "export_include_dirs": ["libsdv_dt_core/include"]

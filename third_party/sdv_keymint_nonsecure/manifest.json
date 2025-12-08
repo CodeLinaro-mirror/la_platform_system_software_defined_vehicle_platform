@@ -1,5 +1,5 @@
 {
-  "name": "com.android.hardware.keymint",
+  "name": "com.android.sdv.hardware.keymint",
   "version": 1,
   "vendorBootstrap": true
 }
