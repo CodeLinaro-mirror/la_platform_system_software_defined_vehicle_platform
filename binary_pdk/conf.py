@@ -304,6 +304,11 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_orch_api_stable.*$",
     ],
 
+    # RPC agent interfaces
+    "rpc_agent/aidl/**/*": [
+      r"^google\.sdv\.rpc-aidl.*$",
+    ],
+
     # sample libraries
     "samples/some_ip/generated_rs/Android.bp": [
       r"^vsidlc_someip_catalog_protos_with_bp_file.*$",
