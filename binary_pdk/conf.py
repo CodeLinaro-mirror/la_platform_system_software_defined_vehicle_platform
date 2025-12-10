@@ -301,11 +301,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_orch_api_stable.*$",
     ],
 
-    # RPC agent interfaces
-    "rpc_agent/aidl/**/*": [
-      r"^google\.sdv\.rpc-aidl.*$",
-    ],
-
     # sample libraries
     "samples/some_ip/generated_rs/Android.bp": [
       r"^vsidlc_someip_catalog_protos_with_bp_file.*$",
@@ -369,9 +364,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
 
     "service_authz/enforcement_flag/test_configs/*": [],
 
-    "service_bundles_registry/aidl/**/*": [
-      r"^google\.sdv\.service_bundles_registry.*$"
-    ],
     "service_bundles_registry/clientlib/**/*": [
       r"^libcxx_service_bundle_metadata_bridge.*$",
       r"^libsdv_service_bundle_metadata.*$",
