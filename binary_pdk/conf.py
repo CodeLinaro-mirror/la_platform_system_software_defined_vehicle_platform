@@ -206,17 +206,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     "user_preferences/vsidl/**/*": [
       r"^libuser_preferences_api_stable.*$",
     ],
-    "vpm/generated_rs/**/*": [
-      r"^libsdv_mw_rs_com_sdv_google_vpm_client_vpm_system_client.*$",
-      r"^libcom_sdv_google_vpm_client_power_notification_service_rpc_rs.*$",
-      r"^libsdv_mw_rs_com_sdv_google_vpm_vehicle_client_subscriber_vehicle_state_subscriber.*$",
-      r"^libsdv_mw_rs_com_sdv_google_vpm_vpm_system_service_bundle.*$",
-      r"^libcom_sdv_google_vpm_vpm_system_service_rpc_rs.*$",
-      r"^libsdv_mw_rs_test_sdv_vpm_vpm_system_client.*$",
-    ],
-    "vpm/stable/vsidl/**/*": [
-      r"^libsdv_vpm_api.*$",
-    ],
   },
   "core_services": {
     # SDV common proto
