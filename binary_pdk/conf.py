@@ -380,15 +380,15 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     # SD public interfaces
     "service_discovery/aidl/Android.bp": [],
     "service_discovery/aidl/public/**/*": [
-      r"^google\.sdv\.authz-aidl.*$",
-      r"^google\.sdv\.ca-aidl.*$",
-      r"^google\.sdv\.identity-aidl.*$",
-      r"^google\.sdv\.mesh-status-aidl.*$",
-      r"^google\.sdv\.mesh\.provisioning-aidl.*$",
-      r"^google\.sdv\.sd_common-aidl.*$",
-      r"^google\.sdv\.sd-aidl.*$",
-      r"^google\.sdv\.service_discovery\.common-aidl.*$",
-      r"^google\.sdv\.service_discovery\.discovery-aidl.*$",
+      r"^google\.sdv\.authz.*$",
+      r"^google\.sdv\.ca.*$",
+      r"^google\.sdv\.identity.*$",
+      r"^google\.sdv\.mesh-status.*$",
+      r"^google\.sdv\.mesh\.provisioning.*$",
+      r"^google\.sdv\.sd_common.*$",
+      r"^google\.sdv\.sd.*$",
+      r"^google\.sdv\.service_discovery\.common.*$",
+      r"^google\.sdv\.service_discovery\.discovery.*$",
     ],
 
     # libuds_certs
