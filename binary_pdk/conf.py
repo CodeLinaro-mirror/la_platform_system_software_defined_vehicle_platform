@@ -240,8 +240,9 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
 
     # Data tunnel AIDL and core C++ library.
     "data_tunnel/aidl/**/*": [
-      r"^google\.sdv\.data_tunnel-aidl.*$",
+      r"^google\.sdv\.data_tunnel.*$",
     ],
+    # Data tunnel core C++ library.
     "data_tunnel/libsdv_dt_core/include/*": [],
 
     # Health Monitor
