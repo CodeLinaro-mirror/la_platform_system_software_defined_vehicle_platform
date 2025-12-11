@@ -320,18 +320,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
     ],
     "sdv_comms/defaults": [],
 
-    "sdv_comms/dt/libsdv_comms_dt/include_c_abi": [
-      r"^libsdv_comms_dt_hdrs.*$",
-    ],
-
-    "sdv_comms/id/libsdv_comms_id/include_c_abi": [
-      r"^libsdv_comms_id_hdrs.*$",
-    ],
-
-    "sdv_comms/sd/libsdv_comms_sd/include_c_abi": [
-      r"^libsdv_comms_sd_hdrs.*$",
-    ],
-
     "sdv_gateway/defaults/Android.bp": [
         r"^libsdvgatewayclient@cc_defaults.*$"
         r"^defaults@sdv_comms_for_ivi_apex.*$"
