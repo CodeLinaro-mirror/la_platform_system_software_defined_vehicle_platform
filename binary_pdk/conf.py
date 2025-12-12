@@ -238,10 +238,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^google\.sdv\.agent.*$",
     ],
 
-    # Data tunnel AIDL and core C++ library.
-    "data_tunnel/aidl/**/*": [
-      r"^google\.sdv\.data_tunnel.*$",
-    ],
     # Data tunnel core C++ library.
     "data_tunnel/libsdv_dt_core/include/*": [],
 
@@ -302,11 +298,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_orch_api_stable.*$",
     ],
 
-    # RPC agent interfaces
-    "rpc_agent/aidl/**/*": [
-      r"^google\.sdv\.rpc-aidl.*$",
-    ],
-
     # sample libraries
     "samples/some_ip/generated_rs/Android.bp": [
       r"^vsidlc_someip_catalog_protos_with_bp_file.*$",
@@ -328,22 +319,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_comms_common.*$",
     ],
     "sdv_comms/defaults": [],
-
-    "sdv_comms/ctx/libsdv_comms_ctx_impl/include_c_abi": [
-      r"^libsdv_comms_ctx_hdrs.*$",
-    ],
-
-    "sdv_comms/dt/libsdv_comms_dt/include_c_abi": [
-      r"^libsdv_comms_dt_hdrs.*$",
-    ],
-
-    "sdv_comms/id/libsdv_comms_id/include_c_abi": [
-      r"^libsdv_comms_id_hdrs.*$",
-    ],
-
-    "sdv_comms/sd/libsdv_comms_sd/include_c_abi": [
-      r"^libsdv_comms_sd_hdrs.*$",
-    ],
 
     "sdv_gateway/defaults/Android.bp": [
         r"^libsdvgatewayclient@cc_defaults.*$"
@@ -378,19 +353,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libsdv_service_bundles_manifest_proto.*$",
     ],
     "service_bundles_registry/proto/*.proto": [],
-    # SD public interfaces
-    "service_discovery/aidl/Android.bp": [],
-    "service_discovery/aidl/public/**/*": [
-      r"^google\.sdv\.authz.*$",
-      r"^google\.sdv\.ca.*$",
-      r"^google\.sdv\.identity.*$",
-      r"^google\.sdv\.mesh-status.*$",
-      r"^google\.sdv\.mesh\.provisioning.*$",
-      r"^google\.sdv\.sd_common.*$",
-      r"^google\.sdv\.sd.*$",
-      r"^google\.sdv\.service_discovery\.common.*$",
-      r"^google\.sdv\.service_discovery\.discovery.*$",
-    ],
 
     # libuds_certs
     # Note: Its tests subdir should not be included. See tests/Android.bp for
@@ -400,13 +362,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^libuds_certs.*$",
     ],
 
-    # SOME/IP AIDLs are available
-    "some_ip/aidl/**/*": [
-      r"^google\.sdv\.someip.*$",
-    ],
-    "some_ip/broker_agent_comms/aidl/**/*": [
-      r"^google\.sdv\.someip_load_indicators.*$",
-    ],
     "some_ip/deployment_config/**/*": [
       r"^libsomeip_config.*$",
       r"^libsomeip_config_cxx_cpp.*$",
