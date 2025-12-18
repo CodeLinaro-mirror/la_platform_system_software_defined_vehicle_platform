@@ -169,7 +169,7 @@ impl LocalTa {
 
         // The TA code expects to run single threaded, so spawn a thread to run it in.
         std::thread::spawn(move || {
-            let mut ta = kmr_ta_nonsecure::build_ta_with(rpc, None, None);
+            let mut ta = kmr_ta_nonsecure::build_ta_with(rpc);
             loop {
                 let req_data: Vec<u8> = in_rx.recv().expect("failed to receive next req");
                 let rsp_data = ta.process(&req_data);
