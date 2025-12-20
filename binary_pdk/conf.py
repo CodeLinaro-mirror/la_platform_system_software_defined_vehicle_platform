@@ -277,15 +277,6 @@ ARCHIVED_MODULES: dict[str, dict[str, list[str]]] = {
       r"^sdv_core_core_services_integration_lifecycle_agent_device_cpp_test.*$",
       r"^sdv_core_core_services_integration_lifecycle_agent_device_rust_test.*$",
     ],
-    "orchestration/engine/stable/generated_rs/**/*": [
-      r"^libcom_sdv_google_orchestrator_custom_state_service_rpc_rs.*$",
-      r"^libsdv_mw_rs_com_sdv_google_orchestrator_orchestrator_service_bundle.*$",
-      r"^libsdv_mw_rs_com_sdv_google_orchestrator_test_orch_test_service_bundle.*$",
-    ],
-
-    "orchestration/engine/stable/vsidl/**/*": [
-      r"^libsdv_orch_api_stable.*$",
-    ],
 
     # sample libraries
     "samples/some_ip/generated_rs/Android.bp": [
