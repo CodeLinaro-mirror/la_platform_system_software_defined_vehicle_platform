@@ -7,7 +7,7 @@ package {
 aidl_interface {
     name: "google.sdv.init_open_dice",
     visibility: [
-        "//system/software_defined_vehicle/core_services/service_discovery/sdv_sd_agent:__pkg__",
+        "//system/software_defined_vehicle/middleware/service_discovery/sdv_sd_agent:__pkg__",
         "//system/software_defined_vehicle/platform/init_open_dice:__pkg__",
         "//system/software_defined_vehicle/platform/tests/android_sdv_dice_chain:__pkg__",
         "//system/software_defined_vehicle/platform/tools/sdv_dice_root_key_extraction_tool:__pkg__",
