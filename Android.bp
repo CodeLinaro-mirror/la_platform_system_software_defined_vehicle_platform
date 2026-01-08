@@ -16,6 +16,8 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
+// WARNING: deprecated
+// This license is no longer required and will be removed once all the use is migrated.
 license {
     name: "sdv_license",
     visibility: [
