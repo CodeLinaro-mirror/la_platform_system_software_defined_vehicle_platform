@@ -26,7 +26,7 @@ from mobly import base_test, test_runner
 from mobly.controllers import android_device
 from mobly.controllers.android_device_lib.adb import AdbError
 
-OEM_PAYLOAD_FILE_PATH = "/oem/test_payload"
+OEM_PAYLOAD_FILE_PATH = "/oem_ab/test_payload"
 OEM_UPDATES_PAYLOAD_FILE_PATH = "/oem_updates/test_payload"
 
 class SdvOemUpdaterE2ETest(base_test.BaseTestClass):
@@ -41,9 +41,9 @@ class SdvOemUpdaterE2ETest(base_test.BaseTestClass):
     def teardown_test(self):
         # Clean up test files
         self.device.adb.root()
-        self.device.adb.shell("mount -o rw,remount /oem")
+        self.device.adb.shell("mount -o rw,remount /oem_ab")
         self.device.adb.shell(f"rm -f {OEM_PAYLOAD_FILE_PATH}")
-        self.device.adb.shell("mount -o ro,remount /oem")
+        self.device.adb.shell("mount -o ro,remount /oem_ab")
 
     def assert_read_only(self, file, error_message):
         try:
@@ -56,7 +56,7 @@ class SdvOemUpdaterE2ETest(base_test.BaseTestClass):
 
     def assert_partitions_read_only(self):
         self.assert_read_only("/oem_updates/test.txt", "Read-only file system")
-        self.assert_read_only("/oem/test.txt", "Read-only file system")
+        self.assert_read_only("/oem_ab/test.txt", "Read-only file system")
 
     def assert_full_update(self, payload_data):
         self.device.adb.shell(self.UPDATE_CLIENT_PATH + " prepare")
@@ -148,12 +148,12 @@ class SdvOemUpdaterE2ETest(base_test.BaseTestClass):
 
         self.device.adb.shell(self.UPDATE_CLIENT_PATH + " activate")
 
-        # Ensure that after activation the /oem_updates and /oem path is not writable.
+        # Ensure that after activation the /oem_updates and /oem_ab path is not writable.
         self.assert_partitions_read_only()
 
         self.device.adb.shell(self.UPDATE_CLIENT_PATH + " rollback")
 
-        # Ensure that after a rollback the /oem_updates and /oem path is not writable.
+        # Ensure that after a rollback the /oem_updates and /oem_ab path is not writable.
         self.assert_partitions_read_only()
 
     def test_assert_partitions_read_only(self):
