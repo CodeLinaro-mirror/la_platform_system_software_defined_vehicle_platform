@@ -72,7 +72,3 @@ rust_defaults {
         },
     },
 }
-
-build = [
-    "sdv-binary-pdk.bp",
-]
