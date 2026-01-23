@@ -35,32 +35,32 @@ impl OemUpdater {
         })
     }
 
-    /// Prepare for an /oem partition update.
+    /// Prepare for an /oem_ab partition update.
     pub fn prepare(&self) -> Result<PathBuf, OemUpdaterError> {
         self.oem_updater_impl.prepare()
     }
 
-    /// Activate an /oem partition update.
+    /// Activate an /oem_ab partition update.
     pub fn activate(&self) -> Result<(), OemUpdaterError> {
         self.oem_updater_impl.activate()
     }
 
-    /// Commit an /oem partition update after verification.
+    /// Commit an /oem_ab partition update after verification.
     pub fn commit(&self) -> Result<(), OemUpdaterError> {
         self.oem_updater_impl.commit()
     }
 
-    /// Rollback the previous /oem partition update.
+    /// Rollback the previous /oem_ab partition update.
     pub fn rollback(&self) -> Result<(), OemUpdaterError> {
         self.oem_updater_impl.rollback()
     }
 
-    /// Return the active /oem partition slot.
+    /// Return the active /oem_ab partition slot.
     pub fn get_active_slot(&self) -> Result<Slot, OemUpdaterError> {
         self.oem_updater_impl.get_active_slot()
     }
 
-    /// Return the current /oem partition slot.
+    /// Return the current /oem_ab partition slot.
     pub fn get_current_slot(&self) -> Result<Slot, OemUpdaterError> {
         self.oem_updater_impl.get_current_slot()
     }
