@@ -1,0 +1,59 @@
+// Copyright (C) 2026 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+// Minimal Linux kernel bindings required to access DMA-BUF data.
+rust_bindgen {
+    name: "libdmabuf_bindgen_for_sdv_sample",
+    crate_name: "dmabuf_bindgen",
+    wrapper_src: "dmabuf_wrapper.h",
+    source_stem: "bindings",
+    visibility: ["//system/software_defined_vehicle/platform/tools/screencap:__subpackages__"],
+}
+
+rust_defaults {
+    name: "sdv_screencap@rust_defaults",
+    defaults: ["sdv@rust_defaults"],
+    srcs: ["screencap.rs"],
+    rlibs: [
+        "libanyhow",
+        "libbitflags",
+        "libclap",
+        "libdmabuf_bindgen_for_sdv_sample",
+        "libdrm_rust",
+        "libgbm_rust",
+        "librustix",
+    ],
+}
+
+rust_binary {
+    name: "sdv_screencap",
+    defaults: ["sdv_screencap@rust_defaults"],
+}
+
+rust_test {
+    name: "sdv_screencap_test",
+    team: "trendy_team_automotive",
+    defaults: ["sdv_screencap@rust_defaults"],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+}

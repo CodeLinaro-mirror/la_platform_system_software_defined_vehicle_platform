@@ -1,0 +1,42 @@
+// Copyright (C) 2026 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+{
+  "sdv_media_tests_presubmit": [
+    {
+      "name": "sdv_media_media_integration_device_node_test"
+    },
+    {
+      "name": "sdv_media_media_integration_audio_test"
+    },
+    {
+      "name": "sdv_media_platform_integration_tombstone_collection_test"
+    },
+    {
+      "name": "sdv_media_media_unit_libsdv_audio_mixer_client_test"
+    },
+    {
+      "name": "sdv_media_media_unit_audio_mixer_test"
+    }
+  ],
+  "sdv_media_tests_postsubmit": [
+    // This test group is disabled for now since being empty.
+    // If any test is added here, please remove this comment and make
+    // sure to enables this group in the ATP config (in google3)
+  ],
+  "sdv_media_integration_tests_presubmit": [
+    // This test group is disabled for now since being empty.
+    // If any test is added here, please remove this comment and make
+    // sure to enables this group in the ATP config (in google3)
+  ]
+}

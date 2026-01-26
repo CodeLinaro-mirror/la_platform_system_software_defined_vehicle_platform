@@ -1,0 +1,38 @@
+#!/bin/sh
+# Copyright (C) 2026 The Android Open Source Project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+SCRIPT_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd)
+
+if ! ($HOME/go/bin/addlicense -h >/dev/null 2>&1) ; then
+    echo "ERROR: addlicense tool is not installed, please install it first by running 'go install github.com/google/addlicense@latest'"
+    exit 1
+fi
+
+FILES_WITHOUT_LICENSE=$($HOME/go/bin/addlicense -check -ignore=".idea/*" -ignore=".vscode/*" -ignore="**/third_party/**" .)
+if  [ -n "$FILES_WITHOUT_LICENSE" ] ; then
+    echo "ERROR: License header missing for the following files:"
+    echo "$FILES_WITHOUT_LICENSE"
+    echo -e "\n You can add the missing license headers by running the following commands:"
+
+    LICENSE_HEADER_PATH="$SCRIPT_DIR/license_header"
+    for file in $FILES_WITHOUT_LICENSE; do
+        echo "$HOME/go/bin/addlicense -f $LICENSE_HEADER_PATH $file"
+    done
+    exit 1
+else
+    echo "License header check succeeded!"
+fi
+
+exit 0

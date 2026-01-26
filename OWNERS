@@ -1,0 +1,16 @@
+# Bug component: 1307789
+
+eserdem@google.com
+vill@google.com
+
+# Platform Team
+alingherman@google.com
+chanwang@google.com
+istvannador@google.com
+sergiiushakov@google.com
+songguo@google.com
+
+# Build Team
+# Build ownership should only be used to resolve build breakages or critical PDK-blocking issues.
+atomar@google.com #{LAST_RESORT_SUGGESTION}
+hugojacob@google.com #{LAST_RESORT_SUGGESTION}

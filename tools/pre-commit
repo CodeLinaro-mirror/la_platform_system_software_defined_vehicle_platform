@@ -1,0 +1,153 @@
+#!/bin/bash
+# Copyright (C) 2026 The Android Open Source Project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Pre commit hook to auto format rust code, aidl, android build and markdown files
+
+
+GIT_ROOT="$(git rev-parse --show-toplevel)"
+
+if [[ -z "$ANDROID_BUILD_TOP" ]]
+then
+  echo "[ERROR] ANDROID_BUILD_TOP is missing. Please, lunch the Android target."
+  exit -1
+fi
+
+# The possible values are "linux" and "darwin".
+OS="$(uname | tr '[:upper:]' '[:lower:]')"
+
+get_git_staged_files() {
+  git diff --name-only --cached
+}
+
+format_rust_code() {
+  for file in "$@"; do
+    FILE_ABSOLUTE_PATH="$GIT_ROOT/$file"
+    RUST_FMT_PATH="${ANDROID_BUILD_TOP}/prebuilts/rust-toolchain/${OS}-x86/stable/rustfmt"
+    "${RUST_FMT_PATH}" --config-path="${ANDROID_BUILD_TOP}/build/soong/scripts/rustfmt.toml" "${FILE_ABSOLUTE_PATH}"
+    git add "${FILE_ABSOLUTE_PATH}"
+    echo "[rustfmt] ${file} has been formatted"
+  done
+}
+
+format_aidl_files() {
+  for file in "$@"; do
+    FILE_ABSOLUTE_PATH="$GIT_ROOT/$file"
+    "${ANDROID_BUILD_TOP}/system/tools/aidl/aidl-format.sh" -w "${FILE_ABSOLUTE_PATH}"
+    git add "${FILE_ABSOLUTE_PATH}"
+    echo "[aidl-format] ${file} has been formatted"
+  done
+}
+
+format_bp_files() {
+  for file in "$@"; do
+    FILE_ABSOLUTE_PATH="$GIT_ROOT/$file"
+    "${ANDROID_BUILD_TOP}/prebuilts/build-tools/linux-x86/bin/bpfmt" -w "${FILE_ABSOLUTE_PATH}"
+    git add "${FILE_ABSOLUTE_PATH}"
+    echo "[bpfmt] ${file} has been formatted"
+  done
+}
+
+format_md_files() {
+  # Formatting .md files is best-effort because mdformat is not within the Android repo.
+  # /google/bin/* requires gcert. gcertstatus prints instructions when it fails.
+  if ! gcertstatus -nocheck_ssh > /dev/null
+  then
+    echo "[WARNING] .md files were not formatted"
+    return
+  fi
+  MD_FORMAT_PATH="/google/bin/releases/corpeng-engdoc/tools/mdformat"
+  if [[ ! -f "$MD_FORMAT_PATH" ]]
+  then
+    echo "[WARNING] ${MD_FORMAT_PATH} not found: .md files were not formatted"
+    return
+  fi
+  for file in "$@"; do
+    FILE_ABSOLUTE_PATH="$GIT_ROOT/$file"
+    "${MD_FORMAT_PATH}" --in_place --compatibility "${FILE_ABSOLUTE_PATH}"
+    git add "${FILE_ABSOLUTE_PATH}"
+    echo "[mdformat] ${file} has been formatted"
+  done
+}
+
+format() {
+  echo "Running formatting hook..."
+  FILES="$(get_git_staged_files)"
+
+  echo "Formatting rust files..."
+  RUST_FILES="$(echo "$FILES" | grep '\.rs$')"
+  format_rust_code $RUST_FILES
+
+  echo "Formatting aidl files..."
+  AIDL_FILES="$(echo "$FILES" | grep '\.aidl$')"
+  format_aidl_files $AIDL_FILES
+
+  echo "Formatting bp files..."
+  BP_FILES="$(echo "$FILES" | grep '\.bp$')"
+  format_bp_files $BP_FILES
+
+  echo "Formatting md files..."
+  MD_FILES="$(echo "$FILES" | grep '\.md$')"
+  format_md_files $MD_FILES
+}
+
+check_if_vsidlc_has_changed() {
+  MONITORED_PATHS=(
+    "tools/vsidlc"
+    "tools/vsidl_rc_generator/"
+    "tools/vhal_json_generator/"
+  )
+
+  FILES="$(get_git_staged_files)"
+
+  # Flag to indicate if any monitored path has changes
+  CHANGES_DETECTED=false
+  CHANGED_PATHS=""
+
+  # Iterate over each monitored path
+  for PATH_TO_MONITOR in "${MONITORED_PATHS[@]}"; do
+    if echo "$FILES" | grep -q "^${PATH_TO_MONITOR}/.*Android.bp$"; then
+      CHANGES_DETECTED=true
+      if [[ -z "$CHANGED_PATHS" ]]; then
+        CHANGED_PATHS="'${PATH_TO_MONITOR}/'"
+      else
+        CHANGED_PATHS="${CHANGED_PATHS}, '${PATH_TO_MONITOR}/'"
+      fi
+    fi
+  done
+
+  if "$CHANGES_DETECTED"; then
+    echo "Changes detected in Android.bp files within: ${CHANGED_ANDROID_BP_PATHS}."
+    read -r -p "Have you tested the change using target 'sdv_core_arm64-trunk_staging-userdebug'? (y/N): " response < /dev/tty
+
+    # Convert response to lowercase for case-insensitive comparison
+    response=$(echo "$response" | tr '[:upper:]' '[:lower:]')
+
+    if [[ "$response" != "y" ]]; then
+        echo "Commit aborted. Please ensure the build target 'sdv_core_arm64-trunk_staging-userdebug' is tested or confirm with 'y'."
+        echo "Run:"
+        echo "  lunch sdv_core_arm64-trunk_staging-userdebug"
+        echo "  m"
+        echo "  m regenerator && regenerator"
+        exit 1 # Abort the commit
+    fi
+  fi
+}
+
+# main
+# format code
+format
+# validate that Android.bp changes of vsildc and
+# vsidlc related tools are tested on arm64 architecture
+check_if_vsidlc_has_changed

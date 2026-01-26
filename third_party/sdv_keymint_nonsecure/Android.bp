@@ -1,0 +1,118 @@
+// Copyright 2021 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package {
+    default_applicable_licenses: ["hardware_interfaces_license_in_sdv"],
+}
+
+// TODO: b/397959248 - upstream the changes in the default non-secure KeyMint that was required for
+//       SDV to AOSP, and remove this fork.
+
+license {
+    name: "hardware_interfaces_license_in_sdv",
+    visibility: [":__subpackages__"],
+    license_kinds: [
+        "SPDX-license-identifier-Apache-2.0",
+        "SPDX-license-identifier-NCSA",
+    ],
+    license_text: [
+        "NOTICE",
+    ],
+}
+
+vintf_fragment {
+    name: "android.sdv.hardware.security.keymint-service.xml",
+    src: "android.sdv.hardware.security.keymint-service.xml",
+    vendor: true,
+}
+
+vintf_fragment {
+    name: "android.sdv.hardware.security.sharedsecret-service.xml",
+    src: "android.sdv.hardware.security.sharedsecret-service.xml",
+    vendor: true,
+}
+
+vintf_fragment {
+    name: "android.sdv.hardware.security.secureclock-service.xml",
+    src: "android.sdv.hardware.security.secureclock-service.xml",
+    vendor: true,
+}
+
+rust_binary {
+    name: "android.sdv.hardware.security.keymint-service.nonsecure",
+    relative_install_path: "hw",
+    vendor: true,
+    init_rc: ["android.sdv.hardware.security.keymint-service.nonsecure.rc"],
+    defaults: [
+        "keymint_use_latest_hal_aidl_rust",
+    ],
+    srcs: [
+        "main.rs",
+    ],
+    rustlibs: [
+        "libandroid_logger",
+        "libbinder_rs",
+        "libhex",
+        "liblog_rust",
+        "libkmr_hal",
+        "libkmr_hal_nonsecure",
+        "libkmr_ta",
+        "libkmr_ta_nonsecure",
+        "librustutils",
+    ],
+    required: [
+        "android.sdv.hardware.hardware_keystore.xml",
+    ],
+    vintf_fragment_modules: [
+        "android.sdv.hardware.security.keymint-service.xml",
+        "android.sdv.hardware.security.sharedsecret-service.xml",
+        "android.sdv.hardware.security.secureclock-service.xml",
+    ],
+}
+
+prebuilt_etc {
+    name: "android.sdv.hardware.hardware_keystore.xml",
+    sub_dir: "permissions",
+    vendor: true,
+    src: "android.sdv.hardware.hardware_keystore.xml",
+}
+
+apex {
+    name: "com.android.sdv.hardware.keymint.rust_nonsecure",
+    manifest: "manifest.json",
+    file_contexts: "file_contexts",
+    key: "com.google.cf.apex.key",
+    certificate: ":com.android.hardware.certificate",
+    soc_specific: true,
+    updatable: false,
+    binaries: [
+        "android.sdv.hardware.security.keymint-service.nonsecure",
+    ],
+    prebuilts: [
+        "android.sdv.hardware.security.keymint-service.nonsecure.apex.rc",
+        "android.sdv.hardware.hardware_keystore.xml",
+    ],
+    overrides: [
+        "com.android.hardware.keymint.rust_cf_remote",
+        "com.android.hardware.keymint.rust_nonsecure",
+        "com.android.hardware.keymint.rust_cf_guest_trusty_nonsecure",
+    ],
+}
+
+prebuilt_etc {
+    name: "android.sdv.hardware.security.keymint-service.nonsecure.apex.rc",
+    filename_from_src: true,
+    vendor: true,
+    src: "android.sdv.hardware.security.keymint-service.nonsecure.apex.rc",
+}
