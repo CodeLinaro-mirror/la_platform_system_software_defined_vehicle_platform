@@ -441,9 +441,9 @@ fn sdv_keymint_delete_key_test() -> anyhow::Result<()> {
         None,
     );
 
-    if key_creation_result.is_err() {
+    if let Err(ref err) = key_creation_result {
         assert_eq!(
-            key_creation_result.unwrap_err(),
+            *err,
             Status::new_service_specific_error(ErrorCode::ROLLBACK_RESISTANCE_UNAVAILABLE.0, None)
         );
         // The pure soft KeyMint doesn't support rollback resistance
