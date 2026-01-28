@@ -78,7 +78,7 @@ mod tests {
 
         let writable_path = oem_updater_impl.prepare();
 
-        assert_eq!(writable_path.unwrap().to_string_lossy(), "/oem_updates");
+        assert_eq!(writable_path.unwrap().to_string_lossy(), "/oem_ab_updates");
     }
 
     #[test]
