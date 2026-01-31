@@ -31,9 +31,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-const OEM_UPDATE_PATH: &str = "/oem_updates";
-const ACTIVE_SLOT_FILE_PATH: &str = "/oem_metadata/active_slot";
-const UPDATE_STATE_PATH: &str = "/oem_metadata/update_state";
+const OEM_AB_UPDATE_PATH: &str = "/oem_ab_updates";
+const ACTIVE_SLOT_FILE_PATH: &str = "/oem_ab_metadata/active_slot";
+const UPDATE_STATE_PATH: &str = "/oem_ab_metadata/update_state";
 const ACTIVE_OEM_SLOT_PROPERTY: &str = "persist.sdv.active_oem_slot";
 // TODO(b/379199763): Determine if this read-only property can be set by the bootloader instead.
 const CURRENT_OEM_SLOT_PROPERTY: &str = "ro.sdv.current_oem_slot";
@@ -79,9 +79,9 @@ impl OemUpdaterImpl {
         let mut update_status = self.update_status.lock().unwrap();
         update_status.update(UpdateState::Prepare)?;
 
-        let target_path = Path::new(OEM_UPDATE_PATH);
+        let target_path = Path::new(OEM_AB_UPDATE_PATH);
 
-        // After the update state has been updated to Prepare, the /oem_updates directory will be mounted.
+        // After the update state has been updated to Prepare, the /oem_ab_updates directory will be mounted.
         Self::wait_for_mount(target_path, MOUNT_TIMEOUT)?;
 
         self.metadata_writer.write_update_state(UpdateState::Prepare, UPDATE_STATE_PATH)?;
@@ -530,7 +530,7 @@ mod tests {
         let result = oem_updater.prepare();
 
         match result {
-            Err(OemUpdaterError::MountError { path }) => assert_eq!(path, OEM_UPDATE_PATH),
+            Err(OemUpdaterError::MountError { path }) => assert_eq!(path, OEM_AB_UPDATE_PATH),
             Err(res) => panic!("Expected a MountError, got {res:?}"),
             Ok(_) => panic!("OemUpdaterImpl::new succeeded unexpectedly"),
         }
