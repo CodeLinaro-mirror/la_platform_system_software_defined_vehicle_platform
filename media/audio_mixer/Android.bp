@@ -1,0 +1,148 @@
+// Copyright (C) 2026 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+rust_protobuf {
+    name: "libsdv_audio_mixer_api",
+    crate_name: "sdv_audio_mixer_api",
+    source_stem: "libsdv_audio_mixer_api",
+    grpc_protos: [
+        "sdv_audio_mixer.proto",
+    ],
+    vendor_available: true,
+    product_available: true,
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+}
+
+rust_bindgen {
+    name: "libtinyalsa_bindgen",
+    crate_name: "tinyalsa_bindgen",
+    source_stem: "bindings",
+    wrapper_src: "tinyalsa_wrapper.h",
+    shared_libs: [
+        "libtinyalsav2",
+    ],
+}
+
+rust_defaults {
+    name: "sdv_audio_mixer@rust_defaults",
+    srcs: ["src/main.rs"],
+    rustlibs: [
+        "libanyhow",
+        "libbitflags",
+        "libclap",
+        "libfutures_util",
+        "liblibc",
+        "liblog_rust",
+        "librustix",
+        "librustutils",
+        "libsdv_log_rust",
+        "libserde",
+        "libserde_json",
+        "libtinyalsa_bindgen",
+        "libsdv_audio_mixer_api",
+        "libgrpcio",
+        "libprotobuf",
+    ],
+}
+
+rust_defaults {
+    name: "libsdv_audio_mixer_client@rust_defaults",
+    srcs: ["src/lib.rs"],
+    rustlibs: [
+        "libsdv_audio_mixer_api",
+        "libgrpcio",
+        "libprotobuf",
+    ],
+}
+
+rust_library {
+    name: "libsdv_audio_mixer_client",
+    crate_name: "sdv_audio_mixer_client",
+    defaults: ["libsdv_audio_mixer_client@rust_defaults"],
+    vendor_available: true,
+    product_available: true,
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+}
+
+rust_test {
+    name: "sdv_media_media_unit_libsdv_audio_mixer_client_test",
+    team: "trendy_team_automotive",
+    defaults: ["libsdv_audio_mixer_client@rust_defaults"],
+    test_options: {
+        unit_test: true,
+    },
+    test_suites: [
+        "automotive-sdv-tests",
+    ],
+    require_root: true,
+}
+
+rust_binary {
+    name: "mixerctl",
+    srcs: ["src/cli.rs"],
+    rustlibs: [
+        "libanyhow",
+        "libclap",
+        "libsdv_audio_mixer_client",
+        "liblog_rust",
+        "librustutils",
+        "libsdv_log_rust",
+        "libserde",
+        "libserde_json",
+    ],
+    system_ext_specific: true,
+}
+
+rust_binary {
+    name: "sdv_audio_mixer",
+    defaults: ["sdv_audio_mixer@rust_defaults"],
+    system_ext_specific: true,
+    init_rc: ["sdv_audio_mixer.rc"],
+    required: [
+        "sdv_audio_mixer_config",
+    ],
+}
+
+prebuilt_etc {
+    name: "sdv_audio_mixer_config",
+    srcs: ["sdv_audio_mixer.conf"],
+    system_ext_specific: true,
+}
+
+rust_test {
+    name: "sdv_media_media_unit_audio_mixer_test",
+    team: "trendy_team_automotive",
+    defaults: ["sdv_audio_mixer@rust_defaults"],
+    rustlibs: [
+        "libtempfile",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    require_root: true,
+}

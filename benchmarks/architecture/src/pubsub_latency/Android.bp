@@ -1,0 +1,54 @@
+// Copyright (C) 2026 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+// TODO: b/382022932, b/381536855 - migrate to v1 APIs
+/*
+rust_binary {
+    name: "sdv_benchmark_publisher_latency",
+    crate_name: "sdv_benchmark",
+    srcs: [
+        "publisher.rs",
+    ],
+    prefer_rlib: true,
+    rustlibs: [
+        "libbenchmark_messages_catalog",
+        "libprotobuf",
+        "libsdvgenerated_benchmark_publisher_latency",
+        "libsdv_middleware_pubsub",
+        "libclap",
+    ],
+    product_specific: true,
+}
+
+rust_binary {
+    name: "sdv_benchmark_subscriber_latency",
+    crate_name: "sdv_benchmark",
+    srcs: [
+        "subscriber.rs",
+    ],
+    prefer_rlib: true,
+    rustlibs: [
+        "libbenchmark_messages_catalog",
+        "libprotobuf",
+        "libsdvgenerated_benchmark_subscriber_latency",
+        "libsdv_middleware_pubsub",
+        "libclap",
+    ],
+    product_specific: true,
+}
+*/

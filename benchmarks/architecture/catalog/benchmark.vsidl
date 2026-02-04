@@ -1,0 +1,384 @@
+# Copyright (C) 2026 The Android Open Source Project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# proto-file: //system/software_defined_vehicle/core_services/vsidl/protos/syntax/vsidl.proto
+# proto-message: VsidlEntry
+
+package: "sdv.benchmark"
+
+sdv_service_bundle {
+    name: "BenchmarkSupplier"
+    server {
+        interface: "BenchmarkService"
+    }
+}
+
+sdv_service_bundle {
+    name: "BenchmarkConsumer"
+    client {
+        interface: "BenchmarkService"
+    }
+}
+
+sdv_service_bundle {
+    name: "BenchmarkPublisher"
+	publisher {
+		type: "BenchmarkInfo128B"
+		instance:"ONE_WAY"
+	}
+	publisher {
+		type: "BenchmarkInfo256B"
+		instance:"ONE_WAY"
+	}
+	publisher {
+		type: "BenchmarkInfo512B"
+		instance:"ONE_WAY"
+	}
+	publisher {
+		type: "BenchmarkInfo1KB"
+		instance:"ONE_WAY"
+	}
+	publisher {
+		type: "BenchmarkInfo2KB"
+		instance:"ONE_WAY"
+	}
+	publisher {
+		type: "BenchmarkInfo4KB"
+		instance:"ONE_WAY"
+	}
+	publisher {
+		type: "BenchmarkInfo8KB"
+		instance:"ONE_WAY"
+	}
+	publisher {
+		type: "BenchmarkInfo16KB"
+		instance:"ONE_WAY"
+	}
+	publisher {
+		type: "BenchmarkInfo32KB"
+		instance:"ONE_WAY"
+	}
+	publisher {
+		type: "BenchmarkInfo64KB"
+		instance:"ONE_WAY"
+	}
+	publisher {
+		type: "BenchmarkInfo128KB"
+		instance:"ONE_WAY"
+	}
+	publisher {
+		type: "BenchmarkInfo256KB"
+		instance:"ONE_WAY"
+	}
+	publisher {
+		type: "BenchmarkInfo512KB"
+		instance:"ONE_WAY"
+	}
+	publisher {
+		type: "BenchmarkInfo1MB"
+		instance:"ONE_WAY"
+	}
+}
+
+sdv_service_bundle {
+    name: "BenchmarkSubscriber"
+	subscriber {
+		type: "BenchmarkInfo128B"
+		instance:"ONE_WAY"
+	}
+	subscriber {
+		type: "BenchmarkInfo256B"
+		instance:"ONE_WAY"
+	}
+	subscriber {
+		type: "BenchmarkInfo512B"
+		instance:"ONE_WAY"
+	}
+	subscriber {
+		type: "BenchmarkInfo1KB"
+		instance:"ONE_WAY"
+	}
+	subscriber {
+		type: "BenchmarkInfo2KB"
+		instance:"ONE_WAY"
+	}
+	subscriber {
+		type: "BenchmarkInfo4KB"
+		instance:"ONE_WAY"
+	}
+	subscriber {
+		type: "BenchmarkInfo8KB"
+		instance:"ONE_WAY"
+	}
+	subscriber {
+		type: "BenchmarkInfo16KB"
+		instance:"ONE_WAY"
+	}
+	subscriber {
+		type: "BenchmarkInfo32KB"
+		instance:"ONE_WAY"
+	}
+	subscriber {
+		type: "BenchmarkInfo64KB"
+		instance:"ONE_WAY"
+	}
+	subscriber {
+		type: "BenchmarkInfo128KB"
+		instance:"ONE_WAY"
+	}
+	subscriber {
+		type: "BenchmarkInfo256KB"
+		instance:"ONE_WAY"
+	}
+	subscriber {
+		type: "BenchmarkInfo512KB"
+		instance:"ONE_WAY"
+	}
+	subscriber {
+		type: "BenchmarkInfo1MB"
+		instance:"ONE_WAY"
+	}
+}
+
+sdv_service_bundle {
+    name: "BenchmarkPublisherLatency"
+	publisher {
+		type: "BenchmarkInfo128B"
+		instance:"TWO_WAYS_FW"
+	}
+	publisher {
+		type: "BenchmarkInfo256B"
+		instance:"TWO_WAYS_FW"
+	}
+	publisher {
+		type: "BenchmarkInfo512B"
+		instance:"TWO_WAYS_FW"
+	}
+	publisher {
+		type: "BenchmarkInfo1KB"
+		instance:"TWO_WAYS_FW"
+	}
+	publisher {
+		type: "BenchmarkInfo2KB"
+		instance:"TWO_WAYS_FW"
+	}
+	publisher {
+		type: "BenchmarkInfo4KB"
+		instance:"TWO_WAYS_FW"
+	}
+	publisher {
+		type: "BenchmarkInfo8KB"
+		instance:"TWO_WAYS_FW"
+	}
+	publisher {
+		type: "BenchmarkInfo16KB"
+		instance:"TWO_WAYS_FW"
+	}
+	publisher {
+		type: "BenchmarkInfo32KB"
+		instance:"TWO_WAYS_FW"
+	}
+	publisher {
+		type: "BenchmarkInfo64KB"
+		instance:"TWO_WAYS_FW"
+	}
+	publisher {
+		type: "BenchmarkInfo128KB"
+		instance:"TWO_WAYS_FW"
+	}
+	publisher {
+		type: "BenchmarkInfo256KB"
+		instance:"TWO_WAYS_FW"
+	}
+	publisher {
+		type: "BenchmarkInfo512KB"
+		instance:"TWO_WAYS_FW"
+	}
+	publisher {
+		type: "BenchmarkInfo1MB"
+		instance:"TWO_WAYS_FW"
+	}
+	subscriber {
+		type: "BenchmarkInfo128B"
+		instance:"TWO_WAYS_BW"
+	}
+	subscriber {
+		type: "BenchmarkInfo256B"
+		instance:"TWO_WAYS_BW"
+	}
+	subscriber {
+		type: "BenchmarkInfo512B"
+		instance:"TWO_WAYS_BW"
+	}
+	subscriber {
+		type: "BenchmarkInfo1KB"
+		instance:"TWO_WAYS_BW"
+	}
+	subscriber {
+		type: "BenchmarkInfo2KB"
+		instance:"TWO_WAYS_BW"
+	}
+	subscriber {
+		type: "BenchmarkInfo4KB"
+		instance:"TWO_WAYS_BW"
+	}
+	subscriber {
+		type: "BenchmarkInfo8KB"
+		instance:"TWO_WAYS_BW"
+	}
+	subscriber {
+		type: "BenchmarkInfo16KB"
+		instance:"TWO_WAYS_BW"
+	}
+	subscriber {
+		type: "BenchmarkInfo32KB"
+		instance:"TWO_WAYS_BW"
+	}
+	subscriber {
+		type: "BenchmarkInfo64KB"
+		instance:"TWO_WAYS_BW"
+	}
+	subscriber {
+		type: "BenchmarkInfo128KB"
+		instance:"TWO_WAYS_BW"
+	}
+	subscriber {
+		type: "BenchmarkInfo256KB"
+		instance:"TWO_WAYS_BW"
+	}
+	subscriber {
+		type: "BenchmarkInfo512KB"
+		instance:"TWO_WAYS_BW"
+	}
+	subscriber {
+		type: "BenchmarkInfo1MB"
+		instance:"TWO_WAYS_BW"
+	}
+}
+
+sdv_service_bundle {
+    name: "BenchmarkSubscriberLatency"
+	publisher {
+		type: "BenchmarkInfo128B"
+		instance:"TWO_WAYS_BW"
+	}
+	publisher {
+		type: "BenchmarkInfo256B"
+		instance:"TWO_WAYS_BW"
+	}
+	publisher {
+		type: "BenchmarkInfo512B"
+		instance:"TWO_WAYS_BW"
+	}
+	publisher {
+		type: "BenchmarkInfo1KB"
+		instance:"TWO_WAYS_BW"
+	}
+	publisher {
+		type: "BenchmarkInfo2KB"
+		instance:"TWO_WAYS_BW"
+	}
+	publisher {
+		type: "BenchmarkInfo4KB"
+		instance:"TWO_WAYS_BW"
+	}
+	publisher {
+		type: "BenchmarkInfo8KB"
+		instance:"TWO_WAYS_BW"
+	}
+	publisher {
+		type: "BenchmarkInfo16KB"
+		instance:"TWO_WAYS_BW"
+	}
+	publisher {
+		type: "BenchmarkInfo32KB"
+		instance:"TWO_WAYS_BW"
+	}
+	publisher {
+		type: "BenchmarkInfo64KB"
+		instance:"TWO_WAYS_BW"
+	}
+	publisher {
+		type: "BenchmarkInfo128KB"
+		instance:"TWO_WAYS_BW"
+	}
+	publisher {
+		type: "BenchmarkInfo256KB"
+		instance:"TWO_WAYS_BW"
+	}
+	publisher {
+		type: "BenchmarkInfo512KB"
+		instance:"TWO_WAYS_BW"
+	}
+	publisher {
+		type: "BenchmarkInfo1MB"
+		instance:"TWO_WAYS_BW"
+	}
+	subscriber {
+		type: "BenchmarkInfo128B"
+		instance:"TWO_WAYS_FW"
+	}
+	subscriber {
+		type: "BenchmarkInfo256B"
+		instance:"TWO_WAYS_FW"
+	}
+	subscriber {
+		type: "BenchmarkInfo512B"
+		instance:"TWO_WAYS_FW"
+	}
+	subscriber {
+		type: "BenchmarkInfo1KB"
+		instance:"TWO_WAYS_FW"
+	}
+	subscriber {
+		type: "BenchmarkInfo2KB"
+		instance:"TWO_WAYS_FW"
+	}
+	subscriber {
+		type: "BenchmarkInfo4KB"
+		instance:"TWO_WAYS_FW"
+	}
+	subscriber {
+		type: "BenchmarkInfo8KB"
+		instance:"TWO_WAYS_FW"
+	}
+	subscriber {
+		type: "BenchmarkInfo16KB"
+		instance:"TWO_WAYS_FW"
+	}
+	subscriber {
+		type: "BenchmarkInfo32KB"
+		instance:"TWO_WAYS_FW"
+	}
+	subscriber {
+		type: "BenchmarkInfo64KB"
+		instance:"TWO_WAYS_FW"
+	}
+	subscriber {
+		type: "BenchmarkInfo128KB"
+		instance:"TWO_WAYS_FW"
+	}
+	subscriber {
+		type: "BenchmarkInfo256KB"
+		instance:"TWO_WAYS_FW"
+	}
+	subscriber {
+		type: "BenchmarkInfo512KB"
+		instance:"TWO_WAYS_FW"
+	}
+	subscriber {
+		type: "BenchmarkInfo1MB"
+		instance:"TWO_WAYS_FW"
+	}
+}

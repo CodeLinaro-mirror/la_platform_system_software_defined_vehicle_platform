@@ -1,0 +1,153 @@
+/*
+ * Copyright (C) 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+syntax = "proto3";
+
+package sdv.benchmark;
+
+import "sdv/vsidl/v1/annotations.proto";
+
+enum BenchmarkTopic {
+  ONE_WAY = 0;
+  TWO_WAYS_FW = 1;
+  TWO_WAYS_BW = 2;
+}
+
+message BenchmarkInfo128B {
+  option (.sdv.vsidl.v1.publication) = {
+    instances_enum: "BenchmarkTopic"
+    message_count: 8
+    model: SINGLE_PUB
+  };
+  bytes data = 1 [(sdv.vsidl.v1.variable_type_max_size) = 128];
+}
+
+message BenchmarkInfo256B {
+  option (.sdv.vsidl.v1.publication) = {
+    instances_enum: "BenchmarkTopic"
+    message_count: 8
+    model: SINGLE_PUB
+  };
+  bytes data = 1 [(sdv.vsidl.v1.variable_type_max_size) = 256];
+}
+
+message BenchmarkInfo512B {
+  option (.sdv.vsidl.v1.publication) = {
+    instances_enum: "BenchmarkTopic"
+    message_count: 8
+    model: SINGLE_PUB
+  };
+  bytes data = 1 [(sdv.vsidl.v1.variable_type_max_size) = 512];
+}
+
+message BenchmarkInfo1KB {
+  option (.sdv.vsidl.v1.publication) = {
+    instances_enum: "BenchmarkTopic"
+    message_count: 8
+    model: SINGLE_PUB
+  };
+  bytes data = 1 [(sdv.vsidl.v1.variable_type_max_size) = 1024];
+}
+
+message BenchmarkInfo2KB {
+  option (.sdv.vsidl.v1.publication) = {
+    instances_enum: "BenchmarkTopic"
+    message_count: 8
+    model: SINGLE_PUB
+  };
+  bytes data = 1 [(sdv.vsidl.v1.variable_type_max_size) = 2048];
+}
+
+message BenchmarkInfo4KB {
+  option (.sdv.vsidl.v1.publication) = {
+    instances_enum: "BenchmarkTopic"
+    message_count: 8
+    model: SINGLE_PUB
+  };
+  bytes data = 1 [(sdv.vsidl.v1.variable_type_max_size) = 4096];
+}
+
+message BenchmarkInfo8KB {
+  option (.sdv.vsidl.v1.publication) = {
+    instances_enum: "BenchmarkTopic"
+    message_count: 8
+    model: SINGLE_PUB
+  };
+  bytes data = 1 [(sdv.vsidl.v1.variable_type_max_size) = 8192];
+}
+
+message BenchmarkInfo16KB {
+  option (.sdv.vsidl.v1.publication) = {
+    instances_enum: "BenchmarkTopic"
+    message_count: 8
+    model: SINGLE_PUB
+  };
+  bytes data = 1 [(sdv.vsidl.v1.variable_type_max_size) = 16384];
+}
+
+message BenchmarkInfo32KB {
+  option (.sdv.vsidl.v1.publication) = {
+    instances_enum: "BenchmarkTopic"
+    message_count: 8
+    model: SINGLE_PUB
+  };
+  bytes data = 1 [(sdv.vsidl.v1.variable_type_max_size) = 32768];
+}
+
+message BenchmarkInfo64KB {
+  option (.sdv.vsidl.v1.publication) = {
+    instances_enum: "BenchmarkTopic"
+    message_count: 8
+    model: SINGLE_PUB
+  };
+  bytes data = 1 [(sdv.vsidl.v1.variable_type_max_size) = 65536];
+}
+
+message BenchmarkInfo128KB {
+  option (.sdv.vsidl.v1.publication) = {
+    instances_enum: "BenchmarkTopic"
+    message_count: 8
+    model: SINGLE_PUB
+  };
+  bytes data = 1 [(sdv.vsidl.v1.variable_type_max_size) = 131072];
+}
+
+message BenchmarkInfo256KB {
+  option (.sdv.vsidl.v1.publication) = {
+    instances_enum: "BenchmarkTopic"
+    message_count: 8
+    model: SINGLE_PUB
+  };
+  bytes data = 1 [(sdv.vsidl.v1.variable_type_max_size) = 262144];
+}
+
+message BenchmarkInfo512KB {
+  option (.sdv.vsidl.v1.publication) = {
+    instances_enum: "BenchmarkTopic"
+    message_count: 8
+    model: SINGLE_PUB
+  };
+  bytes data = 1 [(sdv.vsidl.v1.variable_type_max_size) = 524288];
+}
+
+message BenchmarkInfo1MB {
+  option (.sdv.vsidl.v1.publication) = {
+    instances_enum: "BenchmarkTopic"
+    message_count: 8
+    model: SINGLE_PUB
+  };
+  bytes data = 1 [(sdv.vsidl.v1.variable_type_max_size) = 1048576];
+}

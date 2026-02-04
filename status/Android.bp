@@ -1,0 +1,164 @@
+// Copyright (C) 2026 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package {
+    default_team: "trendy_team_automotive",
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+rust_defaults {
+    name: "sdv_status@rust_defaults",
+    system_ext_specific: true,
+    product_available: true,
+    vendor_available: true,
+    host_supported: true,
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+}
+
+cc_defaults {
+    name: "sdv_status@cc_defaults",
+    system_ext_specific: true,
+    product_available: true,
+    vendor_available: true,
+    host_supported: true,
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+}
+
+rust_ffi_shared {
+    name: "libsdv_status",
+    crate_name: "sdv_status",
+    defaults: [
+        "sdv_status@rust_defaults",
+        "sdv@rust_defaults",
+    ],
+    prefer_rlib: true,
+    host_supported: true,
+    srcs: ["libsdv_status/lib.rs"],
+    export_include_dirs: ["include_c_abi"],
+    min_sdk_version: "34",
+}
+
+rust_bindgen {
+    name: "libsdv_status_sys",
+    crate_name: "sdv_status_sys",
+    defaults: [
+        "sdv_status@rust_defaults",
+        "sdv@rust_defaults",
+    ],
+    wrapper_src: "include_c_abi/sdv/status.h",
+    source_stem: "bindings",
+    shared_libs: ["libsdv_status"],
+    bindgen_flags: [
+        "--ctypes-prefix=core::ffi",
+        "--allowlist-function=ASDV_.*",
+        "--allowlist-type=ASDV_.*",
+        "--allowlist-var=ASDV_.*",
+        "--no-copy=ASDV_Status",
+        "--no-debug=ASDV_Status",
+    ],
+    visibility: [
+        "//system/software_defined_vehicle:__subpackages__",
+    ],
+    min_sdk_version: "34",
+}
+
+cc_library_headers {
+    name: "libsdv_status_hdrs",
+    local_include_dirs: ["include_c_abi"],
+    export_include_dirs: ["include_c_abi"],
+    product_available: true,
+    vendor_available: true,
+    min_sdk_version: "34",
+}
+
+rust_library {
+    name: "libsdv_status_rs",
+    crate_name: "sdv_status_rs",
+    defaults: [
+        "sdv_status@rust_defaults",
+        "sdv@rust_defaults",
+    ],
+    srcs: ["libsdv_status_rs/lib.rs"],
+    proc_macros: ["libnum_derive"],
+    rustlibs: [
+        "libbinder_rs",
+        "libnum_traits",
+        "libsdv_status_sys",
+        "libthiserror",
+    ],
+    min_sdk_version: "34",
+}
+
+cc_library {
+    name: "libsdv_status_cpp",
+    defaults: [
+        "sdv_status@cc_defaults",
+        "sdv@cc_defaults",
+    ],
+    srcs: ["libsdv_status_cpp/*.cpp"],
+    export_include_dirs: ["include_cpp"],
+    shared_libs: [
+        "libbase",
+        "libsdv_status",
+    ],
+    min_sdk_version: "34",
+}
+
+cc_test {
+    name: "sdv_core_platform_unit_lib_status_cpp_test",
+    defaults: ["sdv@cc_defaults"],
+    srcs: ["libsdv_status_cpp/tests/*.cpp"],
+    shared_libs: [
+        "libbase",
+        "libsdv_status",
+    ],
+    static_libs: [
+        "libsdv_status_cpp",
+        "libgtest",
+    ],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+}
+
+rust_test {
+    name: "sdv_core_platform_unit_lib_status_rs_test",
+    crate_name: "sdv_status_rs",
+    defaults: ["sdv@rust_defaults"],
+    srcs: ["libsdv_status_rs/lib.rs"],
+    proc_macros: ["libnum_derive"],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+    rustlibs: [
+        "libbinder_rs",
+        "libnum_traits",
+        "libsdv_status_sys",
+        "libthiserror",
+    ],
+}
