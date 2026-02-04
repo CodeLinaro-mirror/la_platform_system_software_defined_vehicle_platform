@@ -1,0 +1,92 @@
+// Copyright (C) 2026 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package {
+    default_applicable_licenses: [
+        "Android-Apache-2.0",
+    ],
+    default_team: "trendy_team_automotive",
+}
+
+rust_library {
+    name: "libsdv_oem_updater",
+    crate_name: "sdv_oem_updater",
+    srcs: [
+        "oem_updater.rs",
+    ],
+    rustlibs: [
+        "libsdv_oem_updater_impl",
+        "libonce_cell",
+    ],
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+    vendor_available: true,
+    product_available: true,
+}
+
+filegroup {
+    name: "oem_updater_impl_srcs",
+    srcs: [
+        "oem_updater_impl.rs",
+        "oem_updater_error.rs",
+    ],
+}
+
+rust_library {
+    name: "libsdv_oem_updater_impl",
+    crate_name: "sdv_oem_updater_impl",
+    srcs: [
+        ":oem_updater_impl_srcs",
+    ],
+    rustlibs: [
+        "librustutils",
+        "libanyhow",
+        "libmockall",
+        "libthiserror",
+        "liblog_rust",
+    ],
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+    vendor_available: true,
+    product_available: true,
+}
+
+rust_test {
+    name: "sdv_core_platform_unit_lib_sdv_oem_updater_impl_test",
+    srcs: [
+        ":oem_updater_impl_srcs",
+    ],
+    rustlibs: [
+        "librustutils",
+        "libanyhow",
+        "libthiserror",
+        "liblog_rust",
+        "libmockall",
+        "libpredicates",
+        "libtempfile",
+        "libmaplit",
+    ],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+    auto_gen_config: true,
+}

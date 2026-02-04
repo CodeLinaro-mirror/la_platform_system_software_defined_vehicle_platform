@@ -1,0 +1,197 @@
+// Copyright (C) 2026 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+rust_defaults {
+    name: "libdice_chain_verifier@rust_defaults",
+    srcs: ["src/dice_chain_verifier.rs"],
+    defaults: [
+        "sdv@rust_defaults",
+    ],
+    rustlibs: [
+        "libanyhow",
+        "libciborium",
+        "libdiced_open_dice_multialg",
+        "libhex",
+        "libhwtrust",
+        "liblog_rust",
+    ],
+}
+
+rust_library {
+    name: "libdice_chain_verifier",
+    crate_name: "dice_chain_verifier",
+    defaults: [
+        "libdice_chain_verifier@rust_defaults",
+    ],
+    vendor_available: true,
+    host_supported: true,
+    min_sdk_version: "35",
+}
+
+rust_defaults {
+    name: "init_open_dice@rust_defaults",
+    crate_name: "init_open_dice",
+    srcs: ["src/init_open_dice.rs"],
+    defaults: [
+        "sdv@rust_defaults",
+    ],
+    rustlibs: [
+        "google.sdv.init_open_dice-rust",
+        "libanyhow",
+        "libcoset",
+        "libdiced_open_dice_multialg",
+        "libhwtrust",
+        "libsdv_dice",
+        "liblog_rust",
+        "libopenssl",
+        "librustutils",
+        "libvvmtruststore",
+    ],
+    prefer_rlib: true,
+}
+
+rust_defaults {
+    name: "init_open_dice@binary_defaults",
+    defaults: [
+        "init_open_dice@rust_defaults",
+    ],
+
+    arch: {
+        arm: {
+            rustlibs: [
+                "libopen_dice_driver",
+            ],
+        },
+        arm64: {
+            rustlibs: [
+                "libopen_dice_driver",
+            ],
+        },
+        riscv64: {
+            rustlibs: [
+                "libopen_dice_driver",
+            ],
+        },
+        // on x86 architectures, a the /dev/open-dice0 device is mocked, and the DICE chain is read
+        // from a regular file on the filesystem.
+        // TODO: b/409316775 - create an /dev/open-dice0 device on x86, and remove the mock variant.
+        x86: {
+            // TODO: b/369046538 - use `cfgs` instead of `features`
+            features: [
+                "from_file",
+            ],
+            rustlibs: [
+                "libopen_dice_driver_from_file",
+            ],
+        },
+        x86_64: {
+            // TODO: b/369046538 - use `cfgs` instead of `features`
+            features: [
+                "from_file",
+            ],
+            rustlibs: [
+                "libopen_dice_driver_from_file",
+            ],
+        },
+    },
+    min_sdk_version: "35",
+}
+
+rust_binary {
+    name: "init_open_dice",
+    defaults: [
+        "init_open_dice@binary_defaults",
+    ],
+    system_ext_specific: true,
+}
+
+rust_binary {
+    name: "init_open_dice_vendor",
+    defaults: [
+        "init_open_dice@binary_defaults",
+    ],
+    stem: "init_open_dice",
+    vendor: true,
+    cfgs: ["init_open_dice_vendor"],
+}
+
+rust_test {
+    name: "sdv_core_platform_unit_init_open_dice_test",
+    crate_name: "init_open_dice_tests",
+    defaults: [
+        "init_open_dice@binary_defaults",
+    ],
+    rustlibs: [
+        "libciborium",
+        "libcrypto_rpc_rs",
+        "libsample_dice_handover",
+    ],
+    team: "trendy_team_automotive",
+    test_options: {
+        unit_test: true,
+    },
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+}
+
+rust_test {
+    name: "sdv_core_platform_unit_libdice_chain_verifier_test",
+    crate_name: "libdice_chain_verifier_tests",
+    defaults: [
+        "libdice_chain_verifier@rust_defaults",
+    ],
+    rustlibs: [
+        "libsample_dice_handover",
+    ],
+    team: "trendy_team_automotive",
+    test_options: {
+        unit_test: true,
+    },
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+}
+
+rust_defaults {
+    name: "libsdv_dice@rust_defaults",
+    srcs: ["src/lib.rs"],
+    defaults: [
+        "sdv@rust_defaults",
+    ],
+    rustlibs: [
+        "libanyhow",
+        "libdiced_open_dice_multialg",
+        "libciborium",
+        "libcoset",
+        "libopenssl",
+        "libhwtrust",
+    ],
+    vendor_available: true,
+    min_sdk_version: "35",
+}
+
+rust_library {
+    name: "libsdv_dice",
+    crate_name: "sdv_dice",
+    defaults: [
+        "libsdv_dice@rust_defaults",
+    ],
+}

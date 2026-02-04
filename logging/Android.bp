@@ -1,0 +1,323 @@
+// Copyright (C) 2026 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+// The library that should be used for logging from SDV C++ code.
+cc_library {
+    name: "libsdv_log",
+    export_include_dirs: ["include"],
+    srcs: [
+        "src/logging.cpp",
+    ],
+    defaults: [
+        "sdv@cc_defaults",
+    ],
+
+    shared_libs: [
+        "libsdv_log_ffi_rs",
+        "libbase",
+        "liblog",
+    ],
+    export_shared_lib_headers: [
+        "libbase",
+        "liblog",
+    ],
+
+    vendor_available: true,
+    product_available: true,
+    apex_available: [
+        "//apex_available:anyapex",
+        "//apex_available:platform",
+    ],
+    min_sdk_version: "34",
+}
+
+// An FFI proxy that exposes Rust logger initialization to libsdv_log. This is
+// used to ensure logs from Rust libraries use the log level configured by C++
+// code.
+//
+// Do not depend on this directly. Instead use:
+// * libsdv_log for C++ code,
+// * libsdv_log_rust for Rust code.
+rust_ffi {
+    name: "libsdv_log_ffi_rs",
+    crate_name: "sdv_log_ffi",
+    srcs: [
+        "src/logging_ffi.rs",
+    ],
+    rustlibs: [
+        "libandroid_logger",
+        "liblog_rust",
+    ],
+    defaults: [
+        "sdv@rust_defaults",
+    ],
+
+    vendor_available: true,
+    product_available: true,
+    apex_available: [
+        "//apex_available:anyapex",
+        "//apex_available:platform",
+    ],
+
+    // TODO(b/250854486): remove this workaround for failing presubmit builds
+    // when the issue is fixed
+    sanitize: {
+        hwaddress: false,
+    },
+    min_sdk_version: "34",
+}
+
+cc_test {
+    name: "sdv_core_platform_unit_lib_log_test",
+    team: "trendy_team_automotive",
+    srcs: [
+        "src/logging_test.cpp",
+    ],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+    shared_libs: [
+        "libsdv_log",
+        "libbase",
+    ],
+}
+
+cc_test {
+    name: "sdv_core_platform_unit_lib_log_init_tag_argv_test",
+    team: "trendy_team_automotive",
+    srcs: [
+        "src/logging_init_tag_argv_test.cpp",
+    ],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+    shared_libs: [
+        "libsdv_log",
+        "libbase",
+    ],
+}
+
+cc_test {
+    name: "sdv_core_platform_unit_lib_log_init_null_argv_test",
+    team: "trendy_team_automotive",
+    srcs: [
+        "src/logging_init_tag_null_argv_test.cpp",
+    ],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+    shared_libs: [
+        "libsdv_log",
+        "libbase",
+    ],
+}
+
+cc_test {
+    name: "sdv_core_platform_unit_lib_log_init_null_path_test",
+    team: "trendy_team_automotive",
+    srcs: [
+        "src/logging_init_tag_null_argv0_test.cpp",
+    ],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+    shared_libs: [
+        "libsdv_log",
+        "libbase",
+    ],
+}
+
+cc_test {
+    name: "sdv_core_platform_unit_lib_log_init_tag_twice_test",
+    team: "trendy_team_automotive",
+    srcs: [
+        "src/logging_init_tag_twice_test.cpp",
+    ],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+    shared_libs: [
+        "libsdv_log",
+        "libbase",
+    ],
+}
+
+cc_test {
+    name: "sdv_core_platform_unit_lib_log_with_tag_test",
+    team: "trendy_team_automotive",
+    srcs: [
+        "src/logging_with_tag_test.cpp",
+    ],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+    shared_libs: [
+        "libsdv_log",
+        "libbase",
+    ],
+}
+
+cc_test {
+    name: "sdv_core_platform_unit_lib_log_with_empty_tag_test",
+    team: "trendy_team_automotive",
+    srcs: [
+        "src/logging_init_with_empty_tag_test.cpp",
+    ],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+    shared_libs: [
+        "libsdv_log",
+        "libbase",
+    ],
+}
+
+cc_test {
+    name: "sdv_core_platform_unit_lib_log_with_tag_twice_test",
+    team: "trendy_team_automotive",
+    srcs: [
+        "src/logging_init_with_tag_twice_test.cpp",
+    ],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+    shared_libs: [
+        "libsdv_log",
+        "libbase",
+    ],
+}
+
+cc_test {
+    name: "sdv_core_platform_unit_lib_log_with_tag_char_convert_test",
+    team: "trendy_team_automotive",
+    srcs: [
+        "src/logging_init_with_tag_char_convert_test.cpp",
+    ],
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+    shared_libs: [
+        "libsdv_log",
+        "libbase",
+    ],
+}
+
+rust_defaults {
+    name: "sdv_log_rust_defaults",
+    defaults: ["sdv@rust_defaults"],
+    crate_name: "sdv_log",
+    srcs: [
+        "rust/logger.rs",
+    ],
+    rustlibs: [
+        "libsdv_status_rs",
+    ],
+    shared_libs: [
+        "liblog",
+    ],
+
+    host_supported: true,
+    vendor_available: true,
+    product_available: true,
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+    min_sdk_version: "34",
+}
+
+// The library for logging from SDV Rust code.
+// Logs with all levels are allowed.
+rust_library {
+    name: "libsdv_log_rust",
+    defaults: ["sdv_log_rust_defaults"],
+    rustlibs: [
+        "liblogger",
+        "liblog_rust",
+    ],
+}
+
+// The library for logging from SDV Rust code.
+// Logs with a level larger than INFO will be filtered out.
+rust_library {
+    name: "libsdv_log_rust_max_level_info",
+    defaults: ["sdv_log_rust_defaults"],
+    rustlibs: [
+        "liblogger_max_level_info",
+        "liblog_rust_max_level_info",
+    ],
+}
+
+rust_test {
+    name: "sdv_core_platform_unit_log_rust_test",
+    defaults: ["sdv_log_rust_defaults"],
+    rustlibs: [
+        "liblogger",
+        "liblog_rust",
+    ],
+    team: "trendy_team_automotive",
+    flags: [
+        // The different test methods need to run in different processes
+        "-C panic=abort",
+        "-Zpanic_abort_tests",
+    ],
+    auto_gen_config: true,
+    test_suites: [
+        "automotive-sdv-tests",
+        "general-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+}

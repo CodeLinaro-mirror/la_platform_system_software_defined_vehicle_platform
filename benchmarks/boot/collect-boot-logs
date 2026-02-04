@@ -1,0 +1,851 @@
+#!/usr/bin/env bash
+# Copyright (C) 2026 The Android Open Source Project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+set -e
+
+SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
+
+# Print a colored message to stderr.
+#
+# Usage: log red|green|yellow|blue|default some message...
+log() {
+  # These variables are used indirectly through fg_color.
+  # shellcheck disable=SC2034
+  local red="\e[0;31m"
+  # shellcheck disable=SC2034
+  local green="\e[0;32m"
+  # shellcheck disable=SC2034
+  local yellow="\e[0;33m"
+  # shellcheck disable=SC2034
+  local blue="\e[0;34m"
+  local default="\e[0m"
+
+  local fg_color="${!1}"
+  shift
+
+  echo -e "${fg_color}[benchmark]" "$@" "$default" >&2
+}
+
+# Convenience aliases for different log levels (debug/info/warn/error)
+logd() { log blue "$@"; }
+logi() { log green "$@"; }
+logw() { log yellow "$@"; }
+loge() { log red "$@"; }
+
+# Print a command line and execute it.
+verbose() {
+  logd "execute:" "$@"
+  "$@"
+}
+
+# Print an error message and exit the script.
+die() {
+  loge "$@"
+  exit 1
+}
+
+# Terminate a process, printing its user-provided label when doing so.
+#
+# usage: kill-process label pid
+kill-process() {
+  local name="$1"
+  local pid="$2"
+  logd "shutting down $name ($pid)"
+  kill "$pid"
+}
+
+# A helper for invoking atexit handlers. Used internally by atexit().
+_ATEXIT_HANDLERS=()
+_atexit_invoke() {
+  logd "invoking atexit handlers"
+  for ITEM in "${_ATEXIT_HANDLERS[@]}"; do
+    # Splitting arguments here is intentional.
+    # shellcheck disable=SC2086
+    verbose $ITEM || loge "atexit handler failed: $ITEM"
+  done
+}
+
+# Register command(s) to call when the script exits for any reason.
+# Each argument is interpreted as a separate command.
+#
+# usage: atexit "rm -rf /tmp/foo"
+atexit() {
+  logd "atexit:" "$@"
+  # Prepend, so that we invoke the handlers in reverse order
+  _ATEXIT_HANDLERS=("$@" "${_ATEXIT_HANDLERS[@]}")
+  trap _atexit_invoke EXIT
+}
+
+# Batch SSH commands on some boards don't pick up required paths, which makes
+# random basic commands fail left and right.
+QNX_EXTRA_PATH=/bin:/usr/bin:/ifs/bin:/ifs/usr/bin:/ifs/usr/sbin:/ifs/sbin:/mnt/bin:/mnt/usr/bin:/mnt/usr/sbin:/mnt/sbin:/mnt/scripts:/proc/boot
+QNX_EXTRA_LD_LIBRARY_PATH=/lib:/lib/dll:/ifs/lib64/:/ifs/usr/lib64:/ifs/lib64/dll:/ifs/lib/:/ifs/usr/lib:/ifs/lib64/dll/pci:/mnt/lib64/:/mnt/usr/lib64:/mnt/lib64/dll:/mnt/lib/:/mnt/usr/lib:/mnt/lib64/dll/pci
+
+# Call a command on the remote QNX host.
+#
+# Avoid running this function in the background (qnx-ssh ... &). This tends to
+# cause ssh processes to stay alive, which contributes to exceeding the limit of
+# concurrent multiplexed ssh connections.
+qnx-ssh() {
+  # ADP8255 has some issues with $PATH. Set it explicitly.
+  #
+  # We want to expand $PATH/$LD_LIBRARY_PATH on QNX, not locally.
+  # shellcheck disable=SC2016
+  verbose ssh -F"$SSH_CONFIG_FILE" 127.0.0.1 \
+    'export PATH=$PATH:'"$QNX_EXTRA_PATH"';' \
+    'export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:'"$QNX_EXTRA_LD_LIBRARY_PATH"';' \
+    "$@"
+}
+
+# Detect hardware device model from the information available in the filesystem.
+qnx-detect-platform() {
+  logd "Detecting from uname"
+  QNX_PLATFORM="$(qnx-ssh "uname -m")"
+  case "$QNX_PLATFORM" in
+    NXP_S32G399A_VNP_RDB3) echo "nxp_s32"; return ;;
+    SA8155_ADP_Star_v1.0.0_UFS_NORMAL) echo "8155"; return ;;
+    SA8255P_v2.0_ft0_sb1_skuCCCC_ADP_Star_v1.0.0_UFS_NORMAL_pmic_v2.0) echo "8255"; return ;;
+    RaspberryPi4B) echo "rpi4"; return ;;
+    *) ;;
+  esac
+
+  logd "Detecting from /firmware/version/ver_info.txt"
+
+  QNX_PLATFORM="$(qnx-ssh "cat /firmware/verinfo/ver_info.txt" | jq -r .Metabuild_Info.Product_Flavor | sed -e 's/_la$//')"
+  if [[ "$QNX_PLATFORM" ]]; then
+    echo "$QNX_PLATFORM"
+    return
+  fi
+
+  logd "Detecting from /etc/os.version"
+  QNX_PLATFORM="$(qnx-ssh "cat /etc/os.version" | awk '$1 == "Platform:" { print $2 }' | sed -e 's/.ext$//' -e 's/^adp//')"
+  if [[ "$QNX_PLATFORM" ]]; then
+    echo "$QNX_PLATFORM"
+    return
+  fi
+
+  die "Failed to detect hardware platform type"
+}
+
+# List local TCP ports in use.
+tcp-ports-in-use() {
+  netstat -lnt4 | awk '/:/ {print $4}' | sed -e 's/^.*://' | sort
+}
+
+# Find a selected number of unused TCP ports.
+# Using them afterwards is prone to race conditions, but it works good enough.
+find-free-tcp-ports() {
+  local NUM_PORTS="$1"
+  # print only "deleted" lines, i.e. ones that exist only in first set
+  diff --new-line-format='' --unchanged-line-format='' <(seq 10000 11000) <(tcp-ports-in-use) \
+    | head -n"$NUM_PORTS"
+}
+
+ensure-installed() {
+  local COMMAND="$1"
+  local INSTALL_WITH="$2"
+  which "$COMMAND" >/dev/null || die "$COMMAND not installed, install with: $INSTALL_WITH"
+}
+
+# Check prerequisites
+ensure-installed jq "sudo apt install jq"
+gcertstatus -nocheck_ssh >/dev/null || die "Please run gcert first."
+
+# Number of boot attempts to capture.
+NUM_REPEATS=10
+# Shared host directly connected to the board under test.
+PROXY_HOST=sdv-devlab-001.muc.corp.google.com
+# IP of the board to use for benchmarking, see go/sdv-shared-hardware
+BOARD_IP=
+# Directory to put the output in.
+LOGCAT_OUTPUT_DIR=
+# Absolute path to the qnx-docker repo on the local system
+LOCAL_QNX_DOCKER_DIR=
+# Path to the flash.py .json config file, relative to qnx-docker/flash/res/
+FLASH_CONF=
+# Set to 1 to flash currently built image before benchmarking.
+FLASH=
+# Wait that much before shutting down the VM even if boot didn't complete
+BOOT_TIMEOUT_S=60
+# Just print the configuration and exit.
+DRY_RUN=
+# Do that many VM reboots before starting data capture.
+WARMUP_RUNS=
+# Stop when the log line is reached. Default, message that signals successful boot.
+RUN_COMPLETE_LOG='Finished processing mode update Power: "POWER_OFF_EXIT"'
+# Capture simpleperf profile of each boot.
+USE_SIMPLEPERF=
+# Capture perfetto traces of each boot.
+USE_PERFETTO=
+# Setup up the image and skips running the benchmark.
+ONLY_SETUP=
+# (Raspberry Pi only) Use an USB stick for the VM storage instead of the SD card.
+USE_USB_STORAGE=
+# (Raspberry Pi only) Write image to a partition on the USB stick instead loading it as an image file.
+USE_USB_PARTITION=
+
+while [[ "$#" -gt 0 ]]; do
+  ARG="$1"
+  shift
+  case "$ARG" in
+    "-n"|"--num-repeats") NUM_REPEATS="$1"; shift ;;
+    "-p"|"--proxy-host") PROXY_HOST="$1"; shift ;;
+    "-i"|"--board-ip") BOARD_IP="$1"; shift ;;
+    "-o"|"--output-dir") LOGCAT_OUTPUT_DIR="$1"; shift ;;
+    "-q"|"--qnx-docker-dir") LOCAL_QNX_DOCKER_DIR="$1"; shift ;;
+    "-c"|"--flash-conf") FLASH_CONF="$1"; shift ;;
+    "-f"|"--flash") FLASH=1 ;;
+    "-t"|"--boot-timeout-s") BOOT_TIMEOUT_S="$1"; shift ;;
+    "-w"|"--warmup-runs") WARMUP_RUNS="$1"; shift ;;
+    "-l"|"--last-log") RUN_COMPLETE_LOG="$1"; shift ;;
+    "--perfetto") USE_PERFETTO=1 ;;
+    "-s"|"--simpleperf") USE_SIMPLEPERF=1 ;;
+    "-u"|"--usb") USE_USB_STORAGE=1 ;;
+    "--write-usb-partition") USE_USB_PARTITION=1 ;;
+    "-x"|"--only-setup") ONLY_SETUP=1 ;;
+    "--dry-run") DRY_RUN=1 ;;
+    "-h"|"--help")
+      cat <<EOF >&2
+$0 - repeatedly run a VM on a remote QNX system and capture logcat output from its boot.
+
+SYNTAX
+    $0 -i BOARD_IP [ -c FLASH_CONF ] [ --dry-run ] [ -f ] [ -l LOG_REGEX ] \\
+        [ -n REPEATS ] [ -o OUTPUT_DIR ] [ -p PROXY_HOST ] [ -q QNX_DOCKER_DIR ] \\
+        [ -s ] [ -t TIMEOUT_S ]
+
+OPTIONS
+    -c, --flash-conf
+        Path to the flash.py .json config file, relative to the flash/res
+        directory in the qnx-docker repository. If not set, the script will
+        attempt to detect one based on the contents of the QNX system.
+
+    --dry-run
+        Print the effective configuration and exit without benchmarking.
+
+    -f, --flash
+        When used, makes the script flash the local Android build on the QNX
+        system. When used, the script must be started from a envsetup'd and
+        lunch'd shell.
+
+    -i, --board-ip
+        IP address of the QNX system to run the VM on. Must be reachable from
+        the proxy host.
+
+    -l, --last-log
+        End the test when this log is reached.
+
+    -n, --num-repeats
+        Number of VM reboots to capture
+
+    -o, --output-dir
+        Local directory to store captured logcat output in.
+
+    -p, --proxy-host
+        Hostname of a machine that has direct network connection to the
+        hardware. The machine running this script must be able to SSH to the
+        proxy host.
+
+    -q, --qnx-docker-dir
+        Local directory that contains the qnx-docker repository. If not set, the
+        script will attempt to clone it to a temporary directory.
+
+    -s, --simpleperf
+        Capture simpleperf boot profile for each VM boot.
+
+    -t, --boot-timeout-s
+        Maximum number of seconds to wait for a VM to boot before considering
+        the boot (and entire benchmark) failed.
+
+    -u, --usb
+        (Raspberry Pi only) Use an USB stick for the VM storage instead of the
+        SD card.
+
+    --write-usb-partition
+        (Raspberry Pi only) Write image to a partition on the USB stick instead
+        loading it as an image file.
+
+    -w, --warmup-runs
+        Number of initial reboots to do before starting to collect data.
+        When not set explicitly, defaults to 1 if --flash option is set or 0
+        otherwise.
+
+    -x, --only-setup
+        Skip the benchmark run, just flashes or sets up the configuration files.
+
+EOF
+      exit 1
+      ;;
+    *)
+      die "Unknown option: $ARG"
+      ;;
+  esac
+done
+
+logi "Using configuration:"
+logi "  --board-ip = $BOARD_IP"
+logi "  --boot-timeout-s = $BOOT_TIMEOUT_S"
+logi "  --flash = $FLASH"
+logi "  --flash-conf = ${FLASH_CONF:-<autodetect>}"
+logi "  --last-log = $RUN_COMPLETE_LOG"
+logi "  --num-repeats = $NUM_REPEATS"
+logi "  --only-setup = $ONLY_SETUP"
+logi "  --output-dir = $LOGCAT_OUTPUT_DIR"
+logi "  --perfetto = $USE_PERFETTO"
+logi "  --proxy-host = $PROXY_HOST"
+logi "  --qnx-docker-dir = $LOCAL_QNX_DOCKER_DIR"
+logi "  --simpleperf = $USE_SIMPLEPERF"
+logi "  --usb = $USE_USB_STORAGE"
+logi "  --write-usb-partition = $USE_USB_PARTITION"
+logi "  --warmup-runs = $WARMUP_RUNS"
+
+# Verify required parameters
+[[ "$BOARD_IP" ]] || die "-i/--board-ip argument is required"
+
+[[ "$DRY_RUN" ]] && exit 0
+
+# Setup defaults for convenience
+if [[ ! "$LOCAL_QNX_DOCKER_DIR" ]]; then
+  [[ "$ANDROID_BUILD_TOP" ]] || die "ANDROID_BUILD_TOP not set. Did you envsetup/lunch?"
+  LOCAL_QNX_DOCKER_DIR="$ANDROID_BUILD_TOP/vendor/google/auto/qnx-tooling/"
+  logw "--qnx-docker-dir not set. Using '$LOCAL_QNX_DOCKER_DIR'"
+fi
+
+if [[ ! "$LOGCAT_OUTPUT_DIR" ]]; then
+  LOGCAT_OUTPUT_DIR="$PWD/benchmark-${BOARD_IP}-$(date +'%s')"
+  logd "--output-dir not set, saving logcat output to $LOGCAT_OUTPUT_DIR"
+fi
+
+if [[ "$ONLY_SETUP" ]]; then
+  WARMUP_RUNS=0
+  NUM_REPEATS=0
+elif [[ ! "$WARMUP_RUNS" ]]; then
+  if [[ "$FLASH" ]]; then
+    WARMUP_RUNS=1
+  else
+    WARMUP_RUNS=0
+  fi
+fi
+
+is-primary-vm() {
+  local FLASH_CONF="$1"
+
+  # autodetection logic always picks the primary VM.
+  [[ "$FLASH_CONF" ]] || return 0
+
+  # absolute path to the flash.py .json config file
+  local LOCAL_FLASH_CONF="$LOCAL_QNX_DOCKER_DIR/flash/res/$FLASH_CONF"
+  # absolute path of the QVM config file on the QNX host after flashing
+  local LOCAL_QVM_CONF_FILE="$LOCAL_QNX_DOCKER_DIR/$(jq -r '.qvm.config' "$LOCAL_FLASH_CONF")"
+
+  # HACK to figure out if we're flashing the primary VM.
+  grep 'androidboot.sdv.instance_name=instance1' "$LOCAL_QVM_CONF_FILE" >/dev/null 2>&1
+}
+
+# Setup SSH tunnel on any available local ports to allow the script to run
+# concurrently for different devices.
+mapfile -t FORWARD_PORTS < <(find-free-tcp-ports 2)
+LOCAL_SSH_PORT="${FORWARD_PORTS[0]}"
+LOCAL_ADB_PORT="${FORWARD_PORTS[1]}"
+TARGET_ADB_PORT="$(is-primary-vm "$FLASH_CONF" && echo 5555 || echo 5556)"
+
+# in case there's an old adb connection, drop it so it doesn't spam the terminal
+verbose adb disconnect "127.0.0.1:$LOCAL_ADB_PORT" >/dev/null 2>&1 || true
+
+logi "Setting up ssh tunnels:"
+logi "  ssh: 127.0.0.1:$LOCAL_SSH_PORT -> $PROXY_HOST -> $BOARD_IP:22"
+logi "  adb: 127.0.0.1:$LOCAL_ADB_PORT -> $PROXY_HOST -> $BOARD_IP:$TARGET_ADB_PORT"
+logi "This may need gnubby touch."
+
+ssh "$PROXY_HOST" -L "$LOCAL_SSH_PORT:$BOARD_IP:22" -L "$LOCAL_ADB_PORT:$BOARD_IP:$TARGET_ADB_PORT" -N &
+atexit "kill-process 'ssh(tunnel)' $!"
+# wait for the security key touch if needed
+while ! ss -tlnp | grep ":$LOCAL_SSH_PORT" ; do sleep 1; done
+logi "SSH tunnel set up!"
+
+# setup ssh config to avoid excessive password typing and known_hosts conflicts
+SSH_CONFIG_FILE="$(mktemp)"
+atexit "rm $SSH_CONFIG_FILE"
+cat >"$SSH_CONFIG_FILE" <<EOF
+Host 127.0.0.1
+  User root
+  Port $LOCAL_SSH_PORT
+  StrictHostKeyChecking no
+  UserKnownHostsFile /dev/null
+  ControlMaster auto
+  ControlPath /tmp/ssh-%r@%h:%p
+  ControlPersist 120
+EOF
+
+logi "Setting up a persistent connection to the board, this may ask for QNX root password"
+qnx-ssh true
+
+HW_PLATFORM="$(qnx-detect-platform)"
+logi "Detected hardware platform: $HW_PLATFORM"
+
+if [[ "$USE_USB_PARTITION" && ! "$USE_USB_STORAGE" ]]; then
+  USE_USB_STORAGE="1"
+fi
+
+if [[ "$USE_USB_STORAGE" && "$HW_PLATFORM" != "rpi4" ]]; then
+  die "USB storage is only supported on Raspberry Pi. Try a different device or remove --usb/--write-usb-partition flag."
+fi
+
+if [[ ! "$FLASH_CONF" ]]; then
+  logd "--flash-conf not set, attempting autodetection"
+
+  case "$HW_PLATFORM" in
+    8155) FLASH_CONF=sdv/sdv-1.json ;;
+    8255) FLASH_CONF=sdv_8255/sdv-1.json ;;
+    rpi4) FLASH_CONF=sdv_raspberry_pi_4b/sdv-1.json ;;
+    nxp_s32) FLASH_CONF=sdv_nxp_s32g/sdv-1.json ;;
+    *)
+      die "Unrecognized hardware platform: $HW_PLATFORM"
+      ;;
+  esac
+fi
+
+# absolute path to the flash.py .json config file
+LOCAL_FLASH_CONF="$LOCAL_QNX_DOCKER_DIR/flash/res/$FLASH_CONF"
+# absolute path of the QVM config file on the QNX host after flashing
+QNX_QVM_CONF_FILE="$(jq -r '.target_dir + "/" + .qvm.target' "$LOCAL_FLASH_CONF")"
+
+# Checks if any VM is running on the QNX host.
+is-qvm-running() {
+  qnx-ssh "pidin -f aA | grep qvm | grep -v grep"
+}
+
+# waits until qvm is not running
+wait-qvm-shutdown() {
+  # check for running qvm and wait 1 second if process is still active.
+  while is-qvm-running; do
+    logi "Waiting for all qvm processes to shut down"
+    sleep 1
+  done
+}
+
+# Shut down all VMs that may already be running, and stop whatever may be
+# restarting them.
+shutdown-all-running-vms() {
+  # * Ospreys use /scripts/android-auto.sh script to auto-restart VMs
+  qnx-ssh "pidin -f aA -p sh | grep android-auto | awk '{print \$1}' | xargs kill || true"
+  # In Osprey, Android14-auto guest image is auto-started after reset, so we will slay it.
+  qnx-ssh "pidin -f aA | grep a14-aarch64-auto.conf | awk '{print \$1}' | xargs slay -f || true"
+  # * on Raspberry Pis, the SLM service manager uses /scripts/start-sdv.sh
+  qnx-ssh "slmctl 'stop start-sdv-1' || true"
+  qnx-ssh "slmctl 'stop start-sdv-2' || true"
+  qnx-ssh 'slay -f -v /scripts/start-sdv.sh || true'
+
+  # Now that all auto-restart logic is stopped, stop all the VMs.
+  qnx-ssh 'slay -f qvm || true'
+
+  wait-qvm-shutdown
+}
+
+# Log the device currently used for VM storage.
+# Useful to check during debugging.
+log-current-guests-mount() {
+  logd "/guests mount on the board: $(qnx-ssh 'mount | grep /guests')"
+}
+
+qnx-get-usb-partition-path() {
+  # Try first partition if GPT table present, or the entire disk otherwise
+  PARTITIONS=(
+    "/dev/hd0.lnxdata.0"
+    "/dev/hd0"
+  )
+  for PARTITION in "${PARTITIONS[@]}"; do
+    if qnx-ssh "[ -e '$PARTITION' ]"; then
+      echo "$PARTITION"
+      return 0
+    fi
+  done
+
+  die "failed to find USB partition on the board"
+}
+
+qnx-identify-filesystem() {
+  local QNX_PATH="$1"
+
+  local TMP="$(mktemp)"
+  # Clean up the temporary file when exiting the function.
+  trap "rm -f '$TMP'" RETURN
+
+  # Look up the initial 1KB of the disk to determine which FS is it.
+  qnx-ssh "dd 'if=$QNX_PATH' of=/dev/stdout bs=1024 count=1 2>/dev/null" >"$TMP"
+  local FILESYSTEM_ID="$(file "$TMP")"
+  if [[ "$FILESYSTEM_ID" =~ 'FAT (32 bit)' ]]; then
+    echo "fat32"
+    return 0
+  fi
+
+  # file utility can't detect a QNX6 filesystem, but there's a "QNX" string
+  # inside. Should be good enough.
+  if strings "$TMP" | grep QNX >/dev/null; then
+    echo "qnx6"
+    return 0
+  fi
+
+  loge "unrecognized filesystem: $FILESYSTEM_ID"
+  return 1
+}
+
+detect-usb-storage() {
+  # devb-umass does some async loading, and especially after reboot usb takes
+  # time to get up
+  qnx-ssh "
+    set -e
+    slay -f devb-umass || true
+    on -t /dev/null devb-umass
+    for I in $(seq -s' ' 10); do
+      if ls /dev/hd0 2>/dev/null >&1; then
+        exit 0
+      else
+        on -t /dev/null devb-umass
+        sleep 1
+      fi
+    done
+    echo "Error: devb-umass did not detect /dev/hd0 device after 10 seconds."
+    echo "       please restart the device."
+    exit 1
+  "
+}
+
+setup-usb-storage() {
+  shutdown-all-running-vms
+
+  logi "Setting up USB storage for VM data"
+
+  qnx-ssh '(mount | grep /guests) && umount /guests || true'
+  # Re-probe USB mass devices
+  detect-usb-storage
+
+  PARTITION="$(qnx-get-usb-partition-path)"
+  FILESYSTEM="$(qnx-identify-filesystem "$PARTITION")"
+  logd "using USB storage: $PARTITION ($FILESYSTEM)"
+
+  case "$FILESYSTEM" in
+    fat32) MOUNT_OPTIONS='-t dos' ;;
+    qnx6) MOUNT_OPTIONS='-t qnx6 -o sync=none' ;;
+    *) die "unsupported filesystem on $PARTITION: $FILESYSTEM" ;;
+  esac
+
+  qnx-ssh "mount $MOUNT_OPTIONS $PARTITION /guests" || die "Failed to mount USB storage on the board"
+}
+
+reboot-board() {
+  # one of those should work on every board
+  # running a command that doesn't exist fails the entire chain though
+  # if reboot succeeds we're going to be immediately disconnected so just ignore
+  # any errors and trust it worked
+  qnx-ssh '(which reboot && reboot) || (which shutdown && shutdown) || (which reset && reset)' || true
+}
+
+if [[ "$USE_USB_STORAGE" ]]; then
+  if [[ ! "$USE_USB_PARTITION" ]]; then
+    setup-usb-storage
+  fi
+  # reboot to bring the board to default state (boot from SD)
+  atexit reboot-board
+fi
+
+# Flash local build if requested
+if [[ ! "$FLASH" ]]; then
+  logw "Flashing skipped, benchmarking whatever was preinstalled on the board"
+else
+  [[ "$ANDROID_PRODUCT_OUT" ]] || die "ANDROID_PRODUCT_OUT not set. Did you envsetup/lunch?"
+
+  logi "Flashing the board, this may take a while"
+  logd "Using flash config: $FLASH_CONF"
+  log-current-guests-mount
+  # flash the board
+  env SSH_CONFIG_FILE="$SSH_CONFIG_FILE" \
+    "$LOCAL_QNX_DOCKER_DIR/flash/flash.py" \
+    -a "$ANDROID_PRODUCT_OUT" \
+    -i 127.0.0.1 \
+    --purge-var-log \
+    -c "$FLASH_CONF" \
+    -k "$ANDROID_PRODUCT_OUT/kernel" \
+    -r \
+    --no-backup \
+    --env-path="$QNX_EXTRA_PATH" \
+    --library-path="$QNX_EXTRA_LD_LIBRARY_PATH"
+
+  logi "Waiting for QNX to boot up again..."
+  while ! qnx-ssh true; do sleep 1; done
+
+  # Reboot resets the /guests storage to default, re-setup if needed
+  [[ "$USE_USB_STORAGE" && ! "$USE_USB_PARTITION" ]] && setup-usb-storage
+fi
+
+if [[ "$USE_USB_PARTITION" ]]; then
+  shutdown-all-running-vms
+  detect-usb-storage
+
+  logi "Partitioning USB Stick..."
+  qnx-ssh "
+    fdisk /dev/hd0 delete -a
+    fdisk /dev/hd0 add -t 179 -p 50 -s 1
+    fdisk /dev/hd0 add -t 179 -p 100 -s 2
+    mount -e /dev/hd0
+  "
+
+  LOCAL_FLASH_CONF="$LOCAL_QNX_DOCKER_DIR/flash/res/$FLASH_CONF"
+  QNX_DISK_IMG_FILE="$(jq -r '.target_dir + "/" + .partitions_image_target' "$LOCAL_FLASH_CONF")"
+
+  logi "Writing image to USB stick..."
+  if is-primary-vm "$FLASH_CONF"; then
+    qnx-ssh "
+      # Copy image to USB stick
+      dd if=$QNX_DISK_IMG_FILE of=/dev/hd0t179 bs=4096
+
+      # Use partitions in QVM configs
+      sed -i 's#hostdev $QNX_DISK_IMG_FILE#hostdev /dev/hd0t179#g' '$QNX_QVM_CONF_FILE'
+    "
+  else
+    qnx-ssh "
+      # Copy image to USB stick
+      dd if=$QNX_DISK_IMG_FILE of=/dev/hd0t179.1 bs=4096
+
+      # Use partitions in QVM configs
+      sed -i 's#hostdev $QNX_DISK_IMG_FILE#hostdev /dev/hd0t179.1#g' '$QNX_QVM_CONF_FILE'
+    "
+  fi
+fi
+
+if [[ "$USE_SIMPLEPERF" ]]; then
+  if qnx-ssh "grep 'androidboot.simpleperf.boot_record=1' '$QNX_QVM_CONF_FILE' -q"; then
+    logd "simpleperf already enabled in QVM config"
+  else
+    logd "simpleperf not enabled in QVM config"
+    logi "Adding androidboot.simpleperf.boot_record=1 to kernel command line"
+    logi "Note: the script will try to clean this up when exiting."
+    qnx-ssh "sed -i -e '/^cmdline/a androidboot.simpleperf.boot_record=1 \\\\' '$QNX_QVM_CONF_FILE'"
+    atexit "qnx-ssh sed -i -e '/androidboot.simpleperf.boot_record=1/d' '$QNX_QVM_CONF_FILE'"
+  fi
+fi
+
+if [[ "$USE_PERFETTO" ]]; then
+  if qnx-ssh "grep 'androidboot.fastboot.boottrace=enabled' '$QNX_QVM_CONF_FILE' -q"; then
+    logd "perfetto already enabled in QVM config"
+  else
+    logd "perfetto not enabled in QVM config"
+    logi "Adding androidboot.fastboot.boottrace=enabled to kernel command line"
+    qnx-ssh "sed -i -e '/^cmdline/a androidboot.fastboot.boottrace=enabled \\\\' '$QNX_QVM_CONF_FILE'"
+    atexit "qnx-ssh sed -i -e '/androidboot.fastboot.boottrace=enabled/d' '$QNX_QVM_CONF_FILE'"
+  fi
+fi
+
+# Check if any NAT port forwarding rules are set up. If not, adb connect
+# attempts will hang for quite a bit, so we can at least give a warning.
+does-qnx-forward-port() {
+  local PORT="$1"
+  qnx-ssh 'pfctl -s nat' | grep -q -E "rdr pass.*port = $PORT ->"
+}
+
+# Prepares the host for a new run.
+prepare-host() {
+  shutdown-all-running-vms
+
+  # Ensure the target log file exists, qvm doesn't like it if it doesn't and
+  # just refuses to start. Also truncate it just in case it contains something,
+  # qvm can just keep old logs after recent ones otherwise.
+  VM_LOGFILE="$(qnx-ssh "cat $QNX_QVM_CONF_FILE" | awk '/vdev pl011/ {s=1} /^$/ {s=0} s==1 && $1 == "hostdev" {print $2}' | sed -e 's/^>//')"
+  if [[ "$VM_LOGFILE" ]]; then
+    logd "Creating VM logfile on QNX: $VM_LOGFILE"
+    qnx-ssh "mkdir -p '$(dirname "$VM_LOGFILE")'; >'$VM_LOGFILE'"
+  else
+    logw "Failed to detect VM logfile path. Skipping truncating the log file."
+    logw "If it doesn't exist, qvm may refuse to start (just because it can)."
+  fi
+}
+
+# Prepares the guest for a new run.
+prepare-guest() {
+  # adb disconnect prints an error when we ask it to disconnect from something
+  # it's not connected to. Just ignore it.
+  verbose adb disconnect "127.0.0.1:$LOCAL_ADB_PORT" >/dev/null 2>&1 || true
+  verbose adb connect "127.0.0.1:$LOCAL_ADB_PORT"
+  verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" wait-for-device
+  verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" root || {
+    logw "Lost adb connection; reconnecting once"
+    verbose adb connect "127.0.0.1:$LOCAL_ADB_PORT"
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" wait-for-device
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" root
+  }
+  verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" wait-for-device
+  verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" shell "setenforce 0"
+  # Set verbose logging to capture all relevent agent events.
+  verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" shell setprop persist.log.tag V
+
+  LOC="$(qnx-ssh "awk '/vdev pl011/ {s=1} /^$/ {s=0} s==1 && \$1 == \"loc\" {print \$2}' '$QNX_QVM_CONF_FILE'")"
+  logd "virtual Device pl011 loc=$LOC"
+  logd "prepare VM if suspend is needed"
+  verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" shell "echo enabled > /sys/devices/platform/vdevs/${LOC:2}.uart/tty/ttyAMA0/power/wakeup"
+}
+
+# Startes the guest image.
+start-guest() {
+  # We need to keep the pseudo terminals slaves busy otherwise the connection to master is closed.
+  # If we don't have *some* process keep the /dev/tty* open, the VMs that reads from
+  # matching /dev/pty* fails to receive the wakeup signal when we write to /dev/tty*
+  # while the VM is suspended.
+  #
+  # Detach all processes from both its parent process ("on -d") and the terminal
+  # ("on -t /dev/null"). Having the parent attached makes the process shut down
+  # when ssh disconnects, and having a terminal attached prevents ssh from
+  # exiting.
+  qnx-ssh "on -d -t /dev/null sh -c '(while true; do sleep 99999; done) > /dev/ttyp6';
+           on -d -t /dev/null sh -c '(while true; do sleep 99999; done) > /dev/ttyp7';
+           on -d -t /dev/null qvm @$QNX_QVM_CONF_FILE"
+
+  # We want to expand $! now as it's the PID of ssh process.
+  # shellcheck disable=SC2064
+  sleep 1
+  is-qvm-running || {
+    loge "qvm failed to start on the remote host. If there's a cryptic message saying"
+    loge "  '-' is not a character device"
+    loge "...that means the VM's console was not redirected to a file, and qvm can't"
+    loge "handle that. Locate the 'vdev pl011' section of the $QNX_QVM_CONF_FILE"
+    loge "and make sure its 'hostdev' line is not commented out."
+
+    die "VM failed to start"
+  }
+}
+
+# Collect logcat from a single VM run.
+benchmark-once() {
+  local I="$1"
+  local WARMUP="$2"
+
+  prepare-host
+  start-guest
+
+  if [[ "$WARMUP" ]]; then
+    OUTPUT_FILE=/dev/null
+    SIMPLEPERF_OUTPUT_FILE=
+    PERFETTO_OUTPUT_FILE=
+  else
+    mkdir -p "$LOGCAT_OUTPUT_DIR"
+    OUTPUT_FILE="$LOGCAT_OUTPUT_DIR/logcat.$I.out"
+    SIMPLEPERF_OUTPUT_FILE="$LOGCAT_OUTPUT_DIR/boot_perf.$I.data"
+    PERFETTO_OUTPUT_FILE="$LOGCAT_OUTPUT_DIR/boot_perfetto.$I.perfetto-trace"
+  fi
+
+  prepare-guest
+
+  if [[ "$USE_PERFETTO" ]]; then
+    # This set property to execute perfetto at next boot
+    # In the warmup step this enable perfetto for first iteration
+    # At the end of each iteration this enables perfetto for the next iteration
+    logi "Setting perfetto boottrace for next run from $WARMUP"
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" root
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" push reference_perfetto.cfg /data/misc/perfetto-configs/boottrace.pbtxt
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" shell chown shell /data/misc/perfetto-configs/boottrace.pbtxt
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" shell chgrp nobody /data/misc/perfetto-configs/boottrace.pbtxt
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" shell setprop persist.debug.perfetto.boottrace 1
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" reboot
+    # make sure no qvm process are running before starting a new one
+    wait-qvm-shutdown
+    logi "Restart Guest VM to enable perfetto traces"
+    start-guest
+    prepare-guest
+  fi
+
+  logi "Please wait, capturing logcat to $OUTPUT_FILE"
+  logi "Last iteration took $LAST_ITERATION_TIME_S s; $AVG_ITERATION_TIME_S s on average, ETA $ETA"
+  # Collect up to 60s worth of logs. Use monotonic timestamps to get time since
+  # boot. Stop early when first $RUN_COMPLETE_LOG is found.
+  if verbose timeout "$BOOT_TIMEOUT_S" adb -s "127.0.0.1:$LOCAL_ADB_PORT" logcat \
+      -v monotonic --max-count 1 --print --regex "$RUN_COMPLETE_LOG" \
+      >"$OUTPUT_FILE"; then
+    logd "run complete log found"
+  else
+    logw "boot didn't complete in $BOOT_TIMEOUT_S seconds, continuing anyway"
+  fi
+
+  if [[ "$USE_SIMPLEPERF" && "$SIMPLEPERF_OUTPUT_FILE" ]]; then
+    logi "Waiting for simpleperf exit..."
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" shell "while ps -A | grep simpleperf; do sleep 1; done"
+    # OK so this makes no sense at all.
+    #
+    # For some obscure reason, the file isn't fully saved to the filesystem when
+    # simpleperf exits. There is a short interval in which the file exists, but
+    # its header is completely zeroed out. simpleperf tooling can't process such
+    # files. The worst thing is that `sync` doesn't help, even though it should
+    # flush caches.
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" shell "while ! xxd /tmp/boot_perf.data | head -n 1 | grep PERFILE2; do sleep 1; done"
+    logi "Downloading simpleperf profile to $SIMPLEPERF_OUTPUT_FILE"
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" pull "/tmp/boot_perf.data" "$SIMPLEPERF_OUTPUT_FILE"
+  fi
+
+  if [[ "$USE_PERFETTO" && "$PERFETTO_OUTPUT_FILE" ]]; then
+    logi "Killing perfetto..."
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" shell killall perfetto
+    logi "Waiting for perfetto exit..."
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" shell "while ps -A | grep perfetto; do sleep 1; done"
+    logi "Waiting for perfetto-trace to be written..."
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" shell "while [[ ! -f /data/misc/perfetto-traces/boottrace.perfetto-trace ]]; do sleep 1; done"
+    logi "Downloading perfetto-trace to $PERFETTO_OUTPUT_FILE"
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" root
+    verbose adb -s "127.0.0.1:$LOCAL_ADB_PORT" pull "/data/misc/perfetto-traces/boottrace.perfetto-trace" "$PERFETTO_OUTPUT_FILE"
+  fi
+}
+
+if does-qnx-forward-port $TARGET_ADB_PORT; then
+  logd "ADB port forwarding seems to be set up on QNX host"
+else
+  logw "QNX host does not seem to forward the ADB port. This is not expected,"
+  logw "and may cause adb connect to fail."
+  logd "If you feel adventurous, you may try SSHing to the QNX host and running"
+  logd "    pfctl -e -f /etc/guest_pf.conf"
+  logd "for a one-off workaround that will be gone after rebooting the board."
+fi
+
+ELAPSED_TIME_S=0
+LAST_ITERATION_TIME_S="unknown"
+AVG_ITERATION_TIME_S="unknown"
+ETA="unknown"
+
+for I in $(seq "$WARMUP_RUNS"); do
+  logd "*** warmup iteration $I/$NUM_REPEATS ***"
+  benchmark-once "$I" warmup
+done
+
+log-current-guests-mount
+
+for I in $(seq "$NUM_REPEATS"); do
+  logd "*** iteration $I/$NUM_REPEATS ***"
+  START_TIMESTAMP="$(date +'%s')"
+  benchmark-once "$I"
+  END_TIMESTAMP="$(date +'%s')"
+  LAST_ITERATION_TIME_S="$(echo "$END_TIMESTAMP - $START_TIMESTAMP" | bc)"
+  ELAPSED_TIME_S="$(echo "$ELAPSED_TIME_S + $LAST_ITERATION_TIME_S" | bc)"
+  AVG_ITERATION_TIME_S="$(echo "$ELAPSED_TIME_S / $I" | bc)"
+  ETA_TIMESTAMP="$(echo "$END_TIMESTAMP + $AVG_ITERATION_TIME_S * ($NUM_REPEATS - $I)" | bc)"
+  ETA="$(date -d "@$ETA_TIMESTAMP")"
+done
+
+logi "Collecting data done! Logcat output saved to $LOGCAT_OUTPUT_DIR"
+logi "$ELAPSED_TIME_S s total, $AVG_ITERATION_TIME_S s/iteration"
+
+if [[ ! "$ONLY_SETUP" ]]; then
+  logi "Calculating stats, this may take a minute"
+  "${SCRIPT_DIR}/get-boot-log-stats.py" "$LOGCAT_OUTPUT_DIR/"logcat.*.out
+else
+  prepare-host
+  start-guest
+  prepare-guest
+fi
+logi "🎉 All done!"
