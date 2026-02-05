@@ -109,10 +109,10 @@
       "options": [
         // Exclude test methods that assume Java support
         {
-          "exclude-filter": [
-            "ApexdUnitTest#MountAndDeriveClasspathNoJar",
-            "ApexdUnitTest#MountAndDeriveClassPathJarsPresent"
-          ]
+          "exclude-filter": "ApexdUnitTest#MountAndDeriveClasspathNoJar"
+        },
+        {
+          "exclude-filter": "ApexdUnitTest#MountAndDeriveClassPathJarsPresent"
         }
       ]
     }
