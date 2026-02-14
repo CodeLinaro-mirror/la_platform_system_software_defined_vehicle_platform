@@ -196,7 +196,10 @@ if [ "${PREPROVISIONED}" = "etc" ]; then
 fi
 
 if [ "${PREPROVISIONED}" = "img" ]; then
-  VVMTRUSTSTORE_IMG_FILENAME="vvmtruststore_preprovisioned_$SDV_INSTANCE_NAME.img"
+  # Truncate the instance name (e.g. instance1 -> 1), because, due to character count limits, the
+  # image files don't have "instance" in their names.
+  VVM_IMG_ID="${SDV_INSTANCE_NAME#instance}"
+  VVMTRUSTSTORE_IMG_FILENAME="vvmtruststore_preprovisioned_${VVM_IMG_ID}.img"
 else
   VVMTRUSTSTORE_IMG_FILENAME="vvmtruststore.img"
 fi
