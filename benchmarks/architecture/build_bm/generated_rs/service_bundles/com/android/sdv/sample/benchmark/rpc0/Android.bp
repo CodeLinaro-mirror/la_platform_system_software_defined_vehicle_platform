@@ -20,21 +20,21 @@ package {
 }
 
 genrule {
-    name: "libsdv_mw_rs_com_sdv_google_benchmark_mixed0_rs",
+    name: "libsdv_mw_rs_com_android_sdv_sample_benchmark_rpc0_rs",
     tools: ["extract_catalog_zip"],
     srcs: [":vsidlc_platform_benchmark_big_catalog"],
     out: [
         "service_bundle.rs",
     ],
-    cmd: "$(location extract_catalog_zip) $(in) --service-bundle com.sdv.google.benchmark Mixed0",
+    cmd: "$(location extract_catalog_zip) $(in) --service-bundle com.android.sdv.sample.benchmark RPC0",
 }
 
 rust_library {
-    name: "libsdv_mw_rs_com_sdv_google_benchmark_mixed0",
-    crate_name: "sdv_mw_rs_com_sdv_google_benchmark_mixed0",
-    crate_root: ":libsdv_mw_rs_com_sdv_google_benchmark_mixed0_rs{service_bundle.rs}",
+    name: "libsdv_mw_rs_com_android_sdv_sample_benchmark_rpc0",
+    crate_name: "sdv_mw_rs_com_android_sdv_sample_benchmark_rpc0",
+    crate_root: ":libsdv_mw_rs_com_android_sdv_sample_benchmark_rpc0_rs{service_bundle.rs}",
     srcs: [
-        ":libsdv_mw_rs_com_sdv_google_benchmark_mixed0_rs",
+        ":libsdv_mw_rs_com_android_sdv_sample_benchmark_rpc0_rs",
     ],
     use_expansive_default_srcs: false,
     rustlibs: [
@@ -42,9 +42,7 @@ rust_library {
         "liblog_rust",
         "libsdv_rs",
         "libfutures",
-        "libbenchmark_messages_big_catalog",
-        "libcom_sdv_google_benchmark_benchmark_service1_rpc_rs",
-        "libsdv_proto_reflection_rs",
+        "libcom_android_sdv_sample_benchmark_benchmark_service0_rpc_rs",
     ],
     apex_available: [
         "//apex_available:platform",

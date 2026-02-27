@@ -31,7 +31,7 @@ cc_defaults {
         "lib-benchmark_ethernet_vsock-proto",
     ],
     apex_available: [
-        "com.android.sdv.benchmarks.ethernet_vsock",
+        "com.android.sdv.sample.benchmarks.ethernet_vsock",
     ],
     product_specific: true,
 }
@@ -47,7 +47,7 @@ cc_library {
         "benchmark.proto",
     ],
     apex_available: [
-        "com.android.sdv.benchmarks.ethernet_vsock",
+        "com.android.sdv.sample.benchmarks.ethernet_vsock",
     ],
     product_specific: true,
 }
