@@ -111,7 +111,7 @@ def write_service_bundle_rust(output_dir: str, filename: str, number: int, split
     proto_file_name = f"pubsub{number}" if split_in_different_files else "pubsub"
     proto_message_name = f"BenchmarkInfo128B{number}"
     publisher_bundle_name = f"Publisher{number}"
-    generated_library_name = f"sdv_mw_rs_com_sdv_google_benchmark_publisher{number}"
+    generated_library_name = f"sdv_mw_rs_com_android_sdv_sample_benchmark_publisher{number}"
 
     generate_file(f"{output_dir}/service_bundle_{filename}.rs", SERVICE_BUNDLE_RUST_TEMPLATE, {
             "proto_file_name":proto_file_name,
