@@ -37,6 +37,7 @@ cc_library {
         "liblog",
     ],
 
+    system_ext_specific: true,
     vendor_available: true,
     product_available: true,
     apex_available: [
@@ -67,6 +68,7 @@ rust_ffi {
         "sdv@rust_defaults",
     ],
 
+    system_ext_specific: true,
     vendor_available: true,
     product_available: true,
     apex_available: [
@@ -261,9 +263,10 @@ rust_defaults {
         "liblog",
     ],
 
+    system_ext_specific: true,
     host_supported: true,
-    vendor_available: true,
     product_available: true,
+    vendor_available: true,
     apex_available: [
         "//apex_available:platform",
         "//apex_available:anyapex",
