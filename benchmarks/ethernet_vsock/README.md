@@ -31,21 +31,21 @@ options to configure the benchmark.
 
 On the server side, you can specify
 
-*   `-o <file>` – sets the output file (.csv) to which the benchmark appends the
+* `-o <file>` – sets the output file (.csv) to which the benchmark appends the
     results. The benchmark adds a header for each run, so that there is a split
     between runs. CSV can then, for example, be imported into Google Sheets or
     using Python Pandas.
-*   `-v` – when specified, vsock is used instead of ethernet
-*   `-w <write-size>` – specifies the maximum number of kilobytes per call to
+* `-v` – when specified, vsock is used instead of ethernet
+* `-w <write-size>` – specifies the maximum number of kilobytes per call to
     the system call write.
-*   `-r <roundtrip count>` – number of roundtrips per iteration
-*   `-i <iterations>` – specifies the number of iterations
-*   `-d <duration>` – specifies the number of seconds for each iteration in the
+* `-r <roundtrip count>` – number of roundtrips per iteration
+* `-i <iterations>` – specifies the number of iterations
+* `-d <duration>` – specifies the number of seconds for each iteration in the
     throughput benchmark
 
 On the client side, you can specify
 
-*   `-v` – when specified, vsock is used instead of ethernet
+* `-v` – when specified, vsock is used instead of ethernet
 
 Mandatory command line arguments (positional after optional arguments)
 
@@ -60,13 +60,13 @@ Server: port
 After building, push the binaries and libraries to the device as follows:
 
 ```bash
-adb -s 0.0.0.0:6520 push $OUT/apex/com.android.sdv.benchmarks.ethernet_vsock/bin/sdv_benchmark_ethernet_vsock_server /data/local/tmp
-adb -s 0.0.0.0:6521 push $OUT/apex/com.android.sdv.benchmarks.ethernet_vsock/bin/sdv_benchmark_ethernet_vsock_client /data/local/tmp
+adb -s 0.0.0.0:6520 push $OUT/apex/com.android.sdv.sample.benchmarks.ethernet_vsock/bin/sdv_benchmark_ethernet_vsock_server /data/local/tmp
+adb -s 0.0.0.0:6521 push $OUT/apex/com.android.sdv.sample.benchmarks.ethernet_vsock/bin/sdv_benchmark_ethernet_vsock_client /data/local/tmp
 
 # Push protobuf library (you might need to change the version or build target in the path)
 
-adb -s 0.0.0.0:6520 push $T/out/soong/.intermediates/external/protobuf/libprotobuf-cpp-lite/android_product_x86_64_silvermont_shared_apex10000/libprotobuf-cpp-lite-21.12.so /data/local/tmp
-adb -s 0.0.0.0:6521 push $T/out/soong/.intermediates/external/protobuf/libprotobuf-cpp-lite/android_product_x86_64_silvermont_shared_apex10000/libprotobuf-cpp-lite-21.12.so /data/local/tmp
+adb -s 0.0.0.0:6520 push $T/out/soong/.intermediates/external/protobuf/libprotobuf-cpp-lite/android_product_x86_64_silvermont_shared_apex10000/libprotobuf-cpp-lite-6.33.5.so /data/local/tmp
+adb -s 0.0.0.0:6521 push $T/out/soong/.intermediates/external/protobuf/libprotobuf-cpp-lite/android_product_x86_64_silvermont_shared_apex10000/libprotobuf-cpp-lite-6.33.5.so /data/local/tmp
 ```
 
 Lastly, you need to set the *LD_LIBRARY_PATH* environment variable to the path

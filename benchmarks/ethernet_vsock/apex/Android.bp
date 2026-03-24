@@ -17,10 +17,10 @@ package {
 }
 
 apex {
-    name: "com.android.sdv.benchmarks.ethernet_vsock",
+    name: "com.android.sdv.sample.benchmarks.ethernet_vsock",
     manifest: "apex_manifest.json",
-    key: "com.android.sdv.benchmarks.ethernet_vsock.key",
-    certificate: ":com.android.sdv.benchmarks.ethernet_vsock.certificate",
+    key: "com.android.sdv.sample.benchmarks.ethernet_vsock.key",
+    certificate: ":com.android.sdv.sample.benchmarks.ethernet_vsock.certificate",
 
     binaries: [
         "sdv_benchmark_ethernet_vsock_client",
@@ -36,12 +36,12 @@ apex {
 }
 
 apex_key {
-    name: "com.android.sdv.benchmarks.ethernet_vsock.key",
-    public_key: "com.android.sdv.benchmarks.ethernet_vsock.avbpubkey",
-    private_key: "com.android.sdv.benchmarks.ethernet_vsock.pem",
+    name: "com.android.sdv.sample.benchmarks.ethernet_vsock.key",
+    public_key: "com.android.sdv.sample.benchmarks.ethernet_vsock.avbpubkey",
+    private_key: "com.android.sdv.sample.benchmarks.ethernet_vsock.pem",
 }
 
 android_app_certificate {
-    name: "com.android.sdv.benchmarks.ethernet_vsock.certificate",
-    certificate: "com.android.sdv.benchmarks.ethernet_vsock",
+    name: "com.android.sdv.sample.benchmarks.ethernet_vsock.certificate",
+    certificate: "com.android.sdv.sample.benchmarks.ethernet_vsock",
 }
