@@ -13,7 +13,7 @@
 // limitations under the License.
 
 use crate::hwtrust_session::hwtrust_session;
-use anyhow::{anyhow, bail};
+use anyhow::anyhow;
 use diced_open_dice::{
     derive_cdi_private_key_seed, keypair_from_seed, Cdi, DiceContext, KeyAlgorithm, PrivateKeySeed,
 };
@@ -77,7 +77,6 @@ impl CertificateIssuer {
                 EC_P384_PRIVATE_KEY_SIZE,
                 EC_P384_COORD_SIZE,
             )?,
-            _ => bail!("Unsupported key algorithm"),
         };
 
         Ok(Self { name: cdi_leaf_claims.subject().to_owned(), private_key })
