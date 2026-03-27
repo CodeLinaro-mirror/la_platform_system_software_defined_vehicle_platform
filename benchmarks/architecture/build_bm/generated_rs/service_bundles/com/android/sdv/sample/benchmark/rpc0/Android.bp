@@ -42,6 +42,7 @@ rust_library {
         "liblog_rust",
         "libsdv_rs",
         "libfutures",
+        "libbenchmark_messages_big_catalog",
         "libcom_android_sdv_sample_benchmark_benchmark_service0_rpc_rs",
     ],
     apex_available: [
