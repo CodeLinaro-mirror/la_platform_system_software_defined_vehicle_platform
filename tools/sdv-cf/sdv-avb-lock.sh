@@ -47,9 +47,5 @@ adb -s "$SERIAL" reboot bootloader
 "$FASTBOOT" -s tcp:"$SERIAL" erase userdata
 "$FASTBOOT" -s tcp:"$SERIAL" erase metadata
 "$FASTBOOT" -s tcp:"$SERIAL" flashing lock
-# TODO: this command would wait for the device to come online to fastboot, but that of course
-#       never happens, because the device is rebooted to Android. Hence, the 1 second timeout,
-#       before sending an interrupt signal to fastboot. There should be a more elegant solution
-#       to this.
-timeout --foreground -s 2 1 "$FASTBOOT" -s tcp:"$SERIAL" reboot || true
+# The Cuttlefish bootloader automatically reboots to system after locking.
 adb -s "$SERIAL" wait-for-device
