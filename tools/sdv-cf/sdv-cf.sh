@@ -51,7 +51,7 @@ print_help() {
   echo "  -b|--boot_mode=...       [OPTIONAL] The SDV Boot Mode. Either locked or unlocked. Default: $SDV_BOOT_MODE"
   echo "  -f|--factory_trust=...   [OPTIONAL] The VVMFactoryTrust. Default: automatically set"
   echo "                           Useful when testing the factory provisioning flow."
-  echo "  -z|--authz_enable=...    [OPTIONAL] Enable/Disable Authz. Either true or false. Default: $AUTHZ_ENABLE"
+  echo "  -z|--authz_enable=...    [OPTIONAL] Set Authz enforcement mode: permissions_only|acls_only|lenient|strict|disabled|true|false. Default: $AUTHZ_ENABLE"
   echo "  --blank                  [OPTIONAL] Use a blank vvmtruststore image. Useful to test the factory"
   echo "                                      provisioning flow."
   echo "  -s|--enforce_selinux=... [OPTIONAL] Enable/disable SELinux. Default: $ENFORCE_SELINUX"
