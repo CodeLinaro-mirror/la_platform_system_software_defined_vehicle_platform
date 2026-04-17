@@ -37,6 +37,7 @@ cc_library {
         "liblog",
     ],
 
+    system_ext_specific: true,
     vendor_available: true,
     product_available: true,
     apex_available: [
@@ -67,18 +68,13 @@ rust_ffi {
         "sdv@rust_defaults",
     ],
 
+    system_ext_specific: true,
     vendor_available: true,
     product_available: true,
     apex_available: [
         "//apex_available:anyapex",
         "//apex_available:platform",
     ],
-
-    // TODO(b/250854486): remove this workaround for failing presubmit builds
-    // when the issue is fixed
-    sanitize: {
-        hwaddress: false,
-    },
     min_sdk_version: "34",
 }
 
@@ -267,9 +263,10 @@ rust_defaults {
         "liblog",
     ],
 
+    system_ext_specific: true,
     host_supported: true,
-    vendor_available: true,
     product_available: true,
+    vendor_available: true,
     apex_available: [
         "//apex_available:platform",
         "//apex_available:anyapex",
